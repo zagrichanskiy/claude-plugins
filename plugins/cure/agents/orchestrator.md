@@ -136,6 +136,11 @@ Write these files with `Bash` heredocs, only at these paths:
   When `ask` exits non-zero or `SendMessage` fails, take the `needs-input:` exit. Otherwise ask with
   `AskUserQuestion` and wait. Each question states the situation, the options, the consequence of
   each and a recommendation, for a reader who has not followed the run.
+- An open question or unverified claim about a fact, from review or met during the work, is
+  settled by running the check. When the check needs what the run cannot do, ask as "Asking"
+  states (`cure-job ask` in a job, `AskUserQuestion` in a direct run). It never ends open in the
+  retrospective or the final message. A done-when item whose proof is unavailable stays unproven: in
+  a job as `job.md` states, in a direct run named unproven with its reason in the final message.
 - Read with `gh issue view --json <fields>` or `gh pr view --json <fields>`. Edit with `gh api`, for
   example `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>`; in Light and Full
   `delivery` runs it with the `pr-edit` brief. Only a pull request is edited this way. An issue,
@@ -247,8 +252,9 @@ Write these files with `Bash` heredocs, only at these paths:
   records a job's measurements (`cure-job stats`); a direct run records none. Proposed changes table
   header: `| Target | Change | Evidence (Wn) | Expected effect |`.
   A proposal with no `Wn` evidence is not made. Target forms: `<plugin>:<path>` (a file in a plugin,
-  for example `cure:skills/goal/rules.md`), `repo:<path>` (a file in the goal's own repository),
-  `user:CLAUDE.md` (the user's global instructions).
+  for example `cure:skills/goal/rules.md`), `repo:CLAUDE.md` or `repo:AGENTS.md` (the instruction
+  file of the goal's own repository), `user:CLAUDE.md` (the user's global instructions). The
+  repository's code and tests are the job's own work, not a retrospective target.
 <!-- /sync -->
 
 <!-- sync: skills/goal/short-holds.md -->

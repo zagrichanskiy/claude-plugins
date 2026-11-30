@@ -14,7 +14,7 @@ section and free-form proposals.
 | Target form | Meaning |
 |---|---|
 | `<plugin>:<path>` | A file in a plugin, for example `cure:skills/goal/rules.md` |
-| `repo:<path>` | A file in the goal's own repository |
+| `repo:CLAUDE.md`, `repo:AGENTS.md` | The instruction file of the goal's own repository. Its code and tests are not a target. |
 | `user:CLAUDE.md` | The user's global instructions |
 
 Create nothing and delete nothing before step 6.
@@ -29,6 +29,7 @@ Create nothing and delete nothing before step 6.
 
 - Read the Proposed changes table of each retrospective.
 - Map a legacy proposal to a Target by judgement. Mark it `?` when unsure.
+- A `repo:` proposal whose file is not `CLAUDE.md` or `AGENTS.md` gets Proposed action `drop` and the status `not a target`. The user can override it at step 5.
 
 ## 3. Merge and check
 
@@ -52,7 +53,7 @@ Show one table:
 
 | Column | Value |
 |---|---|
-| Status | `new`, `open #N`, `closed #N` or `in <file>:<line>` |
+| Status | `new`, `open #N`, `closed #N`, `in <file>:<line>` or `not a target` |
 | Proposed action | `create`, `drop` or `by hand` |
 
 - List the retrospectives to be deleted below the table.
