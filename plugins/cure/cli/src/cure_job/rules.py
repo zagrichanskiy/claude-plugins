@@ -313,11 +313,11 @@ def _has_session(facts: Check) -> CureJobError | None:
     return None
 
 
-def _done_or_abandoned(facts: Check) -> CureJobError | None:
+def _done_failed_or_abandoned(facts: Check) -> CureJobError | None:
     state = facts.view.state
-    if state not in (State.DONE, State.ABANDONED):
+    if state not in (State.DONE, State.FAILED, State.ABANDONED):
         return JobStateError(f"job {facts.record.id} is {state.value}; {facts.operation} needs "
-                             f"{State.DONE.value} or {State.ABANDONED.value}")
+                             f"{State.DONE.value}, {State.FAILED.value} or {State.ABANDONED.value}")
     return None
 
 
@@ -461,7 +461,7 @@ RULES: Mapping[Op, Rule] = {
                                       no_invalid_job, *_GENERIC_START), _START_NEEDS),
     Op.CLOSE: Rule(Reads.LISTING, (_no_live_session, _open)),
     Op.STOP: Rule(Reads.LISTING, (_has_session,)),
-    Op.REMOVE_SESSIONS: Rule(Reads.LISTING, (_done_or_abandoned,)),
+    Op.REMOVE_SESSIONS: Rule(Reads.LISTING, (_done_failed_or_abandoned,)),
     Op.ORIGIN: Rule(Reads.LISTING, (_no_origin, _origin_before_launch)),
     Op.CLAIM: Rule(Reads.RECORD, (_claim_not_abandoned, _claim_launched, _claim_no_result, _claim_keeps_short_holds,
                                   no_invalid_job)),

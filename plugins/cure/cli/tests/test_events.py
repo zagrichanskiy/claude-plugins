@@ -24,7 +24,9 @@ def test_closed_line_shape():
     assert encode(Closed("superseded")) == '{"event":"closed","reason":"superseded"}'
 
 
-@pytest.mark.parametrize("event", [SessionStarted("work", 2, "x-r2", AT, 2), Claim("/work/a"), Closed(""), SessionsRemoved(AT)])
+@pytest.mark.parametrize("event", [SessionStarted("work", 2, "x", AT, 2, uuid="u-2"),
+                                   SessionStarted("goal", 1, "x-goal-1", AT, 1, ("answers-1.md",), uuid="u-1"),
+                                   Claim("/work/a"), Closed(""), SessionsRemoved(AT)])
 def test_decode_inverts_encode(event):
     assert decode(encode(event)) == event
 

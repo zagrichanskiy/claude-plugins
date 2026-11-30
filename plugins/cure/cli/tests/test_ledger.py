@@ -8,12 +8,14 @@ from pathlib import Path
 import pytest
 
 from cure_job import ledger, worktree
+from cure_job.claude import SessionStatus
+from cure_job.events import SessionStarted
 from cure_job.ledger import Usage
 from cure_job.providers.jobs import JobsProvider
 from cure_job.result import Report, ResultStatus
 from cure_job.store import JobStore
 from tests.builders import handoff_text
-from tests.fakes import FakeClaude, FakeClock
+from tests.fakes import FakeClaude, FakeClock, fake_uuid
 from tests.test_finish import LOCAL
 from tests.test_worktrees import git, make_repo
 
@@ -306,6 +308,30 @@ def test_each_finish_records_the_totals_so_far_so_the_last_record_covers_every_r
     first, second = records(store, job_id)
     assert (first["outcome"], first["turns"], second["outcome"], second["turns"]) == ("needs-input", 1, "done", 2)
     assert second["orchestrator_tokens"] == dict(zip(KEYS, (2, 4, 6, 8)))
+
+
+def test_the_ledger_of_a_relaunched_job_counts_the_tokens_of_both_runs(world):
+    jobs, store, clock, projects, repo = world
+    job_id = launched(world)
+    first = jobs.claude.sessions()[job_id].uuid
+    write(projects / "-any" / f"{first}.jsonl", line("a", 1, 2, 3, 4))
+    jobs.stop(job_id)
+    jobs.launch(job_id)
+    second = jobs.claude.sessions()[job_id].uuid
+    assert second != first and jobs.claude.removed
+    write(projects / "-any" / f"{second}.jsonl", line("b", 1, 2, 3, 4))
+    jobs.finish(job_id, Report(ResultStatus.DONE))
+    assert records(store, job_id)[-1]["orchestrator_tokens"] == dict(zip(KEYS, (2, 4, 6, 8)))
+
+
+def test_finish_reads_the_listed_uuid_of_a_session_recorded_without_one(world):
+    jobs, store, clock, projects, repo = world
+    job_id = jobs.new(handoff_text((repo,)), "x")
+    store.append_event(job_id, SessionStarted("work", 1, job_id, LOCAL, 1))
+    jobs.claude.statuses[job_id] = SessionStatus.BUSY
+    write(projects / "-any" / f"{fake_uuid(job_id)}.jsonl", line("a", 1, 2, 3, 4))
+    jobs.finish(job_id, Report(ResultStatus.DONE))
+    assert records(store, job_id)[0]["orchestrator_tokens"] == dict(zip(KEYS, (1, 2, 3, 4)))
 
 
 def test_prune_starts_a_new_line_after_a_kept_ledger_cut_off_mid_line(world):

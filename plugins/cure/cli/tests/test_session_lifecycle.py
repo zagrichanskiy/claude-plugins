@@ -1,4 +1,5 @@
-"""Issue 21: ``resume`` of a needs-input job, ``remove-sessions`` of a finished job, and the launch grace."""
+"""Issue 21: ``resume`` of a needs-input job, ``remove-sessions`` of a finished job, and the launch grace.
+Issue 154: a relaunch deletes the session of the earlier run."""
 from __future__ import annotations
 
 import json
@@ -10,7 +11,7 @@ from cure_job.claude import ClaudeCli, Session, SessionStatus
 from cure_job.state import LAUNCH_GRACE
 from tests.conftest import FAKE_CLAUDE
 from tests.builders import settings_args
-from tests.fakes import fake_id, fake_uuid
+from tests.fakes import fake_id
 from tests.test_review_round1 import Harness
 
 NEEDS_INPUT_RESULT = "---\nstatus: needs-input\nquestion: which branch?\n---\n"
@@ -59,8 +60,10 @@ def test_resume_continues_the_needs_input_session_as_the_next_run(h, tmp_path):
     assert h.claude.stopped == [fake_id(session)]
     goal = h.root / "jobs" / job_id / "goal.md"
     worktree = str(tmp_path / "home" / "dev" / "worktrees" / "video-core" / job_id)
-    assert h.claude.resumed == [(session, fake_uuid(session), worktree, f"/goal @{goal}", settings_args(job_id))]
-    assert len(h.claude.started) == 1
+    uuid = h.claude.uuids[session]
+    assert h.claude.resumed == [(session, uuid, worktree, f"/goal @{goal}", settings_args(job_id))]
+    assert len(h.claude.started) == 1 and h.claude.removed == []
+    assert [entry["uuid"] for entry in launches(h, job_id)] == [uuid, uuid]
     assert [(entry["run"], entry["session"]) for entry in launches(h, job_id)] == [(1, session), (2, session)]
     assert (h.root / "jobs" / job_id / "result-1.md").is_file()
     listed = h.listed()[job_id]
@@ -85,7 +88,7 @@ def test_resume_of_a_stopped_session_stops_nothing(h, tmp_path):
     h.claude.statuses[session] = SessionStatus.STOPPED
     assert h.run("resume", job_id) == 0
     assert h.claude.stopped == []
-    assert h.claude.resumed[0][1] == fake_uuid(session)
+    assert h.claude.resumed[0][1] == h.claude.uuids[session]
 
 
 def test_resume_passes_claude_arguments_after_double_dash(h, tmp_path):
@@ -119,6 +122,20 @@ def test_launch_refuses_a_needs_input_job_whose_session_is_live(h, tmp_path, cap
     assert len(h.claude.started) == 1
     h.claude.statuses[session] = SessionStatus.STOPPED
     assert h.run("launch", job_id) == 0
+
+
+def test_relaunch_deletes_the_earlier_session_and_starts_the_next_run_under_the_job_id(h, tmp_path):
+    job_id, session = launch(h, tmp_path)
+    first_uuid = h.claude.uuids[session]
+    assert h.run("stop", job_id) == 0
+    assert h.run("launch", job_id) == 0
+    assert (session, h.lines) == (job_id, [job_id])
+    assert h.claude.removed == [fake_id(job_id)]
+    assert [(entry["session"], entry["uuid"]) for entry in launches(h, job_id)] == [
+        (job_id, first_uuid), (job_id, h.claude.uuids[job_id])]
+    assert h.claude.uuids[job_id] != first_uuid
+    # Removed after the start, the fake would have deleted the new session.
+    assert h.listed()[job_id]["state"] == "running"
 
 
 def test_resume_refuses_a_job_that_is_not_needs_input(h, tmp_path, capsys):
@@ -159,31 +176,26 @@ def test_resume_through_the_claude_binary_reuses_the_session_uuid(tmp_path, fake
 
 # --- remove-sessions --------------------------------------------------------------------------------------
 
-def done_in_two_runs(h, tmp_path):
-    """A done job whose runs 1 and 2 used separate sessions, both still listed; returns (id, sessions)."""
-    job_id, first = launch(h, tmp_path)
-    write_result(h, job_id, NEEDS_INPUT_RESULT)
-    del h.claude.statuses[first]
-    assert h.run("launch", job_id) == 0
-    second = h.lines[0]
-    h.claude.statuses[first] = SessionStatus.STOPPED
-    h.claude.statuses[second] = SessionStatus.IDLE
-    write_result(h, job_id, DONE_RESULT)
-    return job_id, [first, second]
+def done_job(h, tmp_path, result=DONE_RESULT):
+    """A job with ``result`` whose session is listed idle; returns (id, sessions)."""
+    job_id, session = launch(h, tmp_path)
+    h.claude.statuses[session] = SessionStatus.IDLE
+    write_result(h, job_id, result)
+    return job_id, [session]
 
 
-def test_remove_sessions_of_a_done_job_leaves_no_session_of_any_run(h, tmp_path):
-    job_id, sessions = done_in_two_runs(h, tmp_path)
+@pytest.mark.parametrize("result, state", [(DONE_RESULT, "done"), (FAILED_RESULT, "failed")])
+def test_remove_sessions_of_a_done_or_failed_job_leaves_no_session(h, tmp_path, result, state):
+    job_id, sessions = done_job(h, tmp_path, result)
     assert h.run("remove-sessions", job_id) == 0
     assert h.lines == sessions
-    assert h.claude.stopped == [fake_id(sessions[1])]
-    assert sorted(h.claude.removed) == sorted(fake_id(name) for name in sessions)
+    assert h.claude.stopped == h.claude.removed == [fake_id(sessions[0])]
     assert not set(sessions) & set(h.claude.sessions())
-    assert (h.listed()[job_id]["state"], h.listed()[job_id]["sessions-removed"]) == ("done", True)
+    assert (h.listed()[job_id]["state"], h.listed()[job_id]["sessions-removed"]) == (state, True)
 
 
 def test_remove_sessions_records_sessions_removed_once(h, tmp_path):
-    job_id, _ = done_in_two_runs(h, tmp_path)
+    job_id, _ = done_job(h, tmp_path)
     assert h.listed()[job_id]["sessions-removed"] is False
     assert h.run("remove-sessions", job_id) == 0
     assert h.run("remove-sessions", job_id) == 0
@@ -191,9 +203,9 @@ def test_remove_sessions_records_sessions_removed_once(h, tmp_path):
 
 
 def test_remove_sessions_with_an_entry_without_an_id_removes_nothing_and_records_nothing(h, tmp_path, capsys):
-    job_id, sessions = done_in_two_runs(h, tmp_path)
+    job_id, sessions = done_job(h, tmp_path)
     listing = h.claude.sessions
-    h.claude.sessions = lambda: {**listing(), sessions[1]: Session(SessionStatus.STOPPED, all_ids=("",))}
+    h.claude.sessions = lambda: {**listing(), sessions[0]: Session(SessionStatus.STOPPED, all_ids=("",))}
     assert h.run("remove-sessions", job_id) == 1
     assert "listed without an id" in capsys.readouterr().err
     assert h.claude.removed == [] and h.claude.stopped == []
@@ -201,7 +213,7 @@ def test_remove_sessions_with_an_entry_without_an_id_removes_nothing_and_records
 
 
 def test_remove_sessions_that_leaves_a_session_listed_records_nothing(h, tmp_path, capsys):
-    job_id, sessions = done_in_two_runs(h, tmp_path)
+    job_id, sessions = done_job(h, tmp_path)
     h.claude.remove = h.claude.removed.append
     assert h.run("remove-sessions", job_id) == 1
     assert "still listed after claude rm" in capsys.readouterr().err
@@ -227,18 +239,17 @@ def test_remove_sessions_of_an_abandoned_job(h, tmp_path):
 
 
 def test_remove_sessions_without_listed_sessions_prints_nothing(h, tmp_path):
-    job_id, sessions = done_in_two_runs(h, tmp_path)
+    job_id, sessions = done_job(h, tmp_path)
     h.claude.statuses.clear()
     assert h.run("remove-sessions", job_id) == 0
     assert h.lines == [] and h.claude.removed == []
 
 
-@pytest.mark.parametrize("result", [FAILED_RESULT, NEEDS_INPUT_RESULT])
-def test_remove_sessions_refuses_a_failed_or_open_job_and_keeps_its_sessions(h, tmp_path, capsys, result):
+def test_remove_sessions_refuses_an_open_job_and_keeps_its_sessions(h, tmp_path, capsys):
     job_id, session = launch(h, tmp_path)
-    write_result(h, job_id, result)
+    write_result(h, job_id, NEEDS_INPUT_RESULT)
     assert h.run("remove-sessions", job_id) == 1
-    assert "remove-sessions needs done or abandoned" in capsys.readouterr().err
+    assert "remove-sessions needs done, failed or abandoned" in capsys.readouterr().err
     assert h.claude.removed == [] and session in h.claude.sessions()
 
 

@@ -10,7 +10,6 @@ import pytest
 from cure_job.claude import Session, SessionStatus
 from cure_job.errors import CureJobError, JobStateError, SessionGone, StoreError
 from cure_job.events import Claim, Closed, Origin, SessionStarted
-from cure_job.job_id import session_name
 from cure_job.kinds import KINDS, WORK, End
 from cure_job.result import ResultStatus
 from cure_job.rules import RULES, Artifact, Check, Op, Reads, check, goal_settled, state_in_start_states
@@ -32,7 +31,7 @@ ALL_KINDS = {**KINDS, GOAL_KIND.name: GOAL_KIND, PROBE_KIND.name: PROBE_KIND}
 
 
 def work(run: int = 1, job_id: str = A) -> SessionStarted:
-    return SessionStarted("work", run, session_name(job_id, run), NOW - OLD, run)
+    return SessionStarted("work", run, job_id, NOW - OLD, run)
 
 
 def other(kind: str, job_id: str = A) -> SessionStarted:
@@ -65,7 +64,7 @@ def after_a(record):
 LAUNCHED_A = make_record(A, approved=True, events=(work(),))
 LOST = make_record(B, approved=True, events=(work(job_id=B),))
 NEEDS_INPUT = make_record(B, approved=True, events=(work(job_id=B),), result=result_of(ResultStatus.NEEDS_INPUT))
-LIVE_B = {session_name(B, 1): Session(SessionStatus.BUSY, uuid="u")}
+LIVE_B = {B: Session(SessionStatus.BUSY, uuid="u")}
 
 
 # --- precedence: each case trips two guards of one row, and the earlier one wins -----------------------------------
@@ -78,7 +77,7 @@ LIVE_B = {session_name(B, 1): Session(SessionStatus.BUSY, uuid="u")}
     (Op.START, facts(make_record(B), invalid=INVALID),
      JobStateError, f"job {B} is queued; launch needs approved, lost, needs-input"),
     (Op.START, facts(replace(NEEDS_INPUT, goal_digest=None), listing=LIVE_B, invalid=INVALID),
-     JobStateError, f"job {B} is needs-input and its session {session_name(B, 1)} is live"),
+     JobStateError, f"job {B} is needs-input and its session {B} is live"),
     (Op.START, facts(replace(LOST, goal_digest=None), others=(LAUNCHED_A,), invalid=INVALID),
      JobStateError, f"job {B} has no goal file"),
     (Op.START, facts(LOST, invalid=INVALID),
@@ -86,7 +85,7 @@ LIVE_B = {session_name(B, 1): Session(SessionStatus.BUSY, uuid="u")}
     (Op.CONTINUE, facts(LOST, operation="resume", invalid=INVALID),
      JobStateError, f"job {B} is lost; resume needs needs-input"),
     (Op.CONTINUE, facts(replace(NEEDS_INPUT, goal_digest=None), operation="resume", invalid=INVALID),
-     SessionGone, f"job {B}: session {session_name(B, 1)} no longer exists"),
+     SessionGone, f"job {B}: session {B} no longer exists"),
     (Op.CONTINUE, facts(replace(NEEDS_INPUT, goal_digest=None), operation="resume", listing=LIVE_B, invalid=INVALID),
      JobStateError, f"job {B} has no goal file"),
     (Op.ORIGIN, facts(replace(LOST, events=LOST.events + (Origin("o", NOW),)), operation="origin"),

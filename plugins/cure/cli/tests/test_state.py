@@ -22,8 +22,8 @@ C = "261013-1002-video-core-c"
 
 
 def launched(job_id: str, run: int = 1, age: timedelta = timedelta(minutes=5)) -> SessionStarted:
-    from cure_job.job_id import session_name
-    return SessionStarted("work", run, session_name(job_id, run), NOW - age, run)
+    # A run of an earlier version took its own session name.
+    return SessionStarted("work", run, job_id if run == 1 else f"{job_id}-r{run}", NOW - age, run)
 
 
 def state_of(record, sessions=None, now=NOW):

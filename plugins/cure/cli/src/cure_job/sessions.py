@@ -39,6 +39,8 @@ class JobSession:
     summary: tuple[str, ...]
     #: ``cure-job stop`` ran for this session. The launch grace no longer applies to it.
     stop_recorded: bool
+    #: The recorded ``sessionId``; ``None`` for a session an earlier version started.
+    uuid: str | None = None
 
 
 def fold(events: Sequence[Event], has_result: bool) -> tuple[JobSession, ...]:
@@ -57,7 +59,7 @@ def fold(events: Sequence[Event], has_result: bool) -> tuple[JobSession, ...]:
         sessions.append(JobSession(kind=start.kind, n=start.n, name=start.session, run=start.run,
                                    started_at=start.at, inputs=start.inputs, ended=ended,
                                    summary=end.summary if end is not None else (),
-                                   stop_recorded=(start.kind, start.n) in stops))
+                                   stop_recorded=(start.kind, start.n) in stops, uuid=start.uuid))
     return tuple(sessions)
 
 

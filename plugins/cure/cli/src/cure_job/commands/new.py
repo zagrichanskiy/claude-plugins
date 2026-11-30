@@ -58,7 +58,8 @@ def _slug_arg(text: str) -> str:
     if not job_id.slugify(text):
         raise argparse.ArgumentTypeError(f"no character in [a-z0-9]: {text!r}")
     if job_id.ends_in_run_marker(text):
-        raise argparse.ArgumentTypeError(f"ends in -r<digits>, the run marker of a session name: {text!r}")
+        raise argparse.ArgumentTypeError("ends in -r<digits>, the form of a later-run session name from an earlier "
+                                         f"cure version: {text!r}")
     return text
 
 

@@ -74,7 +74,7 @@ class JobRecord:
     def session_names(self) -> tuple[str, ...]:
         """The name of every session of every kind, in first-seen order, without repeats.
 
-        A resumed run records the session of the run before it, so a name can repeat."""
+        Every work run takes the job id as its session name, so a name can repeat."""
         return tuple(dict.fromkeys(session.name for session in self.sessions))
 
     @property

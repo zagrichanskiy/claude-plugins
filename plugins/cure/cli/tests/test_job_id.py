@@ -96,14 +96,6 @@ def test_is_valid_enforces_the_length_limit():
     assert not job_id.is_valid("261013-1742-" + "a" * 49)
 
 
-def test_session_name_of_first_run_is_the_id():
-    assert job_id.session_name("261013-1742-repo-x", 1) == "261013-1742-repo-x"
-
-
-def test_session_name_of_later_run_has_run_suffix():
-    assert job_id.session_name("261013-1742-repo-x", 3) == "261013-1742-repo-x-r3"
-
-
 @pytest.mark.parametrize("ticket, expected", [
     ("zagrichanskiy/claude-plugins#126", "issue-126-claude-plugins-report-pass"),
     ("#126", "issue-126-claude-plugins-report-pass"),

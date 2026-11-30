@@ -123,6 +123,7 @@ def test_start_without_extra_arguments(cli, fake_state, tmp_path):
 def test_started_session_is_listed_busy(cli, tmp_path):
     cli.start("job-1", str(tmp_path), "prompt")
     assert status_of(cli) == {"job-1": SessionStatus.BUSY}
+    assert cli.sessions()["job-1"].uuid == "session-00000001"
 
 
 def test_start_with_a_cwd_that_is_not_a_directory_raises(cli, tmp_path):

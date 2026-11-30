@@ -46,7 +46,7 @@ def actions(view: JobView | None, row: Mapping[str, object], config: Config = Co
     found = []
     if state in (State.DONE, State.FAILED, State.NEEDS_INPUT) and not record.reported:
         found.append(Action("report", route))
-    if state in (State.DONE, State.ABANDONED) and not record.sessions_removed:
+    if state in (State.DONE, State.FAILED, State.ABANDONED) and not record.sessions_removed:
         found.append(Action("remove-sessions"))
     if state is State.NEEDS_INPUT:
         found.append(_ask(record.result.questions if record.result else (), route, {}))

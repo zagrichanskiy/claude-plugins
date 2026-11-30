@@ -2,10 +2,10 @@
 """Stand-in for the ``claude`` binary, driven by ``$FAKE_CLAUDE_STATE``.
 
 Every call is appended to ``calls.jsonl``. ``agents --json --all`` prints ``agents.json`` (``[]`` when absent);
-``--bg --name NAME ... PROMPT`` registers a live background session; ``--bg --resume UUID ... PROMPT`` gives
-the entry with that ``sessionId`` a ``pid`` again; ``stop ID`` removes the ``pid`` of the live entry with that
-``id``; ``rm ID`` deletes every entry with that ``id``. Each of the last three exits 1 when no entry matches;
-anything else exits 2."""
+``--bg --name NAME ... PROMPT`` registers a live background session with a ``sessionId`` of its own;
+``--bg --resume UUID ... PROMPT`` gives the entry with that ``sessionId`` a ``pid`` again; ``stop ID`` removes the
+``pid`` of the live entry with that ``id``; ``rm ID`` deletes every entry with that ``id``. Each of the last three
+exits 1 when no entry matches; anything else exits 2."""
 import json
 import os
 import sys
@@ -29,7 +29,7 @@ def main(argv):
             with open(agents_path, encoding="utf-8") as handle:
                 agents = json.load(handle)
         short = f"{len(agents) + 1:08x}"
-        agents.append({"id": short, "sessionId": f"{short}-uuid", "name": argv[2], "pid": os.getpid(),
+        agents.append({"id": short, "sessionId": f"session-{short}", "name": argv[2], "pid": os.getpid(),
                        "state": "working", "status": "busy", "kind": "background"})
         with open(agents_path, "w", encoding="utf-8") as handle:
             json.dump(agents, handle)

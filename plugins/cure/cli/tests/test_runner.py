@@ -1,6 +1,7 @@
 """``SessionRunner`` and the kind declarations: settings bytes, start order and the stop of ended sessions."""
 from __future__ import annotations
 
+import itertools
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from cure_job.claude import SessionStatus
-from cure_job.errors import PluginError
+from cure_job.errors import ClaudeError, PluginError
 from cure_job.events import SessionStarted
 from cure_job.kinds import WORK, End, StartContext, settings_arguments
 from cure_job.providers.jobs import JobsProvider
@@ -100,8 +101,89 @@ def test_a_refused_resume_stops_nothing_and_archives_nothing(store, claude, tmp_
 def test_a_start_stops_a_live_ended_session_only_of_a_kind_that_is_not_resumable(store, claude, resumable):
     clock = FakeClock(NOW)
     job_id = needs_input_job(store, claude, clock)
-    kind = replace(WORK, resumable=resumable, prepare=lambda ctx: "prompt", agent=lambda ctx: None)
+    kind = replace(WORK, resumable=resumable, prepare=lambda ctx: "prompt", agent=lambda ctx: None,
+                   session_name=lambda job_id, n: f"{job_id}-run-{n}")
     runner = SessionRunner(store, claude, clock, PLUGIN, lambda seconds: None, lambda: 0.0, kinds={"work": kind})
-    assert runner.start(store.load(job_id), kind, "launch") == f"{job_id}-r2"
+    assert runner.start(store.load(job_id), kind, "launch") == f"{job_id}-run-2"
     assert claude.stopped == ([] if resumable else [fake_id(job_id)])
     assert store.job_dir(job_id).joinpath("result-1.md").read_text(encoding="utf-8") == NEEDS_INPUT
+
+
+def test_a_start_under_the_name_of_an_earlier_session_still_listed_after_claude_rm_starts_nothing(store, claude):
+    clock = FakeClock(NOW)
+    job_id = needs_input_job(store, claude, clock)
+    claude.statuses[job_id] = SessionStatus.STOPPED
+    claude.remove = claude.removed.append
+    kind = replace(WORK, prepare=lambda ctx: "prompt", agent=lambda ctx: None)
+    ticks = itertools.count()
+    runner = SessionRunner(store, claude, clock, PLUGIN, lambda seconds: None, lambda: float(next(ticks)),
+                           kinds={"work": kind})
+    with pytest.raises(ClaudeError, match=f"session {job_id} still listed after claude rm"):
+        runner.start(store.load(job_id), kind, "launch")
+    assert claude.started == [] and claude.removed == [fake_id(job_id)]
+    assert store.result_path(job_id).is_file()
+
+
+@pytest.mark.parametrize("listed, expected", [("listed-uuid", "listed-uuid"), (None, None)])
+def test_a_start_records_the_session_id_the_listing_reports_after_it_and_none_when_it_reports_none(store, claude,
+                                                                                                   listed, expected):
+    clock = FakeClock(NOW)
+    job_id = needs_input_job(store, claude, clock)
+    kind = replace(WORK, prepare=lambda ctx: "prompt", agent=lambda ctx: None,
+                   session_name=lambda job_id, n: f"{job_id}-run-{n}")
+    name = f"{job_id}-run-2"
+    start = claude.start
+
+    def start_listed_without_an_id(*args):
+        start(*args)
+        claude.uuids[name] = None
+
+    claude.start = start_listed_without_an_id
+    ticks = itertools.count()
+    runner = SessionRunner(store, claude, clock, PLUGIN, lambda seconds: claude.uuids.update({name: listed}),
+                           lambda: float(next(ticks)), kinds={"work": kind})
+    assert runner.start(store.load(job_id), kind, "launch") == name
+    assert store.load(job_id).latest("work").uuid == expected
+
+
+def test_a_start_records_the_new_session_id_not_that_of_a_stopped_session_of_the_same_name(store, claude):
+    clock = FakeClock(NOW)
+    job_id = needs_input_job(store, claude, clock)
+    kind = replace(WORK, prepare=lambda ctx: "prompt", agent=lambda ctx: None,
+                   session_name=lambda job_id, n: f"{job_id}-run-{n}")
+    name = f"{job_id}-run-2"
+    claude.statuses[name] = SessionStatus.STOPPED
+    claude.uuids[name] = "stale-uuid"
+    start = claude.start
+
+    def start_not_yet_listed(*args):
+        start(*args)
+        claude.statuses[name] = SessionStatus.STOPPED
+        claude.uuids[name] = "stale-uuid"
+
+    claude.start = start_not_yet_listed
+    ticks = itertools.count()
+    runner = SessionRunner(store, claude, clock, PLUGIN, lambda seconds: claude.uuids.update({name: "new-uuid"}),
+                           lambda: float(next(ticks)), kinds={"work": kind})
+    assert runner.start(store.load(job_id), kind, "launch") == name
+    assert store.load(job_id).latest("work").uuid == "new-uuid"
+    assert claude.removed == []
+
+
+def test_a_start_records_the_session_without_an_id_when_the_listing_fails_after_the_start(store, claude):
+    clock = FakeClock(NOW)
+    job_id = needs_input_job(store, claude, clock)
+    kind = replace(WORK, prepare=lambda ctx: "prompt", agent=lambda ctx: None,
+                   session_name=lambda job_id, n: f"{job_id}-run-{n}")
+    name = f"{job_id}-run-2"
+    start = claude.start
+
+    def start_then_fail_listing(*args):
+        start(*args)
+        claude.fail_sessions = ClaudeError("claude agents is down")
+
+    claude.start = start_then_fail_listing
+    runner = SessionRunner(store, claude, clock, PLUGIN, lambda seconds: None, lambda: 0.0, kinds={"work": kind})
+    assert runner.start(store.load(job_id), kind, "launch") == name
+    latest = store.load(job_id).latest("work")
+    assert (latest.name, latest.uuid) == (name, None)

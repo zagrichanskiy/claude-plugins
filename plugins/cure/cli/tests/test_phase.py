@@ -11,7 +11,6 @@ import pytest
 from cure_job.claude import Session, SessionStatus
 from cure_job.events import Closed, SessionStarted, SessionStopped
 from cure_job.handoff import Device, Handoff
-from cure_job.job_id import session_name
 from cure_job.result import ResultStatus
 from cure_job.sessions import JobSession, Liveness, liveness
 from cure_job.state import (LAUNCH_GRACE, Phase, State, derive, needs_sessions, phase_of,
@@ -26,7 +25,7 @@ PAST = LAUNCH_GRACE + timedelta(seconds=1)
 
 
 def work(run: int = 1, age: timedelta = timedelta(minutes=5), job_id: str = A) -> SessionStarted:
-    return SessionStarted("work", run, session_name(job_id, run), NOW - age, run)
+    return SessionStarted("work", run, job_id, NOW - age, run)
 
 
 def job_session(age: timedelta = timedelta(minutes=5), ended: bool = False, stop_recorded: bool = False) -> JobSession:
@@ -131,7 +130,7 @@ def test_a_job_without_sessions_has_an_empty_session_map():
 def test_the_session_map_holds_the_latest_session_of_each_kind():
     goal_start = SessionStarted("goal", 1, A + "-goal-1", NOW, 1, ("answers-1.md",))
     record = make_record(A, events=(work(1), work(2), goal_start))
-    view = view_of(record, {session_name(A, 2): Session(SessionStatus.BUSY)})
+    view = view_of(record, {A: Session(SessionStatus.BUSY)})
     assert {kind: item.session.n for kind, item in view.sessions.items()} == {"work": 2, "goal": 1}
     assert view.sessions["work"].liveness is Liveness.BUSY
     assert view.sessions["goal"].liveness is Liveness.STARTING

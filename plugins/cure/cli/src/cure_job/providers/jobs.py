@@ -264,10 +264,9 @@ class JobsProvider:
         return self.runner.stop(view.record, kinds, sessions)
 
     def remove_sessions(self, job_id: str) -> list[str]:
-        """Stop and delete the session of every run of a done or abandoned job and return the deleted names.
+        """Stop and delete the session of every run of a done, failed or abandoned job and return the deleted names.
 
-        A failed job keeps its sessions for the user, and an open job may still use them.
-        Records ``sessions-removed`` once no session of the job is listed.
+        An open job may still use them. Records ``sessions-removed`` once no session of the job is listed.
         """
         snapshot = self.store.snapshot()
         sessions = self.claude.sessions()
@@ -331,7 +330,7 @@ class JobsProvider:
         """Write ``report`` as the ``result.md`` of a launched job, then append its job record to ``ledger.jsonl``,
         and return the ``result.md`` path.
 
-        Reads this job, the session list once for the transcripts of its sessions, and no other job's files.
+        Reads this job, the session list only for a session recorded without its uuid, and no other job's files.
         """
         record = self.store.load(job_id)
         path = self.store.result_path(job_id)
@@ -369,13 +368,19 @@ class JobsProvider:
             subagents=ledger.read_usage(subagents))
 
     def _session_uuids(self, record: JobRecord) -> list[str]:
+        """The recorded uuid of each session, else the uuid listed under its name."""
         if self.projects_root is None:
             return []
-        try:
-            listed = self.claude.sessions()
-        except ClaudeError:
-            return []
-        return [listed[name].uuid for name in record.session_names if name in listed and listed[name].uuid]
+        unrecorded = [session.name for session in record.sessions if session.uuid is None]
+        listed: Mapping[str, Session] = {}
+        if unrecorded:
+            try:
+                listed = self.claude.sessions()
+            except ClaudeError:
+                pass
+        found = [session.uuid for session in record.sessions if session.uuid is not None]
+        found += [listed[name].uuid for name in unrecorded if name in listed and listed[name].uuid]
+        return list(dict.fromkeys(found))
 
     def _changed_lines(self, record: JobRecord) -> dict[str, int | None] | None:
         """The changed lines of the checkout of the first repository in each git toplevel since its start commit."""

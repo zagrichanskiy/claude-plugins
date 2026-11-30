@@ -56,7 +56,7 @@ class Claude(Protocol):
         """Session name to session, for every session the binary lists."""
 
     def start(self, name: str, cwd: str, prompt: str, extra_args: Sequence[str] = ()) -> None:
-        """Start one background session. Returns when the binary has returned."""
+        """Start one background session under ``name``. Returns when the binary has returned."""
 
     def stop(self, session_id: str) -> None:
         """Stop the live session whose listing ``id`` is ``session_id``."""
