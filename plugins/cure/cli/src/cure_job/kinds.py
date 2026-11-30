@@ -17,7 +17,6 @@ from . import events
 from .errors import PluginError
 from .goal import RULES, missing_paths, retarget, tier
 from .job import JobRecord
-from .job_id import session_name
 from .rules import (Artifact, Guard, after_satisfied, approved_first, finish_launched, finish_no_result, finish_open,
                     goal_exists, kept_session_not_live, no_invalid_job, state_in_start_states)
 from .state import State
@@ -144,7 +143,7 @@ WORK = SessionKind(
     end=End.RESULT,
     recovery=Recovery.ASK,
     resumable=True,
-    session_name=session_name,
+    session_name=lambda job_id, n: job_id,
     prepare=_work_prepare,
 )
 

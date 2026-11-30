@@ -25,9 +25,11 @@ class FakeClaude:
 
     ``statuses`` is what ``sessions()`` reports (the method owns the name ``sessions``); tests mutate it to
     model a busy, waiting, idle or stopped session, or a vanished one (deleted). ``waiting_for`` holds the
-    ``waitingFor`` of a session. A live session gets the id ``fake_id(name)``. ``start`` records the call and
-    marks the session BUSY; ``stop`` records the id and marks its session STOPPED. ``resume`` records the call
-    and marks the session of the uuid BUSY; ``uuids`` overrides the ``sessionId`` of a session; ``remove`` records the id and deletes its session."""
+    ``waitingFor`` of a session. A live session gets the id ``fake_id(name)``. ``start`` records the call, gives the
+    session a ``sessionId`` of its own, new on each start, and marks it BUSY; ``stop`` records the id and marks its
+    session STOPPED.
+    ``resume`` records the call and marks the session of the uuid BUSY; ``uuids`` overrides the ``sessionId`` of a
+    session; ``remove`` records the id and deletes its session."""
 
     def __init__(self, statuses: dict[str, SessionStatus] | None = None):
         self.statuses: dict[str, SessionStatus] = dict(statuses or {})
@@ -60,6 +62,7 @@ class FakeClaude:
         if self.fail_start is not None:
             raise self.fail_start
         self.started.append((name, cwd, prompt, tuple(extra_args)))
+        self.uuids[name] = f"{fake_uuid(name)}-{len(self.started)}"
         self.statuses[name] = SessionStatus.BUSY
 
     def resume(self, name: str, uuid: str, cwd: str, prompt: str, extra_args: Sequence[str] = ()) -> None:
@@ -67,7 +70,7 @@ class FakeClaude:
             raise self.fail_start
         self.resumed.append((name, uuid, cwd, prompt, tuple(extra_args)))
         for name in self.statuses:
-            if fake_uuid(name) == uuid:
+            if self.uuids.get(name, fake_uuid(name)) == uuid:
                 self.statuses[name] = SessionStatus.BUSY
 
     def remove(self, session_id: str) -> None:

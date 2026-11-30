@@ -43,8 +43,8 @@ def test_done_reported_job_gets_remove_sessions_only():
     assert names(finished(ResultStatus.DONE, Reported(1, NOW))) == ["remove-sessions"]
 
 
-def test_failed_unreported_job_gets_report_only():
-    assert names(finished(ResultStatus.FAILED)) == ["report"]
+def test_failed_unreported_job_gets_report_then_remove_sessions():
+    assert names(finished(ResultStatus.FAILED)) == ["report", "remove-sessions"]
 
 
 def test_abandoned_job_gets_remove_sessions():
@@ -81,7 +81,7 @@ def test_blocked_job_gets_tell_blocked_with_waiting_for():
     (make_record(A, events=(launched(A, age=timedelta(seconds=1)),)), {}),
     (make_record(A, events=(launched(A),)), {A: SessionStatus.BUSY}),
     (finished(ResultStatus.DONE, Reported(1, NOW), SessionsRemoved(NOW)), {}),
-    (finished(ResultStatus.FAILED, Reported(1, NOW)), {}),
+    (finished(ResultStatus.FAILED, Reported(1, NOW), SessionsRemoved(NOW)), {}),
     (make_record(A, events=(Closed("x"), SessionsRemoved(NOW))), {}),
 ])
 def test_states_with_nothing_to_do_get_no_action(record, sessions):

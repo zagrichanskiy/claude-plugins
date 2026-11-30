@@ -41,4 +41,4 @@ Never send `/goal continue`.
 After the user chooses relaunch or abandon for a `lost` or `stalled` job, or abandon for a `needs-input` job:
 
 1. Run `cure-job stop <id>`. On exit 1 show its error and stop.
-2. Relaunch: `cure-job launch <id>` with the permission-mode argument as above. Abandon: `cure-job close <id>`, then `cure-job remove-sessions <id>`; on non-zero exit show the error.
+2. Relaunch: `cure-job launch <id>` with the permission-mode argument as above. It deletes the earlier run's session and starts the new run under the same session name, the job id. Abandon: `cure-job close <id>`, then `cure-job remove-sessions <id>`; on non-zero exit show the error.

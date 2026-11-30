@@ -29,6 +29,8 @@ class SessionStarted:
     inputs: tuple[str, ...] = ()
     #: The expanded ``worktree.root``, on the first start that records it; later starts reuse it.
     worktree_root: str | None = None
+    #: The ``sessionId`` of the session, which names its transcript. ``None`` on a start of an earlier version.
+    uuid: str | None = None
 
     def __post_init__(self) -> None:
         # A work start is stored as a ``launched`` line, which holds neither a separate n nor inputs.
@@ -215,6 +217,8 @@ def encode(event: Event) -> str:
         fields = {"event": _CLOSED, "reason": event.reason}
     if isinstance(event, SessionStarted) and event.worktree_root is not None:
         fields["worktree-root"] = event.worktree_root
+    if isinstance(event, SessionStarted) and event.uuid is not None:
+        fields["uuid"] = event.uuid
     return json.dumps(fields, separators=(",", ":"))
 
 
@@ -227,7 +231,7 @@ def decode(line: str) -> Event | None:
     if kind == _LAUNCHED:
         run = _int(fields, "run")
         return SessionStarted(WORK, run, _text(fields, "session"), parse_local(_text(fields, "at")), run,
-                              worktree_root=_worktree_root(fields))
+                              worktree_root=_worktree_root(fields), uuid=_uuid(fields))
     if kind == _REPORTED:
         return Reported(_int(fields, "run"), parse_local(_text(fields, "at")))
     if kind == _ASKED:
@@ -258,7 +262,7 @@ def decode(line: str) -> Event | None:
     if kind == _SESSION_STARTED:
         return SessionStarted(_session_kind(fields), _int(fields, "n"), _text(fields, "session"),
                               parse_local(_text(fields, "at")), _int(fields, "run"), _texts(fields, "inputs"),
-                              _worktree_root(fields))
+                              _worktree_root(fields), _uuid(fields))
     if kind == _SESSION_STOPPED:
         return SessionStopped(_session_kind(fields), _int(fields, "n"), parse_local(_text(fields, "at")))
     if kind == _SESSION_ENDED:
@@ -291,6 +295,10 @@ def _texts(fields: dict, key: str) -> tuple[str, ...]:
 
 def _worktree_root(fields: dict) -> str | None:
     return _text(fields, "worktree-root") if "worktree-root" in fields else None
+
+
+def _uuid(fields: dict) -> str | None:
+    return _text(fields, "uuid") if "uuid" in fields else None
 
 
 def _text(fields: dict, key: str) -> str:

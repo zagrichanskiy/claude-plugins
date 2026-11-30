@@ -23,8 +23,8 @@ from .sessions import listed_live
 from .state import phase_of
 from .store import JobStore
 
-#: How long a stop waits for the listing to drop a stopped session, and how often it reads the
-#: listing meanwhile.
+#: How long a stop or a removal waits for the listing to drop the session, or a start for it to report the
+#: session's ``sessionId``, and how often each reads the listing meanwhile.
 STOP_TIMEOUT_SECONDS = 15.0
 STOP_POLL_SECONDS = 0.5
 
@@ -62,6 +62,7 @@ class SessionRunner:
               input_text: str | None = None, continuation: Continuation | None = None) -> str:
         """Start the next session of ``kind`` for ``record``, or continue ``continuation``; return its name.
 
+        A new session that takes the name of an earlier session of the job deletes that session first.
         ``input_text`` is copied to the kind's input file of this session before the start."""
         job_id = record.id
         n = sum(1 for session in record.sessions if session.kind == kind.name) + 1
@@ -78,6 +79,13 @@ class SessionRunner:
         if continuation is not None:
             # Resuming a live session starts a copy, so it is stopped first.
             self._stop_session(continuation.name, continuation.listed)
+            session_uuid = continuation.listed.uuid
+        else:
+            earlier = self.claude.sessions().get(name)
+            if earlier is not None and any(session.name == name for session in record.sessions):
+                self._remove_session(name, earlier)
+                earlier = None
+            session_uuid = None
         self._stop_ended(record)
         result_kind = kind.end is End.RESULT
         # result-<run>.md takes the number of the run that wrote it.
@@ -87,9 +95,10 @@ class SessionRunner:
         unknown = None
         try:
             if continuation is not None:
-                self.claude.resume(name, continuation.listed.uuid, cwd, prompt, arguments)
+                self.claude.resume(name, session_uuid, cwd, prompt, arguments)
             else:
                 self.claude.start(name, cwd, prompt, arguments)
+                session_uuid = self._listed_uuid(name, earlier.uuid if earlier is not None else None)
         except ClaudeOutcomeUnknown as e:
             # The session may exist. Recorded, it derives launched, then
             # running or lost, and the lock rule covers it.
@@ -104,7 +113,8 @@ class SessionRunner:
             self.store.append_event(job_id, SessionStarted(kind.name, n, name, self.clock(),
                                                            n if result_kind else record.run,
                                                            tuple(path.name for path in inputs.values()),
-                                                           self._root(record) if in_worktree else None))
+                                                           self._root(record) if in_worktree else None,
+                                                           session_uuid))
         except StoreError as e:
             what = f"session {name}" if result_kind else f"{kind.name} session {n}, {name},"
             raise StoreError(f"job {job_id}: {what} may be running and is not recorded; "
@@ -238,6 +248,36 @@ class SessionRunner:
         if not record.sessions_removed:
             self.store.append_event(record.id, SessionsRemoved(self.clock()))
         return list(present)
+
+    def _remove_session(self, name: str, session: Session) -> None:
+        """Stop and delete every entry of ``session`` and wait until the listing drops ``name``."""
+        if not session.all_ids or "" in session.all_ids:
+            raise ClaudeError(f"session {name} is listed without an id; claude rm needs one")
+        self._stop_session(name, session)
+        deadline = self.monotonic() + STOP_TIMEOUT_SECONDS
+        for session_id in session.all_ids:
+            self.claude.remove(session_id)
+        while name in self.claude.sessions():
+            if self.monotonic() >= deadline:
+                raise ClaudeError(f"session {name} still listed after claude rm")
+            self.sleep(STOP_POLL_SECONDS)
+
+    def _listed_uuid(self, name: str, stale: str | None) -> str | None:
+        """The ``sessionId`` the listing reports for the session just started as ``name``, or None when it reports
+        none in time; ``finish`` then reads the listing by name. ``stale`` is the ``sessionId`` listed under ``name``
+        before the start, which belongs to an earlier session the job does not record."""
+        deadline = self.monotonic() + STOP_TIMEOUT_SECONDS
+        while True:
+            try:
+                listed = self.claude.sessions().get(name)
+            except ClaudeError:
+                # The session runs either way; an error here must not leave it unrecorded.
+                return None
+            if listed is not None and listed.uuid is not None and listed.uuid != stale:
+                return listed.uuid
+            if self.monotonic() >= deadline:
+                return None
+            self.sleep(STOP_POLL_SECONDS)
 
     def _stop_session(self, name: str, session: Session | None) -> bool:
         """Stop every live entry of ``session`` and wait until none is listed. False when none was live."""

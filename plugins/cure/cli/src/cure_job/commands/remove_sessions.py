@@ -10,10 +10,10 @@ from .base import Command, job_id_arg
 class RemoveSessionsCommand(Command):
     name = "remove-sessions"
     usage = "cure-job remove-sessions ID"
-    help = "delete the sessions of every run of a done or abandoned job"
-    description = ("Stop and delete the session of every run of a done or abandoned job with claude rm, "
+    help = "delete the sessions of every run of a done, failed or abandoned job"
+    description = ("Stop and delete the session of every run of a done, failed or abandoned job with claude rm, "
                    "print each deleted session name and record sessions-removed when none is left listed. "
-                   "A failed or open job keeps its sessions")
+                   "An open job is refused")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", metavar="ID", type=job_id_arg, help="job id")

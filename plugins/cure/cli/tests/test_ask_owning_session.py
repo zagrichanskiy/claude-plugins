@@ -12,7 +12,6 @@ from cure_job.clock import format_local
 from cure_job.errors import ClaudeError, ClaudeOutcomeUnknown
 from cure_job.cli import Cli
 from cure_job.events import SessionStarted
-from cure_job.job_id import session_name
 from cure_job.state import LAUNCH_GRACE, State, derive
 from tests.builders import NOW, listed, make_record
 from tests.fakes import FakeClaude
@@ -113,7 +112,7 @@ def test_a_job_that_did_not_ask_still_stalls_and_has_a_null_question(h, tmp_path
 
 
 def test_an_asking_job_that_is_gone_is_lost_and_one_that_is_busy_is_awaiting_answer():
-    name = session_name(A, 1)
+    name = A
     started = SessionStarted("work", 1, name, NOW - timedelta(hours=1), 1)
     asked = make_record(A, events=(started, _asked(1)))
     def state(status):

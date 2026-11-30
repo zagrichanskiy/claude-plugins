@@ -220,11 +220,12 @@ def test_launch_puts_the_orchestrator_before_user_arguments_and_the_prompt_last(
     assert prompt == f"/goal @{store.goal_path(job_id)}"
 
 
-def test_launch_records_a_launched_event(jobs, store, clock):
+def test_launch_records_a_launched_event(jobs, claude, store, clock):
     job_id = new_job(jobs, clock, approved=True)
     jobs.launch(job_id)
     assert tuple(event for event in store.load(job_id).events if isinstance(event, SessionStarted)) == (
-        SessionStarted("work", 1, job_id, clock.now, 1, worktree_root=os.path.expanduser(DEFAULTS["worktree.root"])),)
+        SessionStarted("work", 1, job_id, clock.now, 1, worktree_root=os.path.expanduser(DEFAULTS["worktree.root"]),
+                       uuid=claude.uuids[job_id]),)
 
 
 def test_launch_leaves_the_job_launched_then_running(jobs, claude, clock):
@@ -262,13 +263,13 @@ def test_launch_refuses_states_other_than_launchable(jobs, claude, store, clock,
     assert claude.started == []
 
 
-def test_launch_of_a_lost_job_uses_the_next_run_and_session_name(jobs, claude, clock):
+def test_launch_of_a_lost_job_uses_the_next_run_under_the_job_id(jobs, claude, clock):
     job_id = new_job(jobs, clock, approved=True)
     jobs.launch(job_id)
     claude.statuses[job_id] = SessionStatus.STOPPED
     # Stopped is launched in the grace: PR #25.
     clock.advance(LAUNCH_GRACE + timedelta(seconds=1))
-    assert jobs.launch(job_id) == job_id + "-r2"
+    assert jobs.launch(job_id) == job_id
     assert state_map(jobs)[job_id] is State.RUNNING
     assert jobs.store.load(job_id).run == 2
 
@@ -357,7 +358,7 @@ def test_a_failed_worktree_opened_write_stops_the_launch_before_claude_starts(jo
     assert not claude.started
 
 
-def test_launch_runs_sessions_at_most_once(jobs, claude, clock):
+def test_relaunch_runs_sessions_for_the_check_before_and_after_claude_rm_and_after_the_start(jobs, claude, clock):
     job_id = new_job(jobs, clock, approved=True)
     jobs.launch(job_id)
     claude.statuses[job_id] = SessionStatus.STOPPED
@@ -365,7 +366,7 @@ def test_launch_runs_sessions_at_most_once(jobs, claude, clock):
     clock.advance(LAUNCH_GRACE + timedelta(seconds=1))
     claude.sessions_calls = 0
     jobs.launch(job_id)
-    assert claude.sessions_calls == 1
+    assert claude.sessions_calls == 4
 
 
 # --- claim ------------------------------------------------------------------------------------------
@@ -654,4 +655,4 @@ def test_stalled_job_can_be_closed_once_its_session_is_stopped(jobs, claude, clo
 def test_stalled_job_can_be_launched_again_once_its_session_is_stopped(jobs, claude, clock):
     job_id = stall(jobs, claude, clock)
     claude.statuses[job_id] = SessionStatus.STOPPED
-    assert jobs.launch(job_id) == job_id + "-r2"
+    assert jobs.launch(job_id) == job_id

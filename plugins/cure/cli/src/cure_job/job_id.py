@@ -29,8 +29,9 @@ def slugify(text: str) -> str:
 
 
 def ends_in_run_marker(slug: str) -> bool:
-    """True when ``slugify(slug)`` ends as a session name of a later run does.
-    The id would then equal the session name of another job: ``<id>-r<n>``."""
+    """True when ``slugify(slug)`` ends in ``-r<digits>``.
+    An earlier cure version named the session of a later run ``<id>-r<n>``, and such sessions can
+    still be listed, so a new id of this form could equal the session name of another job."""
     return _RUN_MARKER.search(slugify(slug)) is not None
 
 
@@ -93,7 +94,3 @@ def with_suffix(base: str, n: int) -> str:
 
 def is_valid(text: str) -> bool:
     return len(text) <= MAX_LENGTH and _VALID.fullmatch(text) is not None
-
-
-def session_name(job_id: str, run: int) -> str:
-    return job_id if run == 1 else f"{job_id}-r{run}"

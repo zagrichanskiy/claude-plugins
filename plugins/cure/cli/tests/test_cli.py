@@ -539,7 +539,7 @@ def test_main_uses_root_and_binary_from_the_environment(root, fake_state, tmp_pa
     assert main(["approve", job_id, "--by", "user"]) == 0
     assert main(["launch", job_id]) == 0
     calls = [json.loads(line) for line in (fake_state / "calls.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert calls[-1]["argv"][:3] == ["--bg", "--name", job_id]
+    assert [call["argv"][:3] for call in calls[-2:]] == [["--bg", "--name", job_id], ["agents", "--json", "--all"]]
 
 
 def test_main_defaults_the_root_under_home_when_unset_or_empty(tmp_path, monkeypatch, capsys):
