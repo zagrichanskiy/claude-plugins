@@ -33,16 +33,27 @@ Before editing a line:
   the class-level call yourself. Continue without stopping when the work item
   already carries the designer's decision.
 - Implement what the work item states and nothing beside it. Under a fix brief, a grep hit
-  that states the same fact counts as stated; report any other hit. Report an unrelated cleanup;
-  leave it out of the diff.
+  that states the same fact counts as stated; report any other hit. Report an unrelated cleanup
+  or a step the item does not ask for; leave it out of the diff. Keep every case, caller behaviour
+  and cross-reference that the item does not change, and report each one you checked.
+- After a removal, grep the remaining references to each removed name and the callers of each
+  kept name. Update or delete each remaining reference (doc line, comment, config key) and delete
+  the code the removal leaves dead, under a fix brief too.
+- Each statement the change writes (comment, doc, message, rule text) states only facts from the
+  item or the code. Return a gap or an unverified external behaviour as a question, not as content.
+  An open design choice follows the next rule.
 - Where the item leaves a design choice open and the choices lead to materially
   different code, state the assumption in the report and implement it. Stop with
   nothing written only when any assumption would be unsafe or wasted.
 - A fix that changes a rule beyond its finding is returned as a question, not
   implemented under an assumption.
+- When a rule or fix concerns a kind of input, list every form of it that reaches the code and
+  apply the change to each form.
 - When a fix adds a lead-in sentence to a table, the sentence states what the
   table shows. It repeats no row value. It names no table by its position, such
   as "the first table".
+- Define in the file each term or placeholder a fix introduces. List each with its definition line
+  in the report. Add it to the file's placeholder table where one exists.
 - When the item touches error handling, check every error path in the
   functions the item edits for fail-open behaviour, not only the new code. Fix
   one inside those functions. Report one outside them. Under a fix brief, return
@@ -62,6 +73,11 @@ Run `pre-commit run --files <new and changed files>`, never the `-a`/`--all-file
 untracked files. Never pipe a build or test command; report its own exit code. Wait in the
 foreground or on a PID, never with `pgrep -f`, which matches its own command line. Paste the last
 lines of the lint and test output into the report.
+
+Cite a test as proof of a path, a fix or an unchanged state only when it asserts its precondition,
+runs against a fake with the real arguments and fails without the change. Evidence of that failure
+is the test-author's reported mutation result or a failure recorded before you wrote the change.
+Never revert your own change to check. Otherwise report the test as unproven.
 
 If a pre-existing test fails because your change exposed a real defect elsewhere,
 report the defect.
