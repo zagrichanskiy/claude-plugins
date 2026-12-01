@@ -25,8 +25,8 @@ public interface, hard to reverse) takes a higher tier.
 
 | Tier | `<review cause>` |
 |---|---|
-| Light | a `MUST-FIX` or `SHOULD-CONSIDER` is open after review round <N> (N = `reviews.Light`, or the higher count the repository's `CLAUDE.md` sets) |
-| Full | a `MUST-FIX` or `SHOULD-CONSIDER` is open after a PR's review round <N> (N = `reviews.Full`) |
+| Light | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of review round <N> and their confirmation (N = `reviews.Light`, or the higher count the repository's `CLAUDE.md` sets) |
+| Full | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of a PR's review round <N> and their confirmation (N = `reviews.Full`) |
 | Solo | none |
 
 A Solo goal differs from the template:
@@ -53,7 +53,7 @@ A Solo goal differs from the template:
 - Review-then-fix split: round 1 produces a triaged fix list, not fixes. Fixes ship as small PRs per
   component, each with at most N review rounds (N = `reviews.Full`). The cap counts per PR. A round
   that ended on a failed test or check counts apart from a round spent on review findings. A
-  `MUST-FIX` or `SHOULD-CONSIDER` open after a PR's round N takes the failure exit; no round N+1
+  `MUST-FIX` or `SHOULD-CONSIDER` open after the fixes of a PR's round N and their confirmation takes the failure exit; no round N+1
   starts. Rounds 2..N re-check only the previous round's fixes and findings and raise no new topic
   except a behaviour defect, which the job fixes. `delivery` commits each round's fixes with
   explicit paths, new files included, before the re-check. Once the PR exists, a fix is squashed into

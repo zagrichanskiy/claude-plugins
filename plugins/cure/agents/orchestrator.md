@@ -227,8 +227,8 @@ Write these files with `Bash` heredocs, only at these paths:
   last round confirms its own fixes. The confirmation is part of round N, not a new round: a
   reviewer re-check of only the fixed lines (the brief carries the `Round:` line) or a grep. Every
   reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open after that
-  confirmation takes the failure exit. The goal's review failure cause ("open after review round
-  N") is evaluated after round N's fixes and their confirmation. No round N+1 starts. A work item
+  confirmation takes the failure exit. No round N+1
+  starts. A work item
   with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
   Every `NITPICK` and `enhancement` is fixed with the round's fixes. Those of the last round are
   fixed in one fix pass that `qa` and lint verify, with no further round. An item outside the
