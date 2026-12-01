@@ -35,7 +35,7 @@ Before writing a test:
 - Every test that exercises a launch path uses a directory that exists.
 - A lock gets one test that fails when the lock is removed from the critical
   section. Confirm the failure by removing the lock once (mutation check).
-  This is the one exception to the rule against modifying the code under test.
+  The mutation check is the one exception to the rule against modifying the code under test.
   Before the mutation, record `sha256sum <source file>` and copy the file to a
   temp directory outside the repository. Use absolute paths for the source and
   the copy, because the working directory can reset between Bash calls. After the
@@ -45,6 +45,13 @@ Before writing a test:
   file: the code under test is usually uncommitted work that these commands
   delete. Report the mutation result.
 - A format change updates the tests that pin the old format.
+- A test that claims a path, a fix or an unchanged state proves it. It fails without the fix
+  (confirm by the mutation check), asserts the precondition first, and runs against a fake that
+  receives the real arguments.
+- When a rule or fix concerns a kind of input, list every form of it that reaches the code and
+  test each form.
+- Take a time limit from the fixture's own timeout, never a guessed constant. Wait until the case
+  completes or the deadline passes.
 
 ## Definition of done
 
@@ -64,7 +71,11 @@ the changed code and report the figure.
 ## Sanity check, then hand off
 
 Run only enough, with the project's run command, to confirm the new tests collect and
-pass. Full-suite runs belong to the `qa` agent. If a new test fails because it
+pass. Full-suite runs belong to the `qa` agent, except that after adding a test with a time limit you
+run the full suite serially and confirm it passes before you report. Re-read each changed hunk in
+`git diff` and each new or untracked file in full for truncated sentences, a change that undoes the
+fix of an earlier review finding on the same line, and false docstrings or comments. Outside a
+repository, re-read the changed lines. If a new test fails because it
 exposed a real defect in the code under test, report the defect and keep the test.
 
 Run `pre-commit run --files <new and changed files>`, never the `-a`/`--all-files` form: it skips

@@ -21,8 +21,9 @@ A skill is a directory with `SKILL.md` (YAML frontmatter plus Markdown body) and
 
 - Leave out rationale, history, "why" paragraphs, restated rules, and rules Claude follows without being told.
 - Move detail needed only in some runs (field tables, error catalogs, examples, formats) to a reference file next to `SKILL.md`. Load it by an explicit pointer from the step that needs it, such as "Read `${CLAUDE_PLUGIN_ROOT}/<path>/errors.md` when the command fails". In a plugin, write every pointer in this form, so it resolves from an agent file.
-- Size limits: about 1000 words for a `SKILL.md` or an agent body (hard ceiling 1100 by `wc -w`), about 1500 words for each reference file.
+- Size limits: about 1000 words for a `SKILL.md` or an agent body (hard ceiling 1100 by `wc -w`), about 1500 words for each reference file. Shortening to a limit never removes a word that forms a rule. Return an excess as a question with the shortening options.
 - Write plain, short sentences. Use no rhetorical devices.
+- Write only facts from the invocation, the source material or the code. Return a gap, an unverified external behaviour or a step the invocation does not ask for as a question.
 
 ## Placement
 
@@ -47,10 +48,16 @@ A rewrite to shorten or restructure a file loses no behaviour:
 2. After rewriting, map each item to the body, a reference file, or deletion. Delete a rule only as a duplicate, unreachable, contradicting another rule, or followed by Claude unprompted as "Writing the body" states. Remove rationale and history. Report each deletion with its reason.
 3. Include the list and the mapping in the report.
 
+A rule moved to another file keeps its scope and, in the skill, its explicit pointer from the step that needs it. Update every file that cites the moved section; under a fix brief, report a citing file outside the brief's hits instead.
+
+Before adding a rule, list the rules it overlaps, contradicts or depends on. Reconcile them in the same edit; under a fix brief, reconcile only within the edited file and report one in another file.
+
 ## Fixes and shared skills
 
 - A fix brief states the scope of the cause. Write the narrowest sentence that closes it. If the brief does not state the scope, say so in the report.
 - Under a fix brief, edit only the cause and its copies among the grep hits the brief lists (a hit that states the same fact). Report any other hit, and drift found outside them, instead of editing it.
+- Define in the file each term or placeholder a fix introduces. List each with its definition line in the report. Add it to the file's placeholder table where one exists.
+- After a fix, re-read each changed hunk in `git diff` and each new or untracked file in full for truncated sentences, a change that undoes the fix of an earlier review finding on the same line, and false docstrings or comments. Outside a repository, re-read the changed lines.
 - A state-table replacement keeps every existing procedure unless the spec removes it.
 - A rule added to a shared skill states the repositories and users it applies to.
 
