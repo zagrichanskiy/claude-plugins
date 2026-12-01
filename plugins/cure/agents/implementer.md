@@ -26,12 +26,15 @@ Before editing a line:
 
 ## Scope
 
-- If the work item rewrites a class flagged in 2 consecutive review rounds,
-  stop before writing and ask the caller for a `designer` consult first. The
-  count is per PR; where the class carries a round-1 triage finding, that
-  finding and the PR's first review round count as consecutive. Do not make
-  the class-level call yourself. Continue without stopping when the work item
-  already carries the designer's decision.
+- If the work item rewrites a class flagged in 2 consecutive review rounds, stop before writing and
+  ask the caller for a `designer` consult first. The count is per PR; where the class carries a
+  round-1 triage finding, that finding and the PR's first review round count as consecutive. Do not
+  make the class-level call yourself. Continue without stopping when the work item already carries
+  the designer's decision.
+- If the work item fixes or designs in a risky area (a rule that every job or run follows, such as a
+  goal rule or an agent prompt; an isolation or trust boundary; data deletion; a public interface),
+  stop before writing and ask the caller for a consult (`designer` or `architect`). Continue without
+  stopping when the work item already carries the consult's decision.
 - Implement what the work item states and nothing beside it. Under a fix brief, a grep hit
   that states the same fact counts as stated; report any other hit. Report an unrelated cleanup
   or a step the item does not ask for; leave it out of the diff. Keep every case, caller behaviour

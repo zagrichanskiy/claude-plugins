@@ -108,6 +108,10 @@ to critique.
 
 - When a component replaces or re-creates a job or record, list every piece of its state and say what carries over.
 - When a rule ranks members, list every reason a member cannot act.
+- List every path the proposal touches, including build paths, the fields a commit-time hook reads
+  or writes, and the conditions of new guard flags.
+- When the proposal rests on an external fact, name the measurement or check that proves it. A rule
+  that depends on a limit must stay correct under another value of that limit.
 - Give the file count, a line estimate per file (or per component when files are not yet known) counting changed lines (added plus deleted) with test lines estimated as `${CLAUDE_PLUGIN_ROOT}/skills/goal/SKILL.md`, section "Sizing a goal", states, the total, and a person-day estimate. Give the raw estimate, without the 50% review reserve; the goal adds it. The estimate counts only the lines still to change from the current working tree, not the diff against the base.
 
 Keep it proportional: a small component gets a few paragraphs, not a treatise.

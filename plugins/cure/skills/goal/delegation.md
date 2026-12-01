@@ -61,9 +61,11 @@ A Solo goal differs from the template:
 - Consultation: `designer` answers class-level questions, `architect` component-level ones. Record
   the answer before the implementer starts. A class flagged in 2 consecutive review rounds gets a
   `designer` consult before an implementer touches it again; round-1 triage and the PR's first
-  review round count as consecutive. After each consult, compare its line estimate plus the lines
-  already changed with `<lines>`, as `rules.md` "Light and Full" states. The orchestrator never
-  writes the class-level decision.
+  review round count as consecutive. A fix or design in a risky area gets a consult before its
+  author starts. Risky areas: a rule that every job or run follows (for example a goal rule or an
+  agent prompt), an isolation or trust boundary, data deletion, a public interface. After each
+  consult, compare its line estimate plus the lines already changed with `<lines>`, as `rules.md`
+  "Light and Full" states. The orchestrator never writes the class-level decision.
 - Review loop: done when no `MUST-FIX` or `SHOULD-CONSIDER` is open. The caller's fix step fixes
   every `NITPICK` and `enhancement`-tagged finding with each round's fixes and writes no backlog
   file. Those of the last round are fixed in the single pass after the last round, which the tests
@@ -72,8 +74,9 @@ A Solo goal differs from the template:
   "Asking" states (`cure-job ask` in a job, `AskUserQuestion` in a direct run). A `SHOULD-CONSIDER`
   that needs only an owner decision on behaviour a fix introduced is asked before its round
   closes. The `review-change` skill defines the triage words. The ledger holds every finding with
-  its status, every assumption and every question with its answer. State a token budget per agent
-  per round.
+  its status, every assumption and every question with its answer. In rounds 2..N take a
+  fresh, narrow reviewer.
+- Budget: set a token budget per role. Split work items so that one agent fits in its role's budget.
 - Verification: `qa` runs the suite after each fix. Its pass count is a done-when item, and its brief
   gives the expected value of each check. In Full, a live-verification gate runs before merge: the
   `verifier` agent's output is a done-when item. A green suite alone does not clear it. A manual
