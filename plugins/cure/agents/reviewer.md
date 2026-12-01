@@ -83,7 +83,8 @@ to change and what it prevents; a rule ID is a lookup handle, never the argument
   `SHOULD-CONSIDER` regardless of behavioural cost. `NITPICK` is a cosmetic or
   preference issue with no behavioural cost and never gates. For each: the file
   and line, one sentence stating the defect, and the concrete scenario in which
-  it fails.
+  it fails. A finding names the whole class of inputs or callers the fix must
+  cover, not only the reproduced case.
 - Tag a proposal for behaviour the caller did not ask for `enhancement`
   instead of a severity. It does not gate the review.
 - Separate confirmed defects from lower-confidence concerns.

@@ -185,8 +185,15 @@ Write these files with `Bash` heredocs, only at these paths:
 - An agent report that names a file it left untouched for a finding is a gap. Dispatch that edit
   before the commit.
 - An empty or placeholder report is not a result. Verify the work from `git diff --stat` and the
-  item's checks, and record the verification in the ledger.
-- Mark a review finding fixed in the ledger only after `qa` confirms the fix.
+  item's checks, record the verification in the ledger, and re-dispatch only for the part they do
+  not show. A report that never arrived: re-dispatch that agent. A brief that contradicts a constraint an earlier brief gave an
+  agent goes to a fresh agent, not to the resumed one.
+- Done-when checks: run those that need no build and no device (grep, lint, unit tests) after the
+  first implementation and after each fix round, not only at the exit. A failing check that the finished work items should
+  already pass is fixed before the next review round. A check owned by a later work item is recorded
+  as pending. Record each result in the ledger. Checks that need a build
+  (such as bitbake) or the bench run on the base at item 1 and at the exit.
+- Mark a review finding fixed in the ledger only after `qa` and the round's confirmation (the next round's re-check; in round N, its own confirmation) confirm the fix.
 - Record the turn count in the ledger after each work item.
 - Pass `delivery` every deleted path with the commit brief. Leave a path out only when `git status`
   shows its deletion already staged.
@@ -216,19 +223,32 @@ Write these files with `Bash` heredocs, only at these paths:
   rounds 2..N; there is no backlog. Every reviewer brief of rounds 2..N, the Light reviewer's
   included, carries the line
   `Round: re-check; raise a new finding only when it is a behaviour defect`.
-  `delivery` commits each round's fixes, and `qa` re-runs, before the next round. A `MUST-FIX`
-  or `SHOULD-CONSIDER` open after round N takes the failure exit; no round N+1 starts. A work item
+  `delivery` commits each round's fixes and `qa` re-runs after them, the last round included. The
+  last round confirms its own fixes. The confirmation is part of round N, not a new round: a
+  reviewer re-check of only the fixed lines (the brief carries the `Round:` line) or a grep. Every
+  reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open after that
+  confirmation takes the failure exit. The goal's review failure cause ("open after review round
+  N") is evaluated after round N's fixes and their confirmation. No round N+1 starts. A work item
   with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
   Every `NITPICK` and `enhancement` is fixed with the round's fixes. Those of the last round are
   fixed in one fix pass that `qa` and lint verify, with no further round. An item outside the
   ticket's files that would take the change past `<lines>` is a question to the user, asked as
   "Asking" states (`cure-job ask` in a job, `AskUserQuestion` in a direct run), never a written note.
-- Review brief: every review brief except the fresh reader's lists the Settled decisions as decided
-  and tells the reviewer not to raise them.
+- Brief constraints: every author, fix and review brief except the fresh reader's lists the Settled
+  decisions and facts and the earlier decisions that bind the change, stated as requirements. A review brief
+  tells the reviewer not to raise them.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
-  changed fact's key terms over the document set and its siblings. The fixer changes only the words
-  the finding names and their copies among the grep hits (a hit that states the same fact), reports
-  any other hit, and checks the result against the code.
+  changed fact's key terms over the document set and its siblings. An author brief or a fix brief
+  for a claim or a flow lists every path and variant the claim or flow covers, and the author (the
+  fixer, in a fix brief) checks each one before reporting. The fixer changes only the words the finding names and their copies among the
+  grep hits (a hit that states the same fact), reports any other hit, and checks the result against
+  the code.
+- Disagreement: when reviewers disagree about a line, the orchestrator settles it once from the
+  `file:line` both reviewers cite, checked with a grep or by a dispatched agent, and records the
+  decision in the ledger. It rejects a later finding that would revert the fix applying that
+  decision.
+- Author claims: an author states only what recorded evidence supports: commands copied from the
+  evidence, properties rather than one-off measurements, no quotes of files the job deletes.
 - Prose review: each round also dispatches the prose reviewer that the goal's Tools section names,
   on the prose of the diff: added or changed code comments, documents, the commit message and the PR
   text. Before round 1 the orchestrator drafts the commit message and the PR text under `.notes/` and

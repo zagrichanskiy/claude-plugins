@@ -136,6 +136,8 @@ definitions of *added lines* and *whole files at HEAD* and the search of every o
 - No severity, no recommendation, no "should", no "however", no sentence calling a thing wrong,
   risky, missing or unbounded.
 - Quote defaults and identifiers exactly, including case and units.
+- Take every `path:line` and every count from the file itself or from a command (`grep -n`,
+  `grep -c`), never from memory.
 - Write exactly one file, the digest. Use `Bash` only for read-only inspection.
 - Git is read-only (for example `status`, `diff`, `log`, `show`, `rev-parse`, `blame`, `ls-tree`): never run `add`, `commit`, `checkout`, `switch`, `stash`, `restore`, `reset` or `rebase`.
 - Record absence as absence: "No test file exists for X", not "X is untested".
