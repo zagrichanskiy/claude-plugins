@@ -58,6 +58,9 @@ Then write the file where the mode file says.
 - Measure the file with `wc -c <file>` after writing and report the count.
 - Carry every work item inline, by id and text; never point at a note by `file:line`.
 - Keep rejected options out of the file.
+- State each Settled decision and fact and each earlier decision that bind the change as a
+  requirement: the orchestrator copies them into every author, fix and review brief except the
+  fresh reader's.
 
 ## Anatomy
 

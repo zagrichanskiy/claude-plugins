@@ -163,7 +163,7 @@ run exits at once.
 Cap `<lines>`: when the handoff's Settled has "Estimate: ~N changed lines", `<lines>` is 2 x N (the largest N, when the job has several Estimate lines) rounded up to 100. Without the line, set it as for any goal. Record the estimate under Settled in the goal. Record the effective `delivery` under Settled too; the size check passes it to `cure:split`.
 
 Review cause: `delegation.md` "Agent tier", except Full, written whole: "a `MUST-FIX` or
-`SHOULD-CONSIDER` is open after review round <limit>" (limit = `reviews.Full`). When the handoff's
+`SHOULD-CONSIDER` is open after the fixes of review round <limit> and their confirmation" (limit = `reviews.Full`). When the handoff's
 `delivery` is `commit` (the default), the generated text carries no pull-request wording.
 
 Clean-up work item: write "The failure and `needs-input` exits skip this item." in place of "The
