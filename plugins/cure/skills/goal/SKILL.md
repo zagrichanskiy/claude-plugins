@@ -35,6 +35,15 @@ Ask every open question before writing the file, in one round, as the mode file 
 - A question is a choice that changes behaviour the user would see, or a place where the source
   (conversation, handoff, design document) is silent or contradictory on such a choice. Never decide
   it silently.
+- Check each wording, example and name that Settled prescribes against the target document's
+  definitions and the repository's conventions. A conflict is a question of this round in a direct
+  run and an `## Open` item in a job run.
+- When the change makes a document or a caller in a repository outside the goal's repositories
+  stale: in a job run the repository is an `## Open` item (including it needs the handoff's
+  `repos` to list it); in a direct run it is a question of this round.
+- When the goal creates a ticket, read the fields the project requires at creation from the
+  workspace `CLAUDE.md` or the file it names, as `tracker.md` reads instance facts. When no source
+  states them, the gap is a question (direct run) or an `## Open` item (job run).
 - A mechanical choice that the code or conventions determine is decided and recorded as an
   assumption. A fork whose options differ in nothing the user would see takes the recommended option,
   recorded as the mode file says.
@@ -58,6 +67,13 @@ Then write the file where the mode file says.
 - Measure the file with `wc -c <file>` after writing and report the count.
 - Carry every work item inline, by id and text; never point at a note by `file:line`.
 - Keep rejected options out of the file.
+- Light and Full: set a token budget per role, not one number for all, and split work items so that
+  one agent fits in its role's budget. For rounds 2..N take a fresh, narrow reviewer.
+- A repository outside the goal's repositories whose document or caller the change makes stale goes
+  out of scope only when the answer to its `## Open` item or question keeps it out. Settled then
+  states it out of scope explicitly.
+- When the goal creates a ticket, put the values of the fields the project requires at creation in
+  Settled.
 - State each Settled decision and fact and each earlier decision that bind the change as a
   requirement: the orchestrator copies them into every author, fix and review brief except the
   fresh reader's.

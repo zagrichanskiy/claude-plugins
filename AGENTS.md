@@ -121,6 +121,7 @@ goal for this repository names `AGENTS.md`.
 | How a job is launched or resumed | The goal names `agents/dispatcher.md` and `knowledge/dispatcher/flows.md` in the work item that makes the change. |
 | A format a run session follows | The goal names `skills/goal/rules.md` or `skills/goal/short-holds.md`, and its copy in `agents/orchestrator.md`, in the work item that makes the change. |
 | A step added to the dispatcher | A Settled statement names each `cure-job next` action (a row of the Actions table in `agents/dispatcher.md`) whose procedure runs the step. |
+| A rule, step or term moved, deleted or reassigned | The work item lists every file that holds it, found by a grep over the whole repository, README files included. |
 
 ## cure names no user's tracker
 
