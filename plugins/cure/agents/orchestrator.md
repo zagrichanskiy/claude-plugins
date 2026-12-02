@@ -94,15 +94,39 @@ Write these files with `Bash` heredocs, only at these paths:
   job's slot, so `<base>` is a local branch there. A part 1 branch that exists only on origin has no
   local branch: first have `delivery` (Solo: the session) run the `track` brief,
   `git branch --track <base> origin/<base>`. When `origin/<base>` exists,
-  run `git merge-base --is-ancestor origin/<base> <base>`; a failure is a failure cause. Never base
-  the work on `origin/<base>` here: that drops the predecessor's commits. Any other base keeps the
-  check above.
+  run `git merge-base --is-ancestor origin/<base> <base>`, unless the predecessor PR merged (next
+  bullet); a failure is a failure cause. Never base the work on `origin/<base>` here: that drops the
+  predecessor's commits.
+- Predecessor PR as base: when the base is the branch of an open predecessor PR, item 1 records that
+  PR's state (`gh pr view`). When that PR merged before or during the run, the job rebases its
+  branch with `git rebase --onto origin/<default branch> <old base tip>` and continues.
+  `<old base tip>` is the fork point item 1 recorded. The rebase makes `origin/<default branch>`
+  the base: `<base-ref>` becomes that commit, and an existing PR is retargeted with the `pr-edit`
+  brief (`-f base=<default branch>`). In Light and Full `delivery` runs the rebase with the
+  `rebase` brief.
+- Refetch: the job fetches again before each push and each PR step, not before builds or commits.
+  When the base moved, `delivery` rebases onto it and the rebase checks run. When the predecessor PR
+  merged, the rule above applies. When the predecessor PR closed without merging, the job's PR
+  closed or merged, or another writer moved the job branch on origin, it is a question as "Asking"
+  states.
+- Rebase checks: `delivery` runs every rebase with the recorded fork point as `<upstream>` and
+  `--exec '<lint and test command>'`, so each rebased commit is checked. After the rebase the
+  fork point is the new base tip and the recorded base commit is the commit the rebase made from
+  it (the new base tip when the base commit equalled the fork point). When the `--exec` command
+  fails, `delivery` stops and reports the commit. The author fixes it, and `delivery` stages the
+  paths, amends and runs `git rebase --continue`. On a conflict `delivery` stops without
+  `--abort` and reports the files. The author agent edits them and keeps the newer side's
+  explanatory comments. `delivery` stages those paths and runs `git rebase --continue`. Solo: the
+  session does each step. The firmware build runs on the tip only. A push after a rebase of a
+  pushed branch uses `--force-with-lease`.
 - Work item 1 records one base commit per repository, the commit the job started on, in the ledger
   (Solo: the transcript). For a branch that exists on run 1 (locally, else as `origin/<branch>`) it is
   `git -C <repo> rev-parse <branch>` (else `origin/<branch>`). Otherwise it is
   `git -C <repo> rev-parse <base>`, or `origin/<base>` when the base moved and the work is based on
   it. Repositories of one job can have different bases. The size check, the changed-line cap in the
-  failure exit and `cure:split` read this value.
+  failure exit and `cure:split` read this value. Item 1 also records the fork point
+  `git merge-base <base> <branch>` (`git rev-parse <base>` before the branch step; `origin/<base>`
+  or its merge-base with the branch when the base moved and the work is based on `origin/<base>`).
 - Item 1 also records, per repository and where the base commit is recorded, a dirty-tree baseline:
   branch, HEAD, `git diff --shortstat` and the paths of `git -C <repo> status --porcelain`. The
   changed-line cap excludes those paths.
@@ -125,13 +149,13 @@ Write these files with `Bash` heredocs, only at these paths:
 - Branch: the goal names the job's branch as a literal name. A branch exists when it is local or on
   origin. A branch missing on run 1 is not an item 1 mismatch. The step after the fact check
   (`delivery` with the `branch` brief in Light and Full, the session in Solo) creates it in each
-  repository with `git switch -c <branch> <base>`; with `git switch <branch>` when it exists
-  locally (a run after `needs-input`); with `git switch -c <branch> --track origin/<branch>` when
-  it exists only on origin. Never `git switch -C`: it resets the branch and drops commits. When
-  `git switch` refuses a branch checked out in a finished job's worktree under `worktree.root`,
-  `delivery` (Solo: the session) runs `git -C <that worktree> switch --detach` and switches
-  again. The brief passes `worktree.root` and the finished jobs' worktree paths. In any other
-  worktree (the user's checkout) it is a question at item 1.
+  repository with `git switch -c <branch> --no-track <base>`; with `git switch <branch>` when it
+  exists locally (a run after `needs-input`); with `git switch -c <branch> --track origin/<branch>`
+  when it exists only on origin. Never `git switch -C`: it resets the branch and drops commits.
+  When `git switch` refuses a branch checked out in a finished job's worktree under
+  `worktree.root`, `delivery` (Solo: the session) runs `git -C <that worktree> switch --detach`
+  and switches again. The brief passes `worktree.root` and the finished jobs' worktree paths. In
+  any other worktree (the user's checkout) it is a question at item 1.
 - A choice that changes behaviour the user would see is a question, also when the goal file or its
   design source is silent or contradictory on it. Never decide it silently. A fork whose options
   differ in nothing the user would see takes the recommended option, recorded as an assumption. A
@@ -268,12 +292,15 @@ Write these files with `Bash` heredocs, only at these paths:
 - Prose review: each round also dispatches the prose reviewer that the goal's Tools section names,
   on the prose of the diff: added or changed code comments, documents, the commit message and the PR
   text. Before round 1 the orchestrator drafts the commit message and the PR text under `.notes/` and
-  passes their paths with the diff. Fixes to them follow the same round rules. `delivery` makes
-  or amends the commit with the reviewed message (`commit -F <draft>`) and passes the reviewed PR
-  text to the PR step (the PR skill or `gh pr create`). The prose reviewer's findings join the round
-  like a reviewer's. In Full, the orchestrator passes the prose reviewer from the goal's Tools section
-  when it runs `review-change`, which dispatches it. A goal whose Tools section names no prose
-  reviewer has no prose review step.
+  passes their paths with the diff. The PR text follows the PR skill that the goal's Tools section
+  names and the repository's PR template. The prose reviewer reviews the drafts again after the last
+  change to the diff or a draft. That review is part of round N's confirmation: an open `MUST-FIX`
+  or `SHOULD-CONSIDER` from it takes the failure exit. Fixes to them follow the same round rules.
+  `delivery` makes or amends the commit with the reviewed message (`commit -F <draft>`) and passes
+  the reviewed PR text to the PR step (the PR skill or `gh pr create`). The prose reviewer's
+  findings join the round like a reviewer's. In Full, the orchestrator passes the prose reviewer
+  from the goal's Tools section when it runs `review-change`, which dispatches it. A goal whose
+  Tools section names no prose reviewer has no prose review step.
 - Prose severity: a finding that makes the text fail its reader (wrong, misleading, or forbidden by
   the repository's rules, such as a comment that narrates the implementation) is `MUST-FIX`. Content
   the reader does not need is `SHOULD-CONSIDER`. A finding on form only is `NITPICK`. A claim the

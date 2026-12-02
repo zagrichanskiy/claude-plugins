@@ -24,14 +24,14 @@ the URL), and sizes and tree hashes for `cure:split`. Never print a diff.
 
 | Brief | Command |
 |---|---|
-| `branch` | `git -C <repo> switch -c <branch> <base>`, or `git -C <repo> switch <branch>` when it exists locally, or `git -C <repo> switch -c <branch> --track origin/<branch>` when it exists only on origin. When `switch` refuses a branch checked out in a worktree that is under the brief's `worktree.root` and is on its list of finished jobs' worktrees, `git -C <that worktree> switch --detach` and switch again. For any other worktree, act on nothing and report the refusal |
+| `branch` | `git -C <repo> switch -c <branch> --no-track <base>`, or `git -C <repo> switch <branch>` when it exists locally, or `git -C <repo> switch -c <branch> --track origin/<branch>` when it exists only on origin. When `switch` refuses a branch checked out in a worktree that is under the brief's `worktree.root` and is on its list of finished jobs' worktrees, `git -C <that worktree> switch --detach` and switch again. For any other worktree, act on nothing and report the refusal |
 | `track` | `git -C <repo> branch --track <base> origin/<base>` |
 | `commit` | `git -C <repo> add <paths>` and, for each deleted path the brief lists, `git -C <repo> rm --cached -- <path>` (skip a path `git status` shows already staged), then `git -C <repo> commit -F <message file>` |
 | `amend` | `git -C <repo> add <paths>` and the deleted-path staging of the `commit` brief, then `git -C <repo> commit --amend -F <message file>`, or `--no-edit` when the brief gives no message file |
-| `rebase` | `git -C <repo> rebase <onto>`; on a conflict, list the files with `git -C <repo> diff --name-only --diff-filter=U`, run `git -C <repo> rebase --abort` and report the files |
+| `rebase` | `git -C <repo> rebase --onto <onto> <upstream>` (both from the brief), with `--exec '<command>' --reschedule-failed-exec` when the brief gives one; when `--exec` fails, report the commit and stop; after the author's fix, `git -C <repo> add <paths>`, `git -C <repo> commit --amend --no-edit` and `git -C <repo> rebase --continue`; on a conflict, list the files with `git -C <repo> diff --name-only --diff-filter=U` and report them, without `--abort`; after the author's edit, `git -C <repo> add <paths>` and `git -C <repo> rebase --continue` |
 | `push` | `git -C <repo> push -u origin <branch>`, or `--force-with-lease` where the brief allows it |
 | `pr` | the PR skill the goal names, or `gh pr create` with the reviewed body file. Skip every tracker step of the PR skill, take the ticket summary from the brief, report the PR URLs and name each skipped step |
-| `pr-edit` | `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>` |
+| `pr-edit` | `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>`, or `-f base=<branch>` to retarget |
 
 ## `cure:split` briefs
 

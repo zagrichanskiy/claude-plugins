@@ -11,7 +11,7 @@ it finishes its work first.
 - The PR diff is the insertions plus deletions of `git diff --shortstat <base-ref>...<branch>`,
   committed refs only. `<base-ref>` is the local `<base>` when `<base>` is a predecessor's branch or
   Settled says "Base: the PR branch of split part 1"; else `origin/<base>` when it exists; else the
-  local `<base>`.
+  local `<base>`. After the `--onto` rebase of work item 1's rules it is `origin/<default branch>`.
 - When any repository's diff passes `split.factor` × its estimate: add a `Wn` row (why the diff
   grew) and a proposal (the fix to the rule or skill) to the job's retrospective file. The
   retrospective work item completes that file.
