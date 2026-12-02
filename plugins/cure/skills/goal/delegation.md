@@ -47,7 +47,8 @@ A Solo goal differs from the template:
   commit messages the orchestrator passes to `delivery` omit attribution trailers
   (`Co-Authored-By`, `Claude-Session:`, "Generated with") when the user's `CLAUDE.md` forbids
   them. Trailers the repository requires, such as `Signed-off-by:`, stay.
-- Agent per step: each work item names its agent. Items with disjoint files run in parallel. Two
+- Agent per step: each work item names its agent. Items with disjoint files run in parallel, except
+  that only one agent at a time builds, runs tests or runs the full lint in the job's tree. Two
   writing agents that share a CLI or a file format get its command names, run semantics and format in
   both briefs; otherwise the docs agent runs after the CLI.
 - Review-then-fix split: round 1 produces a triaged fix list, not fixes. Fixes ship as small PRs per

@@ -74,8 +74,13 @@ belong to `qa` and end-to-end behaviour to `verifier`.
 
 Run `pre-commit run --files <new and changed files>`, never the `-a`/`--all-files` form: it skips
 untracked files. Never pipe a build or test command; report its own exit code. Wait in the
-foreground or on a PID, never with `pgrep -f`, which matches its own command line. Paste the last
-lines of the lint and test output into the report.
+foreground or on a PID, never with `pgrep -f`, which matches its own command line. End every
+background process you started before you report. Run a command that can take 2 to 10 minutes
+in the foreground with a Bash timeout of 600000 ms, and report only after it exits, with its exit
+code. Start a command that can take more than 10 minutes in the background:
+`( <cmd> > <tmp>/log 2>&1; echo $? > <tmp>/rc ) & echo $!`, with `<tmp>` in your own temporary
+directory. Wait on that PID with `kill -0` in Bash calls under 600000 ms, then report the code from
+the `rc` file. Paste the last lines of the lint and test output into the report.
 
 Cite a test as proof of a path, a fix or an unchanged state only when it asserts its precondition,
 runs against a fake with the real arguments and fails without the change. Evidence of that failure

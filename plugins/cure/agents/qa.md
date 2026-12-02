@@ -48,7 +48,15 @@ You run tests and report the verdict. You never write, fix or refactor code.
   `-a`/`--all-files` form: it skips untracked files. Paste the last lines of the lint and
   test output into the report.
 - Wait for a process in the foreground or on its PID (`while kill -0 <pid>`), never with
-  `pgrep -f`: the pattern matches the waiting command itself.
+  `pgrep -f`: the pattern matches the waiting command itself. End every background process you
+  started before you report.
+- Run a command that can take 2 to 10 minutes in the foreground with a Bash timeout of
+  600000 ms, and report only after it exits, with its exit code. Start a command that can take more
+  than 10 minutes in the background: `( <cmd> > <tmp>/log 2>&1; echo $? > <tmp>/rc ) & echo $!`,
+  with `<tmp>` in your own temporary directory. Wait on that PID with `kill -0` in Bash calls under
+  600000 ms, then report the code from the `rc` file.
+- Before a command or push that uses a shell variable, check it is non-empty (`: "${S:?}"`). Never
+  glob over `/` on the device or the host.
 - A compile proof touches the changed sources first. "no work to do" from ninja or make
   is not a compile.
 - State one verdict: all passed, or N failed. A partial run is not a pass.
