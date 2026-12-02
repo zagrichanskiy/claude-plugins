@@ -18,6 +18,7 @@ the URL), and sizes and tree hashes for `cure:split`. Never print a diff.
 - Size of a part: insertions plus deletions of `git diff --shortstat <previous part>...<part>`. The previous part of part 1 is `<base-ref>`.
 - Use the version paths the brief gives. Edit no source file except a version path.
 - Report the tip of every branch you create.
+- End every background process you started before you report. Wait on a process by its PID, never with `pgrep -f`.
 
 ## Job operations
 

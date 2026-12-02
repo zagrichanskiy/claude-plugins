@@ -40,6 +40,14 @@ tracker rejected, an authorisation error included, is a failed step, handled by 
 rules. A failed or skipped ticket status transition, or a question from one, is the exception: record
 it in the ledger and continue. The final message names it.
 
+Each brief for an agent that runs commands says to end every background process it started before it
+reports, to wait on a process by its PID, never with `pgrep -f`, and to report each process it
+starts with its PID, command name and machine (host or device). End your own background commands
+before an exit, except `cure-job await-answer`. When a step used the device and a report names a
+device process that may still run, dispatch the agent that used the device (such as `qa` or
+`verifier`) before the release with those PIDs and command names. It ends each PID still running
+whose `/proc/<pid>/comm` equals the reported command name cut to 15 characters, and nothing else.
+
 ## Writing working notes and the retrospective
 
 Write these files with `Bash` heredocs, only at these paths:
@@ -56,7 +64,9 @@ Write these files with `Bash` heredocs, only at these paths:
   `~/.claude/retros/` with `mkdir -p` first.
 - Never write a source file, a test, a skill, a plugin file or a document outside `.notes/` and
   `~/.claude/retros/` with `Bash`. Dispatch the agent that owns the change.
-- Delete the ledger and the working files with `rm` in the clean-up work item.
+- Delete the ledger and the working files with `rm` in the clean-up work item. Use a Bash call that
+  runs only the `rm`, literal absolute paths, a working directory outside the directory being
+  deleted, no shell variable and no `sh -c`.
 
 <!-- sync: skills/goal/rules.md#All tiers -->
 ## All tiers
@@ -146,6 +156,9 @@ Write these files with `Bash` heredocs, only at these paths:
   `delivery` runs it with the `pr-edit` brief. Only a pull request is edited this way. An issue,
   its body included, is written by `tracker` (`field` brief). `gh issue view` and
   `gh pr edit` without these fail on the Projects (classic) deprecation.
+- Besides the files of its work items (in its worktree or slot), `.notes/` and the retrospective, a
+  job and its agents write only in their own temporary directories, device directories and
+  memory directories. They write to no shared path and to no user file such as `~/.ssh/known_hosts`.
 - Stage git changes with explicit paths; never `git add -A` or `git add .`.
 - A command for the user to run with `!` is a script file, run as `! python3 <absolute path>`. Job
   session (the only one where `$CLAUDE_JOB_DIR` is set): the file is under `$CLAUDE_JOB_DIR/tmp`.
@@ -180,6 +193,9 @@ Write these files with `Bash` heredocs, only at these paths:
   - A ticket already in the target status, or already assigned to that user, is left as it is.
   - A failed transition, or a question from one, does not fail the job and goes to no question
     round. The ledger and the final message name it.
+- Only one agent at a time builds, runs tests or runs the full lint in the job's tree. The brief of
+  an author that runs in parallel with another says to lint and edit only its own files and to run
+  no build or test. One agent builds and tests after they all return.
 - An agent returns its questions in its report. The orchestrator puts a work item's questions in one
   round. Record a mechanical choice in the ledger as an assumption.
 - An agent report that names a file it left untouched for a finding is a gap. Dispatch that edit
