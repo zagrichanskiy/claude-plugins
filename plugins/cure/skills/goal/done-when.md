@@ -9,6 +9,8 @@ addr show usb0 reports 192.168.140.1/24` passes.
   survive the work (what must not change, what must keep passing) are their own items.
 - Every outcome named in the title has an item that measures it, with its qualifiers: "one PR against
   `main`" compares the count and the base.
+- A check that a PR closes an issue reads `closingIssuesReferences` through `gh api graphql`; gh
+  2.45.0 has no such `--json` field.
 - An outcome stated as a value (a version, a count) is compared with that value, not only printed.
 - Each command states its preconditions (a venv, a tool, a login, a running service), or a work item
   sets them up, or work item 1 checks them. Work item 1 checks every executable a done-when command

@@ -16,7 +16,7 @@ Each stacked branch is created from the previous part with the commit of its scr
 ## Publish
 
 `delivery` runs the brief `publish`. Order: push `<branch>`, then each stacked branch, then the pull requests in the same order. Each `git push` is its own Bash call, starting with `git -C <repo> push -u origin <name>`.
-Only here, a branch already pushed is pushed again after an amend or a squash with `--force-with-lease`; a job never does.
+Only here, a branch already pushed is pushed again after an amend or a squash with `--force-with-lease`; a job does so only after a rebase or an amend of its own pushed branch.
 
 | Branch | Pull request |
 |---|---|
