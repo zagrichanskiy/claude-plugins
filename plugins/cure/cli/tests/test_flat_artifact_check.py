@@ -199,3 +199,50 @@ def test_bare_identifier_in_prose_beside_url_is_denied(tmp_path, body):
     output = json.loads(result.stdout)["hookSpecificOutput"]
     assert output["permissionDecision"] == "deny"
     assert "bare identifier: RND-123" in output["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create --head RND-875_local-ml-environment --base main --title Fix --body Done",
+        "git push -u usrc RND-875_local-ml-environment && gh pr create --title Fix --body Done",
+        "cd /src/RND-875_local && git commit -m 'Fix the parser'",
+        "cure-job ask RND-875-docs-fixes 'gh pr create was denied'",
+    ],
+)
+def test_identifier_outside_message_text_passes(command):
+    result = run_tool("Bash", {"command": command})
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create --head RND-875_x --title 'Track RND-123' --body Done",
+        "gh pr create --head RND-875_x --title Fix --body='Blocks RND-123'",
+        "gh issue comment 5 -b 'Blocks RND-123'",
+        "git -C repo commit --message 'Track RND-123'",
+        'git commit -m"Track RND-123"',
+        "git commit -F - <<'EOF'\nTrack RND-123\nEOF",
+        "gh pr create --head RND-875_x --title Fix --body \"$(cat <<'EOF'\nBlocks RND-123\nEOF\n)\"",
+    ],
+)
+def test_identifier_in_message_text_is_denied(command):
+    result = run_tool("Bash", {"command": command})
+
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    assert "bare identifier: RND-123" in output["permissionDecisionReason"]
+    assert "RND-875" not in output["permissionDecisionReason"]
+
+
+def test_identifier_in_body_file_is_denied_and_branch_passes(tmp_path):
+    body_file = tmp_path / "body.md"
+    body_file.write_text("fixes RND-123 today\n")
+    result = run_tool("Bash", {"command": f"gh pr create --head RND-875_x --title Fix -F {body_file}"})
+
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert "bare identifier: RND-123" in output["permissionDecisionReason"]
+    assert "RND-875" not in output["permissionDecisionReason"]
