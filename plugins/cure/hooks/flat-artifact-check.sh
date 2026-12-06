@@ -15,12 +15,35 @@ case "$tool" in
     printf '%s' "$command" | grep -Eq 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit|gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment)' \
       || exit 0
     printf '%s' "$command" | grep -Eq 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit' && commit=1
-    text=$command
-    # A message passed by file: `git commit -F <file>`, `gh ... --body-file <file>`.
-    for file in $(printf '%s' "$command" | perl -ne 'print "$1\n" while /(?:\s-F|--body-file|--file)[=\s]+(\S+)/g'); do
-      [ -f "$file" ] && text="$text
-$(cat "$file")"
-    done
+    text=$(COMMAND=$command perl -MText::ParseWords -e '
+      my $command = $ENV{COMMAND};
+      my @text;
+      while ($command =~ /<<-?[ \t]*([\x27"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2[ \t]*(?:\n|$)/gs) {
+        push @text, $3;
+      }
+      my @words = shellwords($command);
+      unless (@words) { print $command; exit }
+      my %message = map { $_ => 1 } qw(-m --message -t --title -b --body);
+      my %file = map { $_ => 1 } qw(-F --file --body-file);
+      for my $i (0 .. $#words) {
+        my $word = $words[$i];
+        if ($message{$word} && $i < $#words) { push @text, $words[$i + 1] }
+        elsif ($word =~ /^--(?:message|title|body)=(.*)/s) { push @text, $1 }
+        elsif ($word =~ /^-m(.+)/s) { push @text, $1 }
+        elsif ($file{$word} && $i < $#words) { push @text, "\0" . $words[$i + 1] }
+        elsif ($word =~ /^--(?:file|body-file)=(.+)/s) { push @text, "\0" . $1 }
+      }
+      for (@text) {
+        next unless s/^\0//;
+        my $name = $_;
+        $_ = "";
+        next if $name eq "-" || !-f $name;
+        open my $fh, "<", $name or next;
+        local $/;
+        $_ = <$fh>;
+      }
+      print join "\n", @text;
+    ')
     ;;
   mcp__*)
     # The action is the last `__` segment, split into words on `_`, `-` and camelCase. Its first
