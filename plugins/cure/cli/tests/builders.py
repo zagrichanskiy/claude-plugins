@@ -12,6 +12,7 @@ from cure_job.goal import digest
 from cure_job.goal import PLUGIN_ROOT
 from cure_job.handoff import Device, Handoff
 from cure_job.job import JobRecord
+from cure_job.kinds import job_rules
 from cure_job.result import Result, ResultStatus
 
 NOW = datetime(2026, 10, 13, 18, 0, 0, tzinfo=timezone.utc)
@@ -19,15 +20,17 @@ REPO = "/work/video-core"
 GOAL_DIGEST = digest(b"goal")
 
 
-def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT) -> tuple[str, ...]:
+def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT, branch: str | None = None,
+                  allow_rules: tuple[str, ...] = ()) -> tuple[str, ...]:
     """The ``--settings`` pair ``launch`` and ``resume`` add: allow rules for the worker's job and the read commands,
-    ``CURE_JOB_ID`` and the acceptance of messages from other sessions."""
+    the job rules of ``kinds.job_rules``, ``CURE_JOB_ID`` and the acceptance of messages from other sessions."""
     cure_job = f"{plugin_root}/bin/cure-job"
     allow = [f"Bash({cure_job} {command} {job_id} *)" for command in ("finish", "claim", "release", "ask", "answered")]
     allow.append(f"Bash({cure_job} await-answer {job_id})")
     allow += [f"Bash({cure_job} {command} *)" for command in ("config get", "list")]
     allow.append(f"Bash({cure_job} finish --help)")
-    return ("--settings", json.dumps({"permissions": {"allow": allow}, "env": {"CURE_JOB_ID": job_id},
+    job_allow, job_deny = job_rules(branch, allow_rules)
+    return ("--settings", json.dumps({"permissions": {"allow": allow + job_allow, "deny": job_deny}, "env": {"CURE_JOB_ID": job_id},
                                       "crossSessionInbound": "accept"}, separators=(",", ":")))
 
 

@@ -33,6 +33,15 @@ class Git:
         _checked(repo, "worktree", "add", "--detach", str(path), start)
         return start
 
+    def default_branch(self, repo: str) -> str | None:
+        """The branch ``origin/HEAD`` of ``repo`` names, or None when it cannot be read."""
+        try:
+            done = _run(repo, "symbolic-ref", "refs/remotes/origin/HEAD")
+        except GitError:
+            return None
+        ref, prefix = done.stdout.strip(), "refs/remotes/origin/"
+        return ref.removeprefix(prefix) if done.returncode == 0 and ref.startswith(prefix) else None
+
     def head(self, checkout: Path) -> str:
         return _checked(str(checkout), "rev-parse", "HEAD")
 

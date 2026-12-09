@@ -44,6 +44,7 @@ DEFAULTS: dict[str, object] = {
     "short-hold.wait-total-minutes": 120,
     "prune.failed-days": 30,
     "launch-grace-seconds": 60,
+    "launch.allow-rules": [],
     "worktree.root": "~/dev/worktrees",
     "slots.count": 5,
     "slots.root": "~/work/slots",
@@ -244,6 +245,13 @@ def _text(value: object) -> str | None:
     return None if isinstance(value, str) else f"expected a string, got {json.dumps(value)}"
 
 
+def _rules(value: object) -> str | None:
+    if not isinstance(value, list) or any(not isinstance(rule, str) or not rule.strip() or "\n" in rule
+                                          for rule in value):
+        return f"expected a list of permission rules, each one non-empty line, got {json.dumps(value)}"
+    return None
+
+
 def _tiers(value: object) -> str | None:
     if (not isinstance(value, list) or any(tier not in TIERS for tier in value)
             or len(set(value)) != len(value)):
@@ -283,6 +291,7 @@ _CHECKS: dict[str, Callable[[object], str | None]] = {
     "short-hold.wait-total-minutes": _int_range(10, 1440),
     "prune.failed-days": _int_range(1, 365),
     "launch-grace-seconds": _int_range(10, 600),
+    "launch.allow-rules": _rules,
     "worktree.root": _directory,
     "slots.count": _int_range(1, 20),
     "slots.root": _directory,

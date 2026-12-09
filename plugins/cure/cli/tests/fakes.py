@@ -94,7 +94,13 @@ class FakeClock:
 
 class FakeGit:
     """``worktree.Git`` without git: a repository path is its own toplevel, a worktree is an empty directory
-    at a fixed commit."""
+    at a fixed commit. ``defaults`` maps a repository path to the default branch it reports."""
+
+    def __init__(self) -> None:
+        self.defaults: dict[str, str] = {}
+
+    def default_branch(self, repo: str) -> str | None:
+        return self.defaults.get(repo)
 
     def toplevel(self, repo: str) -> str:
         return repo
