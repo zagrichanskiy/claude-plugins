@@ -45,7 +45,8 @@ class SessionRunner:
     def __init__(self, store: JobStore, claude: Claude, clock: Clock, plugin_root: Path,
                  sleep: Callable[[float], None], monotonic: Callable[[], float],
                  kinds: Mapping[str, SessionKind] = KINDS, worktree_root: str = DEFAULTS["worktree.root"],
-                 slots_root: str = DEFAULTS["slots.root"], slots_count: int = DEFAULTS["slots.count"]):
+                 slots_root: str = DEFAULTS["slots.root"], slots_count: int = DEFAULTS["slots.count"],
+                 allow_rules: Sequence[str] = DEFAULTS["launch.allow-rules"]):
         self.store = store
         self.claude = claude
         self.clock = clock
@@ -57,6 +58,7 @@ class SessionRunner:
         self.worktree_root = worktree_root
         self.slots_root = slots_root
         self.slots_count = slots_count
+        self.allow_rules = allow_rules
 
     def start(self, record: JobRecord, kind: SessionKind, operation: str, claude_args: Sequence[str] = (),
               input_text: str | None = None, continuation: Continuation | None = None) -> str:
@@ -71,9 +73,11 @@ class SessionRunner:
         ctx = StartContext(record, self.store, self.plugin_root, operation, n, name, inputs)
         prompt = kind.prepare(ctx)
         agent = kind.agent(ctx)
-        arguments = [*(["--agent", agent] if agent is not None else []), *settings_arguments(kind, ctx),
-                     *kind.default_args, *claude_args]
         cwd = str(self._directory(record))
+        defaults = [found for repo in dict.fromkeys([cwd, *record.handoff.repos])
+                    if (found := worktree.git.default_branch(repo)) is not None]
+        arguments = [*(["--agent", agent] if agent is not None else []),
+                     *settings_arguments(kind, ctx, self.allow_rules, defaults), *kind.default_args, *claude_args]
         trust.mark_trusted(cwd)
         in_worktree = record.worktree_root is None and slot.find_workspace(record.handoff.repos[0]) is None
         if continuation is not None:

@@ -11,7 +11,7 @@ import pytest
 from cure_job.claude import SessionStatus
 from cure_job.errors import ClaudeError, PluginError
 from cure_job.events import SessionStarted
-from cure_job.kinds import WORK, End, StartContext, settings_arguments
+from cure_job.kinds import WORK, End, StartContext, job_rules, settings_arguments
 from cure_job.providers.jobs import JobsProvider
 from cure_job.runner import SessionRunner
 from cure_job.store import JobStore
@@ -35,13 +35,18 @@ MAIN_WORK_SETTINGS = (
     '"Bash(/plugins/cure/bin/cure-job finish --help)"]},"env":{"CURE_JOB_ID":"261013-1000-video-core-a"},'
     '"crossSessionInbound":"accept"}'
 )
+_JOB_ALLOW, _JOB_DENY = job_rules(None)
+MAIN_WORK_SETTINGS = json.dumps(
+    {**(base := json.loads(MAIN_WORK_SETTINGS)),
+     "permissions": {"allow": base["permissions"]["allow"] + _JOB_ALLOW, "deny": _JOB_DENY}},
+    separators=(",", ":"))
 
 
 def context() -> StartContext:
     return StartContext(make_record(JOB), None, PLUGIN, "launch", 1, JOB, {})
 
 
-def test_work_settings_are_byte_identical_to_main():
+def test_work_settings_are_main_settings_plus_the_job_rules():
     assert settings_arguments(WORK, context()) == ["--settings", MAIN_WORK_SETTINGS]
 
 
@@ -56,15 +61,16 @@ def test_only_work_ends_with_the_result(changes):
     (("Bash(rm {job_dir} *)",), [f"Bash(rm /state/jobs/{JOB} *)"]),
 ])
 @pytest.mark.parametrize("summary_lines, bare", [(0, [f"Bash(/plugins/cure/bin/cure-job end {JOB} probe)"]), (1, [])])
-def test_an_event_kind_gets_its_end_rule_and_a_deny_key_only_when_it_denies(deny, expected_deny, summary_lines, bare):
+def test_an_event_kind_gets_its_end_rule_and_its_own_deny_rules_before_the_job_rules(deny, expected_deny,
+                                                                                    summary_lines, bare):
     kind = replace(WORK, name="probe", end=End.EVENT, allow=("Bash({cure_job} list *)",), deny=deny,
                    summary_lines=summary_lines)
     settings = json.loads(settings_arguments(kind, context())[1])
     assert list(settings) == ["permissions", "env"]
+    job_allow, job_deny = job_rules(None)
     assert settings["permissions"]["allow"] == ["Bash(/plugins/cure/bin/cure-job list *)", *bare,
-                                                f"Bash(/plugins/cure/bin/cure-job end {JOB} probe *)"]
-    assert settings["permissions"].get("deny") == expected_deny
-    assert ("deny" in settings["permissions"]) is bool(deny)
+                                                f"Bash(/plugins/cure/bin/cure-job end {JOB} probe *)", *job_allow]
+    assert settings["permissions"]["deny"] == [*(expected_deny or []), *job_deny]
 
 
 @pytest.fixture

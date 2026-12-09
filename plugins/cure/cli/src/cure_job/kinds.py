@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import enum
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable, Mapping, Sequence
 
 from . import events
 from .errors import PluginError
@@ -89,8 +90,67 @@ class SessionKind:
             raise ValueError(f"kind {self.name}: end {self.end.value}; only work ends with result.md")
 
 
-def settings_arguments(kind: SessionKind, ctx: StartContext) -> list[str]:
-    """The ``--settings`` pair of a session of ``kind``: its permission rules and :data:`JOB_ID_VARIABLE`."""
+_GIT = ("fetch", "checkout", "switch", "branch", "add", "commit", "rebase", "status", "diff", "log", "show",
+        "rev-parse", "merge-base", "range-diff")
+#: The commands of a job's work; each is allowed alone and with arguments. A ``*`` inside a rule matches any
+#: text, spaces included; in this list only ``git -C *`` has one, and the deny rules close its ``-c`` widening.
+JOB_COMMANDS = (*(f"git {command}" for command in _GIT), *(f"git -C * {command}" for command in _GIT),
+                *(f"gh pr {command}" for command in ("create", "edit", "view", "list", "ready", "comment")),
+                "gh api", "gh repo view", *(f"repo {command}" for command in ("start", "sync", "info", "forall")),
+                "bitbake", "bitbake-layers", "kas build", "kas checkout", "source oe-init-build-env",
+                ". oe-init-build-env")
+_PUSH = ("git push", "git -C * push")
+#: Push options that force-update, delete or mirror remote branches, or pass options to remote hooks, as the
+#: word prefixes git accepts for them. ``--force`` is exact: shorter prefixes are ambiguous to git.
+_PUSH_DENIED_LONG = ("--force", "--m", "--al", "--b", "--de", "--pru", "--pu")
+#: Short options to deny, each alone or grouped after up to two of the harmless ``-v``, ``-q`` and ``-u``.
+_PUSH_DENIED_SHORT = ("f", "d", "o")
+_SHORT_COMPANIONS = ("", "v", "q", "u", "vv", "vq", "vu", "qv", "qq", "qu", "uv", "uq", "uu")
+#: The characters a branch name in a rule may hold; ``*`` or ``)`` would widen or break the rule.
+_RULE_BRANCH = re.compile(r"[\w./-]+")
+#: The usual default branch names; the handoff's base is added to them.
+_DEFAULT_BRANCHES = ("main", "master")
+
+
+def job_rules(branch: str | None, extra: Sequence[str] = (), base: str | None = None,
+              defaults: Sequence[str] = ()) -> tuple[list[str], list[str]]:
+    """The allow and deny rules of a job's work on ``branch`` from ``base``, with ``extra`` appended to the allow
+    rules.
+
+    Allowed: :data:`JOB_COMMANDS`, and a push of ``branch`` (as ``branch``, ``branch:branch`` or
+    ``HEAD:branch``, options before or after it), or of any ref when the job names no branch.
+    Denied: ``git -c`` and ``--config-env``; a push with ``--force`` without a lease, a ``+`` or ``:`` refspec,
+    delete, mirror, ``--all``, ``--branches``, prune or a push option, in the spellings of
+    :data:`_PUSH_DENIED_LONG` and :data:`_PUSH_DENIED_SHORT`; a push that names ``main``, ``master``, a name of
+    ``defaults`` or ``base`` as a ref, ``base`` only when it differs from ``branch``; ``gh repo delete``; a
+    ``gh api`` call holding ``DELETE`` or ``delete`` or addressing the ref of one of those names."""
+    allow = [rule for command in JOB_COMMANDS for rule in (f"Bash({command})", f"Bash({command} *)")]
+    if branch is None:
+        allow += [f"Bash({push} *)" for push in _PUSH]
+    elif _RULE_BRANCH.fullmatch(branch):
+        allow += [f"Bash({push} * {ref}{tail})" for push in _PUSH
+                  for ref in (branch, f"{branch}:{branch}", f"HEAD:{branch}") for tail in ("", " *")]
+    allow += extra
+    deny = ["Bash(git -c *)", "Bash(git -C * -c *)", "Bash(git --config-env*)", "Bash(git -C * --config-env*)"]
+    words = [*_PUSH_DENIED_LONG, *(f"-{group}{letter}" for letter in _PUSH_DENIED_SHORT for group in _SHORT_COMPANIONS)]
+    deny += [f"Bash({push}{lead} {word}*)" for push in _PUSH for lead in ("", " *") for word in words
+             if word != "--force"]
+    deny += [f"Bash({push}{lead} --force{tail})" for push in _PUSH for lead in ("", " *") for tail in ("", " *")]
+    deny += [f"Bash({push} * {refspec}*)" for push in _PUSH for refspec in ("+", ":")]
+    usable_base = base is not None and base != branch and _RULE_BRANCH.fullmatch(base)
+    names = list(dict.fromkeys([*_DEFAULT_BRANCHES, *(name for name in defaults if _RULE_BRANCH.fullmatch(name)),
+                                *([base] if usable_base else [])]))
+    deny += [f"Bash({push} * {ref}{tail})" for push in _PUSH for name in names
+             for ref in (name, f"*:{name}", f"*/{name}") for tail in ("", " *")]
+    deny += ["Bash(gh repo delete)", "Bash(gh repo delete *)", "Bash(gh api *DELETE*)", "Bash(gh api *delete*)"]
+    deny += [f"Bash(gh api *git/refs/heads/{name}*)" for name in names]
+    return allow, deny
+
+
+def settings_arguments(kind: SessionKind, ctx: StartContext, allow_rules: Sequence[str] = (),
+                       defaults: Sequence[str] = ()) -> list[str]:
+    """The ``--settings`` pair of a session of ``kind``: its permission rules, the rules of :func:`job_rules` with
+    ``allow_rules`` and the default branch names ``defaults``, and :data:`JOB_ID_VARIABLE`."""
     job_id = ctx.record.id
     cure_job = ctx.plugin_root / CURE_JOB
     fields = {"cure_job": cure_job, "job_id": job_id, "job_dir": ctx.record.dir}
@@ -100,9 +160,10 @@ def settings_arguments(kind: SessionKind, ctx: StartContext) -> list[str]:
         if kind.summary_lines == 0:
             allow.append(f"Bash({cure_job} end {job_id} {kind.name})")
         allow.append(f"Bash({cure_job} end {job_id} {kind.name} *)")
-    permissions: dict[str, list[str]] = {"allow": allow}
-    if kind.deny:
-        permissions["deny"] = [rule.format(**fields) for rule in kind.deny]
+    job_allow, job_deny = job_rules(ctx.record.handoff.branch, allow_rules, ctx.record.handoff.base, defaults)
+    allow += job_allow
+    permissions: dict[str, list[str]] = {"allow": allow,
+                                         "deny": [rule.format(**fields) for rule in kind.deny] + job_deny}
     settings = {"permissions": permissions, "env": {JOB_ID_VARIABLE: job_id}}
     if kind.name == events.WORK:
         # The origin's answer to ``cure-job ask`` arrives as a message from another session.

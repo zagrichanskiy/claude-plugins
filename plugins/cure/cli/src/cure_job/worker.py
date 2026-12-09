@@ -1,6 +1,6 @@
 """The ``claude`` arguments the caller of ``launch`` and ``resume`` may choose: only the permission mode.
 
-The permission rules a session needs to report back come from its kind
+The permission rules come from the session's kind, the job's work rules and ``launch.allow-rules``
 (:func:`cure_job.kinds.settings_arguments`).
 """
 from __future__ import annotations

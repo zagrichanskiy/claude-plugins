@@ -5,7 +5,8 @@ bench is a short hold the job claims per step. ``origin``, optional,
 names the session the job reports back to; ``cure-job new`` writes it, and a
 submitted handoff that names it is refused. ``after``, optional, names the
 job this one is stacked on. ``ticket``, ``ticket-summary`` and ``branch``,
-optional, are read for ``cure-job list``. ``created``, which ``cure-job new``
+optional, are read for ``cure-job list``. ``branch`` and ``base``, optional,
+scope the push rules of a job. ``created``, which ``cure-job new``
 writes, orders the jobs; a value that does not read leaves it ``None``. Every
 other field and section belongs to the dispatcher and is not checked here.
 """
@@ -39,6 +40,7 @@ class Handoff:
     ticket: str | None = None
     ticket_summary: str | None = None
     branch: str | None = None
+    base: str | None = None
     created: datetime | None = None
 
     @property
@@ -83,11 +85,12 @@ def _handoff(entries: dict[str, Value]) -> Handoff:
         raise HandoffError("after is a list; expected one job id")
     if after is not None and not ids.is_valid(after):
         raise HandoffError(f"after is {after!r}; expected a job id")
-    ticket, ticket_summary, branch = (_scalar(entries, key) for key in ("ticket", TICKET_SUMMARY, "branch"))
+    ticket, ticket_summary, branch, base = (_scalar(entries, key)
+                                            for key in ("ticket", TICKET_SUMMARY, "branch", "base"))
     device = entries.get("device")
     try:
         return Handoff(repos=tuple(repos), device=Device(device), origin=origin or None, after=after,
-                       ticket=ticket, ticket_summary=ticket_summary, branch=branch,
+                       ticket=ticket, ticket_summary=ticket_summary, branch=branch, base=base,
                        created=_created(entries.get("created")))
     except ValueError:
         choices = " or ".join(member.value for member in Device)

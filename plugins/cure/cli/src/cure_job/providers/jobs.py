@@ -74,7 +74,7 @@ class JobsProvider:
         self.sleep = sleep
         self.monotonic = monotonic
         self.runner = SessionRunner(store, claude, clock, plugin_root, sleep, monotonic, kinds, config["worktree.root"],
-                                    config["slots.root"], config["slots.count"])
+                                    config["slots.root"], config["slots.count"], config["launch.allow-rules"])
 
     def new(self, text: str, slug: str, origin: str | None = None, ticket_summary: str | None = None) -> str:
         """Queue the handoff ``text`` as a new job reporting back to ``origin`` and return the job id.

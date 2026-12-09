@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from cure_job import worktree
 from cure_job.claude import SessionStatus
 from cure_job.errors import ClaudeError
 from cure_job.config import DEFAULTS
@@ -335,3 +336,29 @@ def test_pruning_a_job_whose_first_start_failed_removes_its_worktree_under_the_o
     assert h.run("prune") == 0
     assert not old.exists()
     assert len(git(repo, "worktree", "list").splitlines()) == 1
+
+
+def test_default_branch_is_the_branch_origin_head_names(tmp_path):
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "develop", str(origin))
+    clone = make_repo(tmp_path, "clone")
+    git(clone, "remote", "add", "origin", str(origin))
+    git(clone, "push", "-q", "origin", "main:develop")
+    git(clone, "remote", "set-head", "origin", "develop")
+    assert worktree.Git().default_branch(str(clone)) == "develop"
+
+
+def test_default_branch_ignores_a_local_branch_named_like_the_remote_one(tmp_path):
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "develop", str(origin))
+    clone = make_repo(tmp_path, "clone")
+    git(clone, "remote", "add", "origin", str(origin))
+    git(clone, "push", "-q", "origin", "main:develop")
+    git(clone, "remote", "set-head", "origin", "develop")
+    git(clone, "branch", "origin/develop")
+    assert worktree.Git().default_branch(str(clone)) == "develop"
+
+
+def test_default_branch_is_none_without_origin_head_or_directory(tmp_path):
+    assert worktree.Git().default_branch(str(make_repo(tmp_path, "plain"))) is None
+    assert worktree.Git().default_branch(str(tmp_path / "missing")) is None

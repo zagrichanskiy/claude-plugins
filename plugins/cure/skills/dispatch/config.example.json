@@ -30,6 +30,9 @@
     "failed-days": 30
   },
   "launch-grace-seconds": 60,
+  "launch": {
+    "allow-rules": []
+  },
   "worktree": {
     "root": "~/dev/worktrees"
   },
