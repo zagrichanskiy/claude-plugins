@@ -55,6 +55,7 @@ change warrants, in one message so they run concurrently:
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
+| `reference-check` | Always in round 1; in a re-check round while it has an open finding. |
 | The prose reviewer | The caller names one (a goal's Tools section). A caller that states none skips the lookup. A caller that states nothing falls back to the repository's `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) or its `.claude/`, if one names it. |
 
 Give each agent this brief and nothing that constrains its reading. `reviewer`, `security-expert`,
@@ -66,13 +67,21 @@ Target: <the boundary from step 1>
 Digest: <path> — read it first; it is a map, not evidence. Cite the source for every finding.
 Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yourself; do not return it in full to the caller.
 Token budget: <the figure from step 1>
-Settled: <the caller's Settled decisions, as decided; do not raise them. Omit when the caller states none>
+Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the caller states none>
+Proposals: <the caller's Proposals, the author's plan; raise one that departs from standard practice. Omit when none>
+Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
 Round: <the caller's Round line, word for word. Omit when the caller's brief has none>
 Task: REVIEW. Decide for yourself which files to open.
 ```
 
 - `ui-reviewer` and `ux-reviewer` hold no `Write`: omit the `Report path` line and add
   `Return your report in full in your reply.` Read the other reports from disk.
+- `reference-check` gets a different brief and never the `Proposals:` or `Settled:` line: `Target:`, `Diff:` (the
+  caller's diff file, else write `git diff <base>..HEAD` to `.notes/<slug>-r<N>.diff`), `Outcome:`
+  (the caller's title), `Decisions:`, the `Round:` line, and `Task: REVIEW. What would the standard
+  solution be, from sources you open, and how does this differ?`. It holds no `Write`: omit the
+  `Report path` line and read its report from its reply, as for the `ui-reviewer`. Its findings gate
+  like the others.
 - Add project context if useful. Add no topics: no area, defect class or earlier finding to look at.
 - The prose reviewer's `Target` is the prose of the diff: added or changed code comments, documents,
   the commit message and the PR text. When it holds no `Write`, brief it as the `ui-reviewer` bullet

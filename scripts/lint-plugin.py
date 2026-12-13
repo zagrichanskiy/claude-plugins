@@ -25,6 +25,7 @@ AGENT_KEYS = {
 SKILL_KEYS = {
     "name", "description", "allowed-tools", "model", "argument-hint", "arguments",
     "disable-model-invocation", "user-invocable", "version", "license", "metadata",
+    "context", "agent", "background",
 }
 OUTPUT_STYLE_KEYS = {"name", "description", "keep-coding-instructions", "force-for-plugin"}
 

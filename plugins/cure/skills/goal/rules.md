@@ -180,6 +180,17 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   as the failure exit states) to the consult's raw line estimate for that repository's files. Compare
   each sum with `<lines>` before dispatching a writing agent. A sum over `<lines>` takes the failure
   exit.
+- New tooling: a new file (absent at the base commit) that is a script, a CI workflow, or a build,
+  deploy or tool configuration file, above 40 lines, and that no line of the goal's Reference or
+  Decisions names, stops the work with a question. Product source, tests and documents are out. The
+  orchestrator checks after every writing agent, the Solo session before each commit, over
+  `git diff --name-only --diff-filter=A <base commit>` and the untracked files, with `wc -l`. Ask as
+  "Asking" states: `departure: <path> is a new <script | CI workflow | configuration file> of <N>
+  lines, and the goal names no reference for it. The usual way: <tool, action or pattern, with its
+  URL, or "none found in <where>">. Options: (1) replace it with the usual way; (2) keep it, with the
+  reason the usual way does not fit. Recommendation: <1|2>.` The prefix sends it to the user, not to
+  the session whose plan made the file. The threshold is 40 because every configuration file added
+  in this repository's history had 27 lines or fewer and its stand-alone scripts had 181 and 185.
 - Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
   it. Read it again after a compaction before the item ends.
 - Review fixes: once the PR exists, squash each fix into the job's latest commit
@@ -206,9 +217,19 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   fixed in one fix pass that `qa` and lint verify, with no further round. An item outside the
   ticket's files that would take the change past `<lines>` is a question to the user, asked as
   "Asking" states (`cure-job ask` in a job, `AskUserQuestion` in a direct run), never a written note.
-- Brief constraints: every author, fix and review brief except the fresh reader's lists the Settled
-  decisions and facts and the earlier decisions that bind the change, stated as requirements. A review brief
-  tells the reviewer not to raise them.
+- Brief constraints: every author, fix and review brief except the fresh reader's and
+  `reference-check`'s lists the Decisions, the Settled facts and the earlier decisions that bind the
+  change as requirements, and the Proposals as the plan, labelled. A reviewer never raises a Decision
+  or a Settled fact and raises a Proposal that departs from standard practice. A block the goal lacks
+  is omitted.
+- Proposal-blind review: round 1 of Light and Full also dispatches `reference-check`, beside the
+  tier's reviewer (in Full `review-change` dispatches it). The orchestrator writes
+  `git diff <base commit>..HEAD` to `.notes/<slug>-r<N>.diff`. The brief holds only `Target:`,
+  `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the goal's block; do not raise them), the
+  `Round:` line in a re-check round and `Task: REVIEW. What would the standard solution be, from
+  sources you open, and how does this differ?`. It holds no Proposals, Reference, Settled, ledger or
+  other report. A later round dispatches it again, fresh, only while one of its findings is open. Its
+  findings join the round and gate like a reviewer's.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the

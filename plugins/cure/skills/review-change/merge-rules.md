@@ -4,7 +4,7 @@
 
 The report has one section per altitude, not one global ranking: correctness (`reviewer`), system
 (`architect`), design (`designer`), Core Guidelines (the `cg-*` agents, one subsection per agent),
-and any other agent dispatched. Each section keeps its own `MUST-FIX` and `SHOULD-CONSIDER` order,
+standard practice (`reference-check`), and any other agent dispatched. Each section keeps its own `MUST-FIX` and `SHOULD-CONSIDER` order,
 by that agent's severity definitions. `NITPICK` findings do not stay in a section body.
 
 ## Placing `cg-*` findings

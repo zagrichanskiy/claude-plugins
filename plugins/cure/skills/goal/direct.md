@@ -16,6 +16,11 @@ In the question round, ask with `AskUserQuestion` and wait for the answer.
 
 Record a fork with no user-visible effect as an assumption.
 
+Before the question round, write the user's decisions and the reference, in the handoff grammar of
+`skills/dispatch/template.md`, to `<repo>/.notes/tmp/launch-input.md`. Run `cure:launch-check` on that
+file. Ask each `departure:` line in the question round, with the user. No policy or assumption settles
+it.
+
 ## Template text
 
 The template's mode slots take the text below. Delete the slot text that stays unused. The

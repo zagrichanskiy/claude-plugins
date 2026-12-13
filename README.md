@@ -98,6 +98,7 @@ the project's conventions, test command and run command from the repo.
 | `tracker` | Runs every tracker read, comment, transition, field write and ticket creation of a job. For split-off work it creates a ticket, copies the original's fields and links, links the tickets and rewrites the original; for `cure:split` it uses the tracker MCP tools, else `split.jira-command`. Returns ids and manual steps. |
 | `delivery` | Runs every git write and pull request of a job and the git work of `cure:split`: branches, commits, amends, rebases, pushes and pull requests; for `cure:split` builds and measures the part branches, bumps versions, checks trees, pushes and opens pull requests, through the repository's PR skill when it names one. Returns short reports. |
 | `reviewer` | Reviews the working diff, or named files, for correctness bugs and design problems, and reports ranked findings with a concrete failing scenario for each. Loads a C++ or Python pitfall supplement only for the change's language. Writes only the report file the caller names; never edits code. |
+| `reference-check` | Compares a plan or a diff with the standard way, from primary sources it opens, and reports each departure. Runs as the launch check and as the review round 1 reviewer that never receives the session's proposals. Reads and fetches; never edits. |
 | `verifier` | Drives the change end-to-end in the real application to confirm the behaviour works, rather than that the suite passes. Never edits. |
 | `skill-author` | Creates and updates Claude Code skills from a description or source material, including the skills in this repository. |
 
@@ -147,6 +148,7 @@ every job that finished while it was stopped.
 | `retro` | `/cure:retro` | Turns the retrospectives in `~/.claude/retros/` into GitHub issues: merges equal proposals, checks them against the target file and the existing issues, shows one table for review, creates the accepted issues and deletes each retrospective once all its proposals have a decision. |
 | `explain` | `/cure:explain` | Explains a technology, design or codebase as a stepwise conversation rather than one dense answer. Builds a tree from the user's questions and answers one node per message. |
 | `review-change` | `/cure:review-change` | Runs a multi-agent review as a pipeline: the collector once, then the reviewing agents in parallel against its digest, with the prose reviewer the repository names on the prose of the diff (code comments, documents, commit message, PR text), then one merged report triaged into MUST-FIX, SHOULD-CONSIDER, NITPICK and `enhancement`. A round passes when no MUST-FIX or SHOULD-CONSIDER is open. A re-check mode skips the collector on a small diff. |
+| `launch-check` | `/cure:launch-check` | Forks the `reference-check` agent on a handoff's outcome, decisions and reference, before the goal is written. A departure becomes an open question that auto-approval does not settle. |
 | `architecture-doc` | `/cure:architecture-doc` | Writes an architecture document with the user one section at a time, in the layout of `checklist-architecture.md`. Drafts and reviews each section with the `architect` agent. |
 
 **Output style** — `Flat` (`plugins/cure/output-styles/flat.md`), shown as `cure:Flat`. It sets
@@ -229,7 +231,7 @@ Every agent states its own `model` and `effort`, by role:
 
 | Role | Agents | Model | Effort |
 |---|---|---|---|
-| Judgement | `architect`, `designer`, `security-expert`, `reviewer`, `ui-reviewer`, `ux-reviewer` | `opus` | `high` |
+| Judgement | `architect`, `designer`, `security-expert`, `reviewer`, `reference-check`, `ui-reviewer`, `ux-reviewer` | `opus` | `high` |
 | Production | `implementer` | `opus` | `medium` |
 | Production | `test-author`, `skill-author` | `sonnet` | `medium` |
 | Mechanical | `collector`, `verifier` | `sonnet` | `medium` |

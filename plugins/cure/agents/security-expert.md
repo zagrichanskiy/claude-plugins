@@ -77,10 +77,10 @@ safety concern. On every review:
 - **Credit obscurity with nothing.** Port randomisation, unpublished formats and secret magic values
   are not partial mitigation.
 
-## Settled primitives
+## Decided primitives
 
-When the caller states that a transport or cryptographic primitive is settled, assess the design
-*given* that choice. Do not reopen it, do not propose alternatives, and do not reduce the review to a
+When the caller lists a transport or cryptographic primitive under `Decisions:`, assess the design
+*given* that choice. A primitive listed under `Proposals:` is assessed like any other design choice. Do not reopen it, do not propose alternatives, and do not reduce the review to a
 comparison of primitives. You may still flag a genuine gap the primitive leaves open.
 
 Where the settled transport already provides per-packet authentication and replay protection, a second

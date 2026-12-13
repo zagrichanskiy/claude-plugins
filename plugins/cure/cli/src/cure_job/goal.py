@@ -30,6 +30,8 @@ _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
 _OPEN_ITEM = re.compile(r"^[ \t]*\S", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
+_DEPARTURE = re.compile(r"^[ \t]*[-*] departure:", re.MULTILINE)
+_REFERENCE_CHECK = re.compile(r"^[ \t]*(?:[-*] )?Reference check:", re.MULTILINE)
 
 
 def tier(text: str) -> str | None:
@@ -51,6 +53,15 @@ def open_items(text: str) -> int:
         following = _NEXT_HEADING.search(text, heading.end())
         count += len(_OPEN_ITEM.findall(text, heading.end(), following.start() if following else len(text)))
     return count
+
+
+def departures(text: str) -> int:
+    """The number of ``departure:`` items anywhere in ``text``."""
+    return len(_DEPARTURE.findall(text))
+
+
+def reference_checked(text: str) -> bool:
+    return _REFERENCE_CHECK.search(text) is not None
 
 
 def retarget(text: str, plugin_root: Path) -> str:

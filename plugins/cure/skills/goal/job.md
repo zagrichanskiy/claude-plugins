@@ -6,13 +6,19 @@ in this mode.
 ## Input
 
 - The job directory is the handoff's directory. The job id is that directory's name.
-- Read the handoff file as the conversation.
+- Read the handoff file as the conversation. The caller passes the launch check's report
+  (`reference-check`: its table, its `departure:` lines and its `Reference check:` line).
+- Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
+  (those with `Source:`) become Decisions, `## Proposals` lines Proposals, `## Reference` lines
+  Reference, run lines of `## Settled` Settled. A handoff without `## Reference` is in the old form:
+  copy each `## Settled` line that is not a run line (Estimate, Split, Base, Stacked on, Branch,
+  Resource risk) under Proposals with `Reason: as written; handoff in the old form`.
 - Read the `CLAUDE.md` files and the `.claude/` of each repository in `repos`. The `CLAUDE.md` files
   are the repository's own and each ancestor directory's up to `$HOME`.
 - Read `handoff.delivery`, `handoff.branch`, `handoff.resource-risk`, `split.limit`, `split.factor` and `worktree.root`
   with `cure-job config get <key>` before writing the goal. Each prints JSON. Never read
   `${CURE_JOB_CONFIG:-${XDG_CONFIG_HOME:-~/.config}/cure/config.json}` itself. Do not ask a fork a
-  value answers; mark that decision `(default)` under Settled.
+  value answers; mark that decision `(default)` under Proposals.
 - Branch: when the handoff omits `branch`, apply `handoff.branch` (default `new`). A job with `after`
   and no `branch` uses its predecessor's branch, as `base` does (see "Base per repository");
   `handoff.branch` does not apply. The exception is a handoff whose Settled has `Stacked on <id>:
@@ -84,16 +90,20 @@ Record each fork in `<job>/goal.md`.
 - A fork whose options differ in something the user would see is one `- ` item under a heading spelled exactly `## Open`
   in `goal.md`. The item states the situation, the options, the consequence of each and a
   recommendation, for a reader who has not followed the run, on one line.
+- Each `departure:` line of the launch check is one item, copied verbatim. Write the
+  `Reference check: <date>; departures: <n>; sources: <URLs>` line under Settled in the same write.
+  No policy, `(recommended)` or answer from a message settles a `departure:` item.
 - The handoff's `## Open` items, a base left unresolved and a fork `config get` does not answer are
   such forks.
 - A fork that a policy in `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md` covers: record
-  the policy's `Do` under Settled as `(policy)`. Do not list it under `## Open`.
-- A fork with no user-visible effect: record its recommended option under Settled as
+  the policy's `Do` under Decisions as `(policy)`, `Source: question-policies.md, <policy>`. Do not list it under `## Open`.
+- A fork with no user-visible effect: record its recommended option under Proposals as
   `(recommended)`. Do not list it under `## Open`.
-- When the caller passes answers, each answered item moves under Settled with its answer. When no
+- When the caller passes answers, each answered item moves under Decisions with the user's quoted answer. When no
   item is left, remove the `## Open` heading.
 
-After `needs-input`, add the user's answers under Settled the same way. Then add one line under
+An answered `departure:` item moves under Decisions with the user's quoted answer, its `departure:` prefix kept; the user then approves with `--by user`.
+After `needs-input`, add the user's answers under Decisions the same way. Then add one line under
 Settled: "Run <n>: the questions of the earlier `needs-input` exit are answered above and closed;
 continue from `<ledger path>`". Solo: "Run <n>: the questions of the earlier `needs-input` exit are
 answered above and closed; earlier work is in the tree".

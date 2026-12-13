@@ -13,5 +13,5 @@ cannot explain. Each such element counts as a `SHOULD-CONSIDER` finding.
   changed line belong to the round.
 - Any other finding is a new topic: it belongs to the round only when it is a behaviour defect. The
   orchestrator drops a new topic that is not one.
-- The reader's brief carries no Settled list. The orchestrator drops a reader finding that a Settled
-  decision answers.
+- The reader's brief carries no Decisions or Settled list. The orchestrator drops a reader finding
+  that a Decision answers.

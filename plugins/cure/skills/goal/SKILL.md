@@ -38,6 +38,10 @@ Ask every open question before writing the file, in one round, as the mode file 
 - Check each wording, example and name that Settled prescribes against the target document's
   definitions and the repository's conventions. A conflict is a question of this round in a direct
   run and an `## Open` item in a job run.
+- Launch check: the goal step first runs `cure:launch-check` (the `reference-check` agent). It gets
+  the outcome, the user's decisions and the reference, never the session's proposals. Each of its
+  `departure:` lines is a question of this round (direct run) or an `## Open` item (job run) that no
+  policy, recommended option or auto-approval settles: the user answers it.
 - When the change makes a document or a caller in a repository outside the goal's repositories
   stale: in a job run the repository is an `## Open` item (including it needs the handoff's
   `repos` to list it); in a direct run it is a question of this round.
@@ -54,7 +58,7 @@ Ask every open question before writing the file, in one round, as the mode file 
   can override it.
 - When a docs review may find two files that state one rule differently, one question asks for an
   ownership policy: the file whose topic the rule is, or an ordered list of files. The answer goes
-  under Settled.
+  under Decisions.
 
 Then write the file where the mode file says.
 
@@ -74,9 +78,12 @@ Then write the file where the mode file says.
   states it out of scope explicitly.
 - When the goal creates a ticket, put the values of the fields the project requires at creation in
   Settled.
-- State each Settled decision and fact and each earlier decision that bind the change as a
-  requirement: the orchestrator copies them into every author, fix and review brief except the
-  fresh reader's.
+- Write `## Context` with four labelled blocks: `Decisions` (the user's; requirements; no reviewer
+  raises one), `Proposals` (the session's plan; a reviewer raises one that departs from standard
+  practice), `Reference` (the handoff's lines, verbatim) and `Settled` (facts and run lines, and
+  the `Reference check:` line). State each earlier decision that binds the change under
+  Decisions. The orchestrator copies them into author, fix and review briefs
+  (`rules.md` "Brief constraints").
 
 ## Anatomy
 
@@ -85,7 +92,7 @@ Then write the file where the mode file says.
 
 ## Context
 
-<Where the work happens. Settled: the decisions and facts.>
+<Where the work happens. Then the blocks `Decisions:`, `Proposals:`, `Reference:`, `Settled:` (facts and run lines).>
 
 <Job mode only, after Settled: `## Open`, one `- ` item per fork (see `job.md` "Questions").>
 

@@ -11,9 +11,23 @@ delivery: commit
 after: <job id of the predecessor; omit when the job has none; part k of a split: part k-1>
 ---
 
+## Decisions
+
+- A decision the user stated. Source: "the user's words", or the ticket, the user's message of <date>, or <path> §<section>. Omit the section when there are none.
+
+## Proposals
+
+- A choice the session made. Reason: <why>. Omit the section when there are none.
+
+## Reference
+
+- Pattern: <the reference implementation or documented pattern>, <URL>
+- Unchanged: <what the change takes from it as it is>
+- Differs: <what differs>. Reason: <why>
+- Alternatives to the three lines above: `None: <where the reference was looked for>`, or for a small change `Not applicable: <reason>`.
+
 ## Settled
 
-- Decision taken in the session, with the reason in one clause.
 - Resource risk: <resource>: <the user's words>. Omit when the user said nothing.
 - Branch: <why this branch>. Omit for other work.
 - Estimate: ~N changed lines (N counts the lines this job changes, without an existing branch diff). A job with several repositories has one line per repository: "Estimate: ~N changed lines in <repo>". A split part also has "Split: part k of n".

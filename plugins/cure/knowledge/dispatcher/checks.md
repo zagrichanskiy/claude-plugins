@@ -53,4 +53,4 @@ Failed Repository check:
 | Answer | Effect |
 |---|---|
 | Re-dispatch (a job with an `origin` only) | Run `cure-job close <id>`, then Tell origin, kind `re-dispatch`. The origin session queues a new handoff with that repository first. |
-| Start in the first repository anyway | Record the decision under Settled in `goal.md`. The check passes on later wakes. |
+| Start in the first repository anyway | Record the decision under Decisions in `goal.md`, with the user's answer as its source. The check passes on later wakes. |
