@@ -168,7 +168,7 @@ def test_launch_and_resume_pass_the_job_rule_set_and_the_configured_rules(h, tmp
 
 def test_a_handoff_base_is_denied_as_a_push_target(h, tmp_path):
     source = tmp_path / "handoff.md"
-    source.write_text(f"---\nrepos:\n  - /work/video-core\ndevice: none\nbranch: {BRANCH}\nbase: release\n---\n",
+    source.write_text(f"---\nrepos:\n  - /work/video-core\ndevice: none\nbranch: {BRANCH}\nbase: release\n---\n## Reference\n- Not applicable: small change\n",
                       encoding="utf-8")
     assert h.run("new", "--slug", "x", str(source)) == 0
     job_id = h.lines[0]

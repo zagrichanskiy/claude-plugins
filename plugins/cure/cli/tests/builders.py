@@ -45,7 +45,7 @@ def handoff_text(repos=(REPO,), device="none", after: str | None = None, branch:
         lines.append(f"after: {after}")
     if branch is not None:
         lines.append(f"branch: {branch}")
-    lines += ["---", "", "# Outcome", ""]
+    lines += ["---", "", "# Outcome", "", "## Reference", "", "- Not applicable: small change", ""]
     return "\n".join(lines)
 
 
