@@ -80,7 +80,7 @@ Task: REVIEW. Decide for yourself which files to open.
   at the path the caller gives and merge it; run nothing. Otherwise (a direct `/cure:review-change`)
   write `.notes/<slug>-r<N>-brief.md` with these lines: `Target:`, `Diff:` (written to
   `.notes/<slug>-r<N>.diff`: `gh pr diff <number>` for a pull request not checked out; for a
-  checkout with uncommitted changes `git diff <base>` plus `git diff --no-index /dev/null <file>` for
+  checkout with uncommitted changes `git diff --merge-base <base>` plus `git diff --no-index /dev/null <file>` for
   each untracked file; otherwise `git diff <base>...HEAD`; `<base>` is the base step 1 fixed),
   `Outcome:` (what the caller states the change is for), `Decisions:`
   (only what the caller states as the user's decisions, with their source; omit when none),
