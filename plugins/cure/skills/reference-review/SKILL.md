@@ -1,6 +1,6 @@
 ---
 name: reference-review
-description: Runs the proposal-blind review of a change by the reference-check agent from a brief file. Use in round 1 of a Light or Full job and from review-change, with the brief file path as the argument.
+description: Runs the proposal-blind review of a change by the reference-check agent from a brief file. Run by the orchestrator in round 1 of a Light or Full job, and by review-change when its caller has not, with the brief file path as the argument.
 context: fork
 agent: cure:reference-check
 background: false

@@ -86,10 +86,23 @@ def test_run_lines_alone_under_settled_pass(h, tmp_path, settled):
     ("Settled", "- Split the parser into two modules: a and b"),
     ("Settled", "- Base the new tool on a hand-written script: it is short"),
     ("Settled (run lines)", "- We decided to use Z."),
+    ("SETTLED", "- We decided to use Z."),
+    (" Settled", "- We decided to use Z."),
 ])
 def test_a_non_run_line_under_a_settled_heading_is_the_old_form(h, tmp_path, capsys, heading, line):
     assert submit(h, tmp_path, HEAD + f"## {heading}\n{line}\n" + REFERENCE) == 1
+    err = capsys.readouterr().err
+    assert "old form" in err and "Split cap" in err
+
+
+def test_a_level_three_settled_heading_with_prose_is_the_old_form(h, tmp_path, capsys):
+    assert submit(h, tmp_path, HEAD + "### Settled\n- We decided to use Z.\n" + REFERENCE) == 1
     assert "old form" in capsys.readouterr().err
+
+
+def test_a_level_three_work_heading_ends_the_settled_section(h, tmp_path):
+    body = "### Settled\n- Estimate: ~40 changed lines\n### Work\n- Use Z.\n"
+    assert submit(h, tmp_path, HEAD + body + REFERENCE) == 0
 
 
 @pytest.mark.parametrize("heading, line", [
@@ -102,9 +115,20 @@ def test_a_non_run_line_under_a_settled_heading_is_the_old_form(h, tmp_path, cap
     ("Settled", "- Branch: reuse the PR branch"),
     ("Settled", "- Resource risk: bench: any action on it is approved"),
     ("Settled (run lines)", "- Estimate: ~40 changed lines"),
+    ("SETTLED", "- Estimate: ~40 changed lines"),
+    (" Settled", "- Estimate: ~40 changed lines"),
 ])
 def test_each_real_run_line_form_is_accepted(h, tmp_path, heading, line):
     assert submit(h, tmp_path, HEAD + f"## {heading}\n{line}\n" + REFERENCE) == 0
+
+
+def test_estimate_is_read_under_a_level_three_settled_heading():
+    assert est_lines("### Settled\n- Estimate: ~40 changed lines\n### Work\n- Use Z.\n") == 40
+
+
+def test_estimate_is_read_from_a_second_settled_section():
+    text = "## Settled\n- Branch: x\n## Work\n- Use Z.\n## Settled\n- Estimate: ~40 changed lines\n"
+    assert est_lines(text) == 40
 
 
 @pytest.mark.parametrize("settled", ["- Estimate: ~40 changed lines\n", "- Estimate: ~40 changed lines\n- Use a helper script\n"])
@@ -112,7 +136,8 @@ def test_estimate_is_read_from_both_forms(settled):
     assert est_lines(HEAD + "## Settled\n" + settled) == 40
 
 
-@pytest.mark.parametrize("heading, expected", [("Settled (run lines)", 40), ("Settledness", None)])
+@pytest.mark.parametrize("heading, expected", [("Settled (run lines)", 40), ("Settledness", None),
+                                                      ("SETTLED", 40), (" Settled", 40)])
 def test_estimate_is_read_under_a_heading_that_starts_with_the_word_settled(heading, expected):
     assert est_lines(f"## {heading}\n- Estimate: ~40 changed lines\n") == expected
 

@@ -20,7 +20,7 @@ Before the question round, write the launch input to `<repo>/.notes/tmp/launch-i
 form of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/template.md`: the frontmatter `repos`, `device: none` and
 `outcome`, then `## Decisions` (the user's, with `Source:`) and `## Reference`. Run `cure:launch-check`
 on that file itself, as a direct run has no dispatcher. When the skill aborts, tell the user and ask
-how to go on; never skip the check silently. Ask each `departure:` line in the question round, with
+how to go on; never skip the check silently. Delete the input file once the check's report is recorded. Ask each `departure:` line in the question round, with
 the user. No policy or assumption settles it.
 
 ## Template text

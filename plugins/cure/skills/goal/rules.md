@@ -223,18 +223,21 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   change as requirements, and the Proposals as the plan, labelled. A reviewer never raises a Decision
   or a Settled fact and raises a Proposal that departs from standard practice. A block the goal lacks
   is omitted.
-- Proposal-blind review: round 1 of Light and Full also runs `reference-check`, beside the tier's
-  reviewer (in Full `review-change` runs it). The orchestrator writes the change as the round reviews
-  it to `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then
+- Proposal-blind review: round 1 of Light and Full runs `reference-check` beside the tier's
+  reviewer. The orchestrator runs it itself, in Full too; `review-change` runs it only when its
+  caller has not. The orchestrator writes the change as the round reviews it to
+  `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then
   `git diff --no-index /dev/null <file>` for each untracked file. It writes the brief to
   `.notes/<slug>-r<N>-brief.md`: `Target:`, `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the
-  goal's block; do not raise them), the `Round:` line in a re-check round and `Task: REVIEW. What
-  would the standard solution be, from sources you open, and how does this differ?`. It holds no
-  Proposals, Reference, Settled, ledger or other report. It runs the skill `cure:reference-review`
-  with the brief path as argument, through the `Skill` tool, never the `Agent` tool: the skill's
-  grant gives the web tools to that fork only. The skill's reply is the report. A later round runs it
-  again, fresh, only while one of its findings is open. Its findings join the round and gate like a
-  reviewer's.
+  goal's block; do not raise them), in a re-check round the `Round:` line and `Previous:` (the path of
+  the agent's own earlier report), and `Task: REVIEW. What would the standard solution be, from
+  sources you open, and how does this differ?`. It holds no Proposals, Reference, Settled, ledger or
+  other report. It runs the skill `cure:reference-review` with the brief path as argument, through
+  the `Skill` tool, never the `Agent` tool: the skill's grant gives the web tools to that fork only.
+  It saves the skill's reply as `.notes/<slug>-r<N>-reference-report.md`; that is the report, and it
+  joins the round. In Full it passes that path to `review-change` and states in the call that the
+  reference review is already run. A later round runs it again, fresh, only while one of its findings
+  is open. Its findings gate like a reviewer's.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the

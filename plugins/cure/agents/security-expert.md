@@ -84,7 +84,7 @@ When the caller lists a transport or cryptographic primitive under `Decisions:`,
 comparison of primitives. You may still flag a genuine gap the primitive leaves open. A primitive
 under `Proposals:` is assessed like any other design choice.
 
-Where the settled transport already provides per-packet authentication and replay protection, a second
+Where the chosen transport already provides per-packet authentication and replay protection, a second
 application-layer per-packet authentication layer is **waste, not defence in depth**: flag it as cost
 without benefit. This does not extend to controls the transport does not provide, such as
 application-layer authorization or session ownership.

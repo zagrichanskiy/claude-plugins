@@ -25,10 +25,10 @@ from .frontmatter import FrontmatterError, Value, as_list, is_writable, parse, r
 
 ORIGIN = "origin"
 TICKET_SUMMARY = "ticket-summary"
-RUN_LINES = ("Estimate", "Split", "Base", "Stacked on", "Branch", "Resource risk")
+RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk")
 
 _RUN_LINE = re.compile(r"(?:Estimate|Split|Split cap|Base|Branch|Resource risk|Stacked on `?[a-z0-9-]+`?):")
-_NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
+_SETTLED_HEADING = re.compile(r"^(#{2,3})[ \t]+settled\b.*$", re.MULTILINE | re.IGNORECASE)
 _BULLET = re.compile(r"^[-*][ \t]+")
 _SOURCE = re.compile(r"\bSource:[ \t]*\S")
 _URL = re.compile(r"https?://\S")
@@ -70,7 +70,7 @@ def parse_submitted(text: str) -> Handoff:
 
 
 def check_body(text: str) -> None:
-    for item in _items(text, r"Settled\b.*") or ():
+    for item in _items(text, "Settled") or ():
         if not _RUN_LINE.match(item):
             raise HandoffError(f'handoff is in the old form: "## Settled" holds "{item[:60]}", which is not a run line '
                                f'({", ".join(RUN_LINES)}); put a decision the user stated under "## Decisions" with '
@@ -95,7 +95,7 @@ def reference_brief(text: str) -> str:
     handoff = parse_handoff(text)
     outcome = " ".join(as_list(_entries(text).get("outcome"))) or "none given"
     lines = [f"Outcome: {outcome}", f"Repositories: {', '.join(handoff.repos)}"]
-    reference = _section(text, "Reference")
+    reference = section(text, "Reference")
     if reference is None:
         return "\n".join(lines + ["Decisions: none (old-form handoff)", "Reference: none given (old-form handoff)"])
     decisions = [f"- {item}" for item in _items(text, "Decisions") or () if _SOURCE.search(item)]
@@ -103,20 +103,21 @@ def reference_brief(text: str) -> str:
     return "\n".join(lines)
 
 
-def _section(text: str, name: str) -> str | None:
+def section(text: str, name: str) -> str | None:
     parts = []
-    for heading in re.finditer(rf"^## {name}[ \t]*$", text, re.MULTILINE):
-        following = _NEXT_HEADING.search(text, heading.end())
+    pattern = _SETTLED_HEADING if name == "Settled" else re.compile(rf"^(##) {name}[ \t]*$", re.MULTILINE)
+    for heading in pattern.finditer(text):
+        following = re.compile(rf"^#{{1,{len(heading.group(1))}}}[ \t]", re.MULTILINE).search(text, heading.end())
         parts.append(text[heading.end():following.start() if following else len(text)])
     return "".join(parts) if parts else None
 
 
 def _items(text: str, name: str) -> list[str] | None:
-    section = _section(text, name)
-    if section is None:
+    body = section(text, name)
+    if body is None:
         return None
     items: list[str] = []
-    for line in section.splitlines():
+    for line in body.splitlines():
         if not line.strip():
             continue
         if line[0] in " \t" and items:
