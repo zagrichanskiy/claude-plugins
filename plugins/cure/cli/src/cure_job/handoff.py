@@ -7,13 +7,14 @@ submitted handoff that names it is refused. ``after``, optional, names the
 job this one is stacked on. ``ticket``, ``ticket-summary`` and ``branch``,
 optional, are read for ``cure-job list``. ``branch`` and ``base``, optional,
 scope the push rules of a job. ``created``, which ``cure-job new``
-writes, orders the jobs; a value that does not read leaves it ``None``. Every
-other field and section belongs to the dispatcher and is not checked here.
+writes, orders the jobs; a value that does not read leaves it ``None``. Only
+``cure-job new`` checks the body, with :func:`check_body`; a stored handoff stays readable in the old form.
 """
 from __future__ import annotations
 
 import enum
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -24,6 +25,15 @@ from .frontmatter import FrontmatterError, Value, as_list, is_writable, parse, r
 
 ORIGIN = "origin"
 TICKET_SUMMARY = "ticket-summary"
+RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk")
+
+_RUN_LINE = re.compile(r"(?:Estimate|Split|Split cap|Base|Branch|Resource risk|Stacked on `?[a-z0-9-]+`?):")
+_SETTLED_HEADING = re.compile(r"^##[ \t]+settled(?:[ \t]+\(.*\))?[ \t]*$", re.MULTILINE | re.IGNORECASE)
+_NEXT_HEADING = re.compile(r"^#{1,2}[ \t]", re.MULTILINE)
+_BULLET = re.compile(r"^[-*][ \t]+")
+_SOURCE = re.compile(r"\bSource:[ \t]*\S")
+_URL = re.compile(r"https?://\S")
+_REFERENCE_KIND = re.compile(r"(?:Pattern|None|Not applicable):[ \t]*\S")
 
 
 class Device(enum.Enum):
@@ -58,6 +68,64 @@ def parse_submitted(text: str) -> Handoff:
     if ORIGIN in entries:
         raise HandoffError(f"{ORIGIN} is set; cure-job new binds the origin itself, so remove the entry")
     return _handoff(entries)
+
+
+def check_body(text: str) -> None:
+    for item in _items(text, "Settled") or ():
+        if not _RUN_LINE.match(item):
+            raise HandoffError(f'handoff is in the old form: "## Settled" holds "{item[:60]}", which is not a run line '
+                               f'({", ".join(RUN_LINES)}); put a decision the user stated under "## Decisions" with '
+                               '"Source:", any other under "## Proposals" with "Reason:"')
+    reference = _items(text, "Reference")
+    if reference is None:
+        raise HandoffError('handoff has no "## Reference" section: give "Pattern: <name>, <URL>" with "Unchanged:" '
+                           'and "Differs: … Reason:" lines, "None: <where you looked>", or for a small change '
+                           '"Not applicable: <reason>"')
+    if not any(_REFERENCE_KIND.match(item) for item in reference):
+        raise HandoffError('"## Reference" has no "Pattern:", "None:" or "Not applicable:" line with text')
+    for item in reference:
+        if item.startswith("Pattern:") and not _URL.search(item):
+            raise HandoffError(f'"## Reference" line "{item[:60]}" has no URL')
+    for label in ("Unchanged:", "Differs:"):
+        if (any(item.startswith("Pattern:") for item in reference)
+                and not any(re.match(rf"{label}[ \t]*\S", item) for item in reference)):
+            raise HandoffError(f'"## Reference" has "Pattern:" but no "{label}" line with text')
+
+
+def reference_brief(text: str) -> str:
+    handoff = parse_handoff(text)
+    outcome = " ".join(as_list(_entries(text).get("outcome"))) or "none given"
+    lines = [f"Outcome: {outcome}", f"Repositories: {', '.join(handoff.repos)}"]
+    reference = section(text, "Reference")
+    if reference is None:
+        return "\n".join(lines + ["Decisions: none (old-form handoff)", "Reference: none given (old-form handoff)"])
+    decisions = [f"- {item}" for item in _items(text, "Decisions") or () if _SOURCE.search(item)]
+    lines += ["Decisions:" if decisions else "Decisions: none", *decisions, "Reference:", reference.strip("\n")]
+    return "\n".join(lines)
+
+
+def section(text: str, name: str) -> str | None:
+    parts = []
+    pattern = _SETTLED_HEADING if name == "Settled" else re.compile(rf"^## {name}[ \t]*$", re.MULTILINE)
+    for heading in pattern.finditer(text):
+        following = _NEXT_HEADING.search(text, heading.end())
+        parts.append(text[heading.end():following.start() if following else len(text)])
+    return "".join(parts) if parts else None
+
+
+def _items(text: str, name: str) -> list[str] | None:
+    body = section(text, name)
+    if body is None:
+        return None
+    items: list[str] = []
+    for line in body.splitlines():
+        if not line.strip():
+            continue
+        if line[0] in " \t" and items:
+            items[-1] += " " + line.strip()
+        else:
+            items.append(_BULLET.sub("", line.strip(), count=1))
+    return items
 
 
 def _entries(text: str) -> dict[str, Value]:

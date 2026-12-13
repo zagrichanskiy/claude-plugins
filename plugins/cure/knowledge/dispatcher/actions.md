@@ -19,7 +19,7 @@ Condition: `needs-input` or `awaiting-answer` with an unreachable origin, not `a
 Route `origin`: send the `question` items of `result.md` to the owning session (`SendMessage` to the origin, kind `question`), run `cure-job requested <id> --action ask-input`, and stop. The owning session's answers arrive as a message naming the job id: continue as in "Answer and resume". Route `dispatcher`:
 
 1. Read `result.md`, or `args.question` for `awaiting-answer`. Name the job's owning session and ticket in every question to the user.
-2. A `question` item that starts with `auto-mode no verdict:` is asked with the leave-auto-mode answers in `checks.md` "Check answers". Never settle it as `(recommended)` or `(policy)`.
+2. A `question` item that starts with `auto-mode no verdict:` is asked with the leave-auto-mode answers in `checks.md` "Check answers"; one that starts with `departure:` is asked with its own options. Never settle either as `(recommended)` or `(policy)`.
 3. Settle each other `question` item as in "Asking". Ask the user the rest and each `unproven` item.
 4. For `awaiting-answer`, send the answer with `SendMessage` to the row's `session`, first line `answer: job <id>`, naming that the owning session is unreachable. Do not run "Answer and resume" or `resume`. Otherwise continue as in "Answer and resume" (step 1 writes the leave-auto-mode choice; a mode the owning session sent is that choice, not asked again). When the user chooses abandon, continue as in "Relaunch and abandon".
 

@@ -12,12 +12,12 @@ import re
 from pathlib import Path
 from typing import Iterable, Mapping, NamedTuple
 
+from .handoff import section
+
 _USAGE_KEYS = (("input", "input_tokens"), ("output", "output_tokens"),
                ("cache_creation", "cache_creation_input_tokens"), ("cache_read", "cache_read_input_tokens"))
 #: The token types of ``orchestrator_tokens`` and ``subagent_tokens``.
 TOKEN_TYPES = tuple(field for field, _ in _USAGE_KEYS)
-_SETTLED_HEADING = re.compile(r"^## Settled[ \t]*$", re.MULTILINE)
-_NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _ESTIMATE_LINE = re.compile(r"^[-*] Estimate: ~?(\d+) changed lines\b", re.MULTILINE)
 
 
@@ -70,11 +70,7 @@ def locate(projects_root: Path, uuid: str) -> tuple[Path | None, tuple[Path, ...
 
 def est_lines(handoff_text: str) -> int | None:
     """The N of the Settled ``Estimate: ~N changed lines`` line, or ``None`` without one."""
-    heading = _SETTLED_HEADING.search(handoff_text)
-    if heading is None:
-        return None
-    following = _NEXT_HEADING.search(handoff_text, heading.end())
-    match = _ESTIMATE_LINE.search(handoff_text, heading.end(), following.start() if following else len(handoff_text))
+    match = _ESTIMATE_LINE.search(section(handoff_text, "Settled") or "")
     return int(match.group(1)) if match else None
 
 

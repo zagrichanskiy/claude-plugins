@@ -17,14 +17,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODELS = {"opus", "sonnet", "haiku", "fable", "inherit"}
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 AUTO_COMPACT_WINDOW = (100000, 1000000)
+MAX_TURNS = (1, 1000)
 
 AGENT_KEYS = {
     "name", "description", "tools", "model", "effort", "color", "memory",
-    "disable-model-invocation", "isolation", "autoCompactWindow",
+    "disable-model-invocation", "isolation", "autoCompactWindow", "maxTurns",
 }
 SKILL_KEYS = {
     "name", "description", "allowed-tools", "model", "argument-hint", "arguments",
     "disable-model-invocation", "user-invocable", "version", "license", "metadata",
+    "context", "agent", "background",
 }
 OUTPUT_STYLE_KEYS = {"name", "description", "keep-coding-instructions", "force-for-plugin"}
 
@@ -100,6 +102,7 @@ def check_agent(path):
     check_enum(path, keys, "model", MODELS)
     check_enum(path, keys, "effort", EFFORTS)
     check_int_range(path, keys, "autoCompactWindow", AUTO_COMPACT_WINDOW)
+    check_int_range(path, keys, "maxTurns", MAX_TURNS)
 
 
 def check_skill(path):
@@ -117,6 +120,11 @@ def check_skill(path):
     for key in sorted(set(keys) - SKILL_KEYS):
         fail(path, f"unknown frontmatter key {key!r}; it is ignored silently")
     check_enum(path, keys, "model", MODELS)
+    target = keys.get("agent", "")
+    if ":" in target:
+        owner, agent = target.split(":", 1)
+        if not (ROOT / "plugins" / owner / "agents" / f"{agent}.md").is_file():
+            fail(path, f"agent: {target!r} names no agents/{agent}.md in plugin {owner!r}")
 
 
 def check_output_style(path):

@@ -26,3 +26,9 @@ Set `after` when this job builds on the result of an open job (any state other t
 ## Resource risk
 
 Write one `## Settled` line per resource the user rated in the session, in the user's words, for example "Resource risk: bench is a test stand; any action on it is approved". Omit when the user said nothing.
+
+## Decisions, proposals and reference
+
+A line is a decision only with `Source:` and a quote or a named source. Any other line goes under `## Proposals` with `Reason:`. A `Source:` on the session's own idea is a false decision: it removes the idea from review.
+
+`Pattern:` names a URL. For work that designs or changes a system, a tool, a pipeline, a configuration structure or an interface, open the page and read it before writing `Unchanged:` and `Differs:`.

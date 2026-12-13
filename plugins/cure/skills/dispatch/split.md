@@ -24,7 +24,7 @@
 |---|---|
 | `outcome`, `## Work`, `## Done when`, `device` | Per part. `device: bench` only if the part needs the bench. |
 | `## Settled` | The applicable lines, plus "Estimate: ~N changed lines" (N is the part's own estimate, without the diff; "in <repo>" and one line per repository when there are several) and "Split: part k of n". Part 2 with part 1 not queued also has "Base: the PR branch of split part 1". |
-| `Resource risk:` lines, `## Tools` | Copied verbatim. |
+| `## Decisions`, `## Proposals`, `## Reference`, `Resource risk:` lines, `## Tools` | Copied verbatim into each part. |
 | `## Open` | Each item goes into the first part it affects. |
 | `after` | Part 1: the `after` of the unsplit draft, if any. Part k > 1: the job id of part k-1, printed by `cure-job new`; part 2 with part 1 not queued: the `after` of the unsplit draft. |
 | `base` | Part 2 with part 1 not queued: the head branch of the PR. Other parts: as the unsplit draft. |

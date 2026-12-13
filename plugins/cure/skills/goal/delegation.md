@@ -8,8 +8,8 @@ public interface, hard to reverse) takes a higher tier.
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | Implementer, `qa`, one reviewer, retrospective. |
-| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change`, `verifier`, retrospective. |
+| Light | A modest change with contained risk | Implementer, `qa`, one reviewer, `reference-check` (the orchestrator runs skill `cure:reference-review`) in round 1, retrospective. |
+| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` (the orchestrator runs `reference-check` in round 1 and passes its report), `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
 - Light has N review rounds (N = `reviews.Light`) and no live-verification gate. A repository's

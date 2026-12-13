@@ -77,13 +77,14 @@ safety concern. On every review:
 - **Credit obscurity with nothing.** Port randomisation, unpublished formats and secret magic values
   are not partial mitigation.
 
-## Settled primitives
+## Decided primitives
 
-When the caller states that a transport or cryptographic primitive is settled, assess the design
-*given* that choice. Do not reopen it, do not propose alternatives, and do not reduce the review to a
-comparison of primitives. You may still flag a genuine gap the primitive leaves open.
+When the caller lists a transport or cryptographic primitive under `Decisions:`, assess the design
+*given* that choice: do not reopen it, do not propose alternatives, and do not reduce the review to a
+comparison of primitives. You may still flag a genuine gap the primitive leaves open. A primitive
+under `Proposals:` is assessed like any other design choice.
 
-Where the settled transport already provides per-packet authentication and replay protection, a second
+Where the chosen transport already provides per-packet authentication and replay protection, a second
 application-layer per-packet authentication layer is **waste, not defence in depth**: flag it as cost
 without benefit. This does not extend to controls the transport does not provide, such as
 application-layer authorization or session ownership.

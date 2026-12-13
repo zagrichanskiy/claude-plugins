@@ -30,8 +30,8 @@ from ..config import Config
 from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
                       UnknownJob)
 from ..events import Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested
-from ..goal import PLUGIN_ROOT, tier
-from ..handoff import parse_submitted, stamp
+from ..goal import PLUGIN_ROOT, departures, reference_checked, tier
+from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
 from ..result import Report, render_result
 from ..job import JobRecord
@@ -80,6 +80,7 @@ class JobsProvider:
         """Queue the handoff ``text`` as a new job reporting back to ``origin`` and return the job id.
         ``ticket_summary``, when given, replaces the handoff's ``ticket-summary``."""
         handoff = parse_submitted(text)
+        check_body(text)
         if handoff.after is not None:
             snapshot = self.store.snapshot()
             if handoff.after not in {job.id for job in [*snapshot.records, *snapshot.invalid]}:
@@ -180,6 +181,13 @@ class JobsProvider:
         check(Op.APPROVE, Check(record, "approve"))
         if record.approved:
             return
+        if by == "auto":
+            goal = self.store.read_goal(job_id)
+            if count := departures(goal):
+                raise JobStateError(f"job {job_id}: goal.md has {count} departure line(s); "
+                                    "the user approves it with --by user")
+            if not reference_checked(goal):
+                raise JobStateError(f"job {job_id}: goal.md has no Reference check line; run the launch check first")
         self.store.append_event(job_id, Approved(record.goal_digest, by, self.clock()))
 
     def claim(self, job_id: str, names: Sequence[str], wait: float = 0) -> None:

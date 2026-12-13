@@ -64,7 +64,7 @@ exists only in a shipped file.
 
 ## Settled
 
-- A Settled statement is a decision or fact the goal rests on.
+- A Settled statement is a fact or run line the goal rests on. A decision of the user goes under Decisions, a choice of the session under Proposals.
 - An analysis goal that reads a design document names the document's branch or commit under Settled
   when the checkout that holds it is not on its default branch.
 - A work item that runs a fresh-reader check over a document set cites `fresh-reader.md`.
