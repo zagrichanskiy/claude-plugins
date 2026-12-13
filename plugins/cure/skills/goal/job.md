@@ -7,11 +7,11 @@ in this mode.
 
 - The job directory is the handoff's directory. The job id is that directory's name.
 - Read the handoff file as the conversation. The caller passes the launch check's report
-  (`reference-check`: its table, its `departure:` lines and its `Reference check:` line).
+  (`reference-check`: its table, its `departure:` lines and its `Reference check:` line), or in its place the dispatcher's `departure: the reference check did not complete…` item.
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
   (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, `## Reference` lines
   Reference, run lines of `## Settled` Settled. A handoff without `## Reference` is in the old form:
-  copy each `## Settled` line that is not a run line (Estimate, Split, Base, Stacked on, Branch,
+  copy each `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
   Resource risk) under Proposals with `Reason: as written; handoff in the old form`.
 - Read the `CLAUDE.md` files and the `.claude/` of each repository in `repos`. The `CLAUDE.md` files
   are the repository's own and each ancestor directory's up to `$HOME`.
@@ -92,7 +92,7 @@ Record each fork in `<job>/goal.md`.
   recommendation, for a reader who has not followed the run, on one line.
 - Each `departure:` line of the launch check is one item, copied verbatim. Write the
   `Reference check: <date>; departures: <n>; sources: <URLs>` line under Settled in the same write.
-  No policy, `(recommended)` or answer from a message settles a `departure:` item.
+  No policy, `(recommended)` or answer from a message settles a `departure:` item. When the caller passes the `did not complete` item instead of a report, put it under `## Open` word for word and write no `Reference check:` line. The user's answer (1) to that item is not recorded: the caller runs the check again and passes a new report or the item again.
 - The handoff's `## Open` items, a base left unresolved and a fork `config get` does not answer are
   such forks.
 - A fork that a policy in `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md` covers: record

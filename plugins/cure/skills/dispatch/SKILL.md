@@ -31,8 +31,8 @@ A small change does not affect customers: a fix, a small refactoring, a doc edit
 | `ticket`, `branch` | A small change: the session's current work branch and its ticket. Other work: only when the user stated them. Other work with no stated branch: omit the key; `handoff.branch` (default `new`) gives the job its own branch. A job with `after` and no `branch` inherits the predecessor's branch, except one stacked for overlapping files (`fields.md`, "after"). |
 | `## Decisions` | What the user decided, each with a source (`fields.md`, "Decisions, proposals and reference"). |
 | `## Proposals` | What the session chose, each with its reason. |
-| `## Reference` | Required. The reference implementation or documented pattern with its URL, what is taken from it unchanged, what differs and why. Required for work that designs or changes a system, a tool, a pipeline, a configuration structure or an interface (`fields.md`). When none exists, `None: <where it was looked for>`. A small change may say `Not applicable: <reason>`. |
-| `## Settled` | Run lines only: Estimate, Split, Base, Stacked on, Branch, Resource risk. |
+| `## Reference` | The reference implementation or documented pattern with its URL, what is taken from it unchanged, what differs and why. Required, for work that designs or changes a system, a tool, a pipeline, a configuration structure or an interface (`fields.md`). When none exists, `None: <where it was looked for>`. A small change may say `Not applicable: <reason>`. |
+| `## Settled` | Run lines only: Estimate, Split, Split cap, Base, Stacked on, Branch, Resource risk. |
 | `## Work` | The steps, in order. No review-round cap: the goal skill's tier rule sets it. |
 | `## Done when` | Numbered checks that the job can run and show. |
 | `## Tools` | The repository's build, implement, review and verify agents, its prose reviewer and its PR skill. Take them from its `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) and its `.claude/`. |

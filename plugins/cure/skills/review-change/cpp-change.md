@@ -18,7 +18,7 @@ prose reviewer and `reference-check` keep step 3's conditions; no §10 row gates
 | The prose reviewer, `reference-check` | As in step 3's table, in wave 1. | None. |
 | `designer` | Always, in wave 2. | None. |
 
-**Wave 1.** Dispatch every gated-in agent except `designer` in one message, each with step 3's brief
+**Wave 1.** Dispatch every gated-in agent except `designer` and `reference-check` (run as step 3 states) in one message, each with step 3's brief
 and its own report path. `reviewer` gets one more line:
 
 ```

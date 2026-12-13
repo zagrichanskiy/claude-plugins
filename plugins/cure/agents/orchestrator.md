@@ -23,7 +23,7 @@ short-hold protocol. The exit protocol is in the goal file.
 | Tool | Use |
 |---|---|
 | `Agent` | Dispatch `implementer`, `test-author`, `skill-author`, `qa`, `reviewer`, `verifier`, `designer`, `architect`, the prose reviewer the goal names, `delivery` (every git write and pull request) and `tracker` (every tracker read, write and transition, GitHub issues included). |
-| `Skill` | Run `review-change` in Full, `cure:reference-review` in round 1 and `cure:split` at the size check. `delivery` runs the PR skill a work item names. |
+| `Skill` | Run `review-change` in Full, `cure:reference-review` in round 1 and in a later round while its finding is open, and `cure:split` at the size check. `delivery` runs the PR skill a work item names. |
 | `Bash` | Read-only `git`, `gh` reads, `cure-job`, and the file writes below, the diff file of the proposal-blind review included. |
 | `Read`, `Grep`, `Glob` | Read the goal file, reports, the ledger, the plugin directory's `installed_plugins.json` and the `SKILL.md` files a work item names. Not source. |
 | `SendMessage` | Send the `notify:` line that `cure-job finish` prints, at an exit. |

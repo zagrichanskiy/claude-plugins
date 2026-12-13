@@ -55,7 +55,7 @@ change warrants, in one message so they run concurrently:
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
-| `reference-check` | Always in round 1; in a re-check round while it has an open finding. Run through `cure:reference-review`, not dispatched, and only when the caller has not run it (`rules.md`). |
+| `reference-check` | Always in round 1; in a re-check round while it has an open finding. Run through `cure:reference-review`, not dispatched, and only when the caller has not run it. |
 | The prose reviewer | The caller names one (a goal's Tools section). A caller that states none skips the lookup. A caller that states nothing falls back to the repository's `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) or its `.claude/`, if one names it. |
 
 Give each agent this brief and nothing that constrains its reading. `reviewer`, `security-expert`,
@@ -78,9 +78,16 @@ Task: REVIEW. Decide for yourself which files to open.
   `Return your report in full in your reply.` Read the other reports from disk.
 - `reference-check`: when the caller states the reference review is already run, read its report
   at the path the caller gives and merge it; run nothing. Otherwise (a direct `/cure:review-change`)
-  write the brief as `rules.md` "Proposal-blind review" states it, with `Diff:` the diff of the
-  working tree plus untracked files when the target has uncommitted changes, else `<base>...HEAD`,
-  written to `.notes/<slug>-r<N>.diff`; run `cure:reference-review` and merge the reply. Its findings
+  write `.notes/<slug>-r<N>-brief.md` with these lines: `Target:`, `Diff:` (written to
+  `.notes/<slug>-r<N>.diff`: `gh pr diff <number>` for a pull request not checked out; for a
+  checkout with uncommitted changes `git diff <base>` plus `git diff --no-index /dev/null <file>` for
+  each untracked file; otherwise `git diff <base>...HEAD`; `<base>` is the base step 1 fixed),
+  `Outcome:` (what the caller states the change is for), `Decisions:`
+  (only what the caller states as the user's decisions, with their source; omit when none),
+  `Round:` when the caller gives one and `Previous:` (the saved report of the earlier round) in a
+  re-check round, and `Task: REVIEW. What would the standard solution be, from sources you open,
+  and how does this differ?`. Never Proposals, Reference or Settled. Run `cure:reference-review`,
+  save the reply as `.notes/<slug>-r<N>-reference-report.md` and merge it. Its findings
   gate like the others.
 - Add project context if useful. Add no topics: no area, defect class or earlier finding to look at.
 - The prose reviewer's `Target` is the prose of the diff: added or changed code comments, documents,

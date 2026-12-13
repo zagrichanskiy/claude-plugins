@@ -95,14 +95,17 @@ def test_a_non_run_line_under_a_settled_heading_is_the_old_form(h, tmp_path, cap
     assert "old form" in err and "Split cap" in err
 
 
-def test_a_level_three_settled_heading_with_prose_is_the_old_form(h, tmp_path, capsys):
-    assert submit(h, tmp_path, HEAD + "### Settled\n- We decided to use Z.\n" + REFERENCE) == 1
-    assert "old form" in capsys.readouterr().err
-
-
-def test_a_level_three_work_heading_ends_the_settled_section(h, tmp_path):
-    body = "### Settled\n- Estimate: ~40 changed lines\n### Work\n- Use Z.\n"
+@pytest.mark.parametrize("body", ["## Work\n### Settled\n- Use Z.\n", "## Settled interface\n- Use Z.\n",
+                                  "## Settled\n- Estimate: ~40 changed lines\n## Work\n- Use Z.\n"])
+def test_prose_outside_the_level_two_settled_section_is_accepted(h, tmp_path, capsys, body):
     assert submit(h, tmp_path, HEAD + body + REFERENCE) == 0
+    assert "old form" not in capsys.readouterr().err
+
+
+def test_a_level_three_heading_stays_inside_the_settled_section(h, tmp_path, capsys):
+    body = "## Settled\n- Estimate: ~40 changed lines\n### Notes\n- Use Z.\n"
+    assert submit(h, tmp_path, HEAD + body + REFERENCE) == 1
+    assert "old form" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("heading, line", [
@@ -122,8 +125,14 @@ def test_each_real_run_line_form_is_accepted(h, tmp_path, heading, line):
     assert submit(h, tmp_path, HEAD + f"## {heading}\n{line}\n" + REFERENCE) == 0
 
 
-def test_estimate_is_read_under_a_level_three_settled_heading():
-    assert est_lines("### Settled\n- Estimate: ~40 changed lines\n### Work\n- Use Z.\n") == 40
+def test_estimate_under_a_level_three_settled_heading_is_not_read():
+    text = ("## Work\n### Settled size\n- Estimate: ~900 changed lines\n"
+            "## Settled\n- Estimate: ~40 changed lines\n")
+    assert est_lines(text) == 40
+
+
+def test_estimate_under_a_settled_interface_heading_is_not_read():
+    assert est_lines("## Settled interface\n- Estimate: ~40 changed lines\n") is None
 
 
 def test_estimate_is_read_from_a_second_settled_section():

@@ -28,7 +28,8 @@ TICKET_SUMMARY = "ticket-summary"
 RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk")
 
 _RUN_LINE = re.compile(r"(?:Estimate|Split|Split cap|Base|Branch|Resource risk|Stacked on `?[a-z0-9-]+`?):")
-_SETTLED_HEADING = re.compile(r"^(#{2,3})[ \t]+settled\b.*$", re.MULTILINE | re.IGNORECASE)
+_SETTLED_HEADING = re.compile(r"^##[ \t]+settled(?:[ \t]+\(.*\))?[ \t]*$", re.MULTILINE | re.IGNORECASE)
+_NEXT_HEADING = re.compile(r"^#{1,2}[ \t]", re.MULTILINE)
 _BULLET = re.compile(r"^[-*][ \t]+")
 _SOURCE = re.compile(r"\bSource:[ \t]*\S")
 _URL = re.compile(r"https?://\S")
@@ -105,9 +106,9 @@ def reference_brief(text: str) -> str:
 
 def section(text: str, name: str) -> str | None:
     parts = []
-    pattern = _SETTLED_HEADING if name == "Settled" else re.compile(rf"^(##) {name}[ \t]*$", re.MULTILINE)
+    pattern = _SETTLED_HEADING if name == "Settled" else re.compile(rf"^## {name}[ \t]*$", re.MULTILINE)
     for heading in pattern.finditer(text):
-        following = re.compile(rf"^#{{1,{len(heading.group(1))}}}[ \t]", re.MULTILINE).search(text, heading.end())
+        following = _NEXT_HEADING.search(text, heading.end())
         parts.append(text[heading.end():following.start() if following else len(text)])
     return "".join(parts) if parts else None
 
