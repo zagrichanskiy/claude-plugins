@@ -16,7 +16,7 @@ _USAGE_KEYS = (("input", "input_tokens"), ("output", "output_tokens"),
                ("cache_creation", "cache_creation_input_tokens"), ("cache_read", "cache_read_input_tokens"))
 #: The token types of ``orchestrator_tokens`` and ``subagent_tokens``.
 TOKEN_TYPES = tuple(field for field, _ in _USAGE_KEYS)
-_SETTLED_HEADING = re.compile(r"^## Settled[ \t]*$", re.MULTILINE)
+_SETTLED_HEADING = re.compile(r"^## Settled\b.*$", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _ESTIMATE_LINE = re.compile(r"^[-*] Estimate: ~?(\d+) changed lines\b", re.MULTILINE)
 

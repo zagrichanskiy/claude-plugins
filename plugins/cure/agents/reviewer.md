@@ -89,8 +89,8 @@ to change and what it prevents; a rule ID is a lookup handle, never the argument
   instead of a severity. It does not gate the review.
 - Separate confirmed defects from lower-confidence concerns.
 - Do not raise a line the brief lists under `Decisions:`. A line under `Proposals:` is the author's
-  plan: raise it at the normal ranks when it departs from standard practice. In a re-check round (the brief has a `Round:`
-  line), raise a new finding only when it is a behaviour defect. A new finding is neither a finding
+  plan: raise it at the normal ranks when it departs from standard practice. In a re-check round
+  (the brief has a `Round:` line), raise a new finding only when it is a behaviour defect. A new finding is neither a finding
   of the previous round nor on a line that round's fixes changed.
 - Recommend a fix in words; leave the editing to the caller.
 - End with the reading footer on its own line:

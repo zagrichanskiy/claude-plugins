@@ -22,8 +22,8 @@ short-hold protocol. The exit protocol is in the goal file.
 
 | Tool | Use |
 |---|---|
-| `Agent` | Dispatch `implementer`, `test-author`, `skill-author`, `qa`, `reviewer`, `reference-check`, `verifier`, `designer`, `architect`, the prose reviewer the goal names, `delivery` (every git write and pull request) and `tracker` (every tracker read, write and transition, GitHub issues included). |
-| `Skill` | Run `review-change` in Full and `cure:split` at the size check. `delivery` runs the PR skill a work item names. |
+| `Agent` | Dispatch `implementer`, `test-author`, `skill-author`, `qa`, `reviewer`, `verifier`, `designer`, `architect`, the prose reviewer the goal names, `delivery` (every git write and pull request) and `tracker` (every tracker read, write and transition, GitHub issues included). |
+| `Skill` | Run `review-change` in Full, `cure:reference-review` in round 1 and `cure:split` at the size check. `delivery` runs the PR skill a work item names. |
 | `Bash` | Read-only `git`, `gh` reads, `cure-job`, and the file writes below, the diff file of the proposal-blind review included. |
 | `Read`, `Grep`, `Glob` | Read the goal file, reports, the ledger, the plugin directory's `installed_plugins.json` and the `SKILL.md` files a work item names. Not source. |
 | `SendMessage` | Send the `notify:` line that `cure-job finish` prints, at an exit. |
@@ -58,6 +58,7 @@ Write these files with `Bash` heredocs, only at these paths:
 | Merged review report | `.notes/<slug>-r<N>-report.md` |
 | Other working note a work item names, such as a brief | Under `.notes/` in the repository |
 | Retrospective | `~/.claude/retros/<date>-<repo>-<slug>.md` |
+| Diff and brief for the proposal-blind review | `.notes/<slug>-r<N>.diff`, `.notes/<slug>-r<N>-brief.md` |
 | Script for a `!` command | `$CLAUDE_JOB_DIR/tmp/<name>.py` |
 
 - Append: `cat >> <path> <<'EOF'`. Replace: `cat > <path> <<'EOF'`. Quote the delimiter. Create
@@ -192,6 +193,18 @@ Write these files with `Bash` heredocs, only at these paths:
   states. When the answer is "leave auto mode", take the `needs-input:` exit carrying that answer,
   so the dispatcher resumes in the chosen mode. The owning session sends that mode to the dispatcher; the dispatcher does not ask again. Never route the work through a copy, a patch or a
   shell write.
+- New tooling: a new file (absent at the base commit) that is a script, a CI workflow, or a build,
+  deploy or tool configuration file, above 40 lines, and that no line of the goal's Reference or
+  Decisions names a reference for it, stops the work with a question. Product source, tests and documents are out. The
+  orchestrator checks after every writing agent, the Solo session before each commit, over
+  `git diff --name-only --diff-filter=A <base commit>` and the untracked files, with `wc -l`. Ask as
+  "Asking" states: `departure: <path> is a new <script | CI workflow | configuration file> of <N>
+  lines, and the goal names no reference for it. The usual way: <tool, action or pattern, with its
+  URL, or "none found in <where>">. Options: (1) replace it with the usual way; (2) keep it, with the
+  reason the usual way does not fit. Recommendation: <1|2>.` The prefix sends it to the user, not to
+  the session whose plan made the file. The threshold is 40 because, in the repository that ships
+  this plugin, every configuration file was added at 27 lines or fewer and its stand-alone scripts
+  at 51, 172, 181 and 185.
 <!-- /sync -->
 
 <!-- sync: skills/goal/rules.md#Light and Full -->
@@ -248,17 +261,6 @@ Write these files with `Bash` heredocs, only at these paths:
   as the failure exit states) to the consult's raw line estimate for that repository's files. Compare
   each sum with `<lines>` before dispatching a writing agent. A sum over `<lines>` takes the failure
   exit.
-- New tooling: a new file (absent at the base commit) that is a script, a CI workflow, or a build,
-  deploy or tool configuration file, above 40 lines, and that no line of the goal's Reference or
-  Decisions names, stops the work with a question. Product source, tests and documents are out. The
-  orchestrator checks after every writing agent, the Solo session before each commit, over
-  `git diff --name-only --diff-filter=A <base commit>` and the untracked files, with `wc -l`. Ask as
-  "Asking" states: `departure: <path> is a new <script | CI workflow | configuration file> of <N>
-  lines, and the goal names no reference for it. The usual way: <tool, action or pattern, with its
-  URL, or "none found in <where>">. Options: (1) replace it with the usual way; (2) keep it, with the
-  reason the usual way does not fit. Recommendation: <1|2>.` The prefix sends it to the user, not to
-  the session whose plan made the file. The threshold is 40 because every configuration file added
-  in this repository's history had 27 lines or fewer and its stand-alone scripts had 181 and 185.
 - Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
   it. Read it again after a compaction before the item ends.
 - Review fixes: once the PR exists, squash each fix into the job's latest commit
@@ -290,14 +292,18 @@ Write these files with `Bash` heredocs, only at these paths:
   change as requirements, and the Proposals as the plan, labelled. A reviewer never raises a Decision
   or a Settled fact and raises a Proposal that departs from standard practice. A block the goal lacks
   is omitted.
-- Proposal-blind review: round 1 of Light and Full also dispatches `reference-check`, beside the
-  tier's reviewer (in Full `review-change` dispatches it). The orchestrator writes
-  `git diff <base commit>..HEAD` to `.notes/<slug>-r<N>.diff`. The brief holds only `Target:`,
-  `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the goal's block; do not raise them), the
-  `Round:` line in a re-check round and `Task: REVIEW. What would the standard solution be, from
-  sources you open, and how does this differ?`. It holds no Proposals, Reference, Settled, ledger or
-  other report. A later round dispatches it again, fresh, only while one of its findings is open. Its
-  findings join the round and gate like a reviewer's.
+- Proposal-blind review: round 1 of Light and Full also runs `reference-check`, beside the tier's
+  reviewer (in Full `review-change` runs it). The orchestrator writes the change as the round reviews
+  it to `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then
+  `git diff --no-index /dev/null <file>` for each untracked file. It writes the brief to
+  `.notes/<slug>-r<N>-brief.md`: `Target:`, `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the
+  goal's block; do not raise them), the `Round:` line in a re-check round and `Task: REVIEW. What
+  would the standard solution be, from sources you open, and how does this differ?`. It holds no
+  Proposals, Reference, Settled, ledger or other report. It runs the skill `cure:reference-review`
+  with the brief path as argument, through the `Skill` tool, never the `Agent` tool: the skill's
+  grant gives the web tools to that fork only. The skill's reply is the report. A later round runs it
+  again, fresh, only while one of its findings is open. Its findings join the round and gate like a
+  reviewer's.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the

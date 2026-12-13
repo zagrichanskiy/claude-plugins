@@ -38,10 +38,11 @@ Ask every open question before writing the file, in one round, as the mode file 
 - Check each wording, example and name that Settled prescribes against the target document's
   definitions and the repository's conventions. A conflict is a question of this round in a direct
   run and an `## Open` item in a job run.
-- Launch check: the goal step first runs `cure:launch-check` (the `reference-check` agent). It gets
-  the outcome, the user's decisions and the reference, never the session's proposals. Each of its
-  `departure:` lines is a question of this round (direct run) or an `## Open` item (job run) that no
-  policy, recommended option or auto-approval settles: the user answers it.
+- Launch check (`cure:launch-check`, the `reference-check` agent): it gets the outcome, the user's
+  decisions and the reference, never the session's proposals. In a job run the dispatcher runs it
+  and passes its report: run it no second time. A direct run runs it itself (`direct.md`). Each of
+  its `departure:` lines is a question of this round (direct run) or an `## Open` item (job run)
+  that no policy, recommended option or auto-approval settles: the user answers it.
 - When the change makes a document or a caller in a repository outside the goal's repositories
   stale: in a job run the repository is an `## Open` item (including it needs the handoff's
   `repos` to list it); in a direct run it is a question of this round.

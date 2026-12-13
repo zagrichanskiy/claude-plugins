@@ -27,7 +27,7 @@ ORIGIN = "origin"
 TICKET_SUMMARY = "ticket-summary"
 RUN_LINES = ("Estimate", "Split", "Base", "Stacked on", "Branch", "Resource risk")
 
-_RUN_LINE = re.compile(rf"(?:{'|'.join(RUN_LINES)})\b[^:]*:")
+_RUN_LINE = re.compile(r"(?:Estimate|Split|Split cap|Base|Branch|Resource risk|Stacked on `?[a-z0-9-]+`?):")
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _BULLET = re.compile(r"^[-*][ \t]+")
 _SOURCE = re.compile(r"\bSource:[ \t]*\S")
@@ -70,7 +70,7 @@ def parse_submitted(text: str) -> Handoff:
 
 
 def check_body(text: str) -> None:
-    for item in _items(text, "Settled") or ():
+    for item in _items(text, r"Settled\b.*") or ():
         if not _RUN_LINE.match(item):
             raise HandoffError(f'handoff is in the old form: "## Settled" holds "{item[:60]}", which is not a run line '
                                f'({", ".join(RUN_LINES)}); put a decision the user stated under "## Decisions" with '
@@ -105,7 +105,7 @@ def reference_brief(text: str) -> str:
 
 def _section(text: str, name: str) -> str | None:
     parts = []
-    for heading in re.finditer(rf"^## {re.escape(name)}[ \t]*$", text, re.MULTILINE):
+    for heading in re.finditer(rf"^## {name}[ \t]*$", text, re.MULTILINE):
         following = _NEXT_HEADING.search(text, heading.end())
         parts.append(text[heading.end():following.start() if following else len(text)])
     return "".join(parts) if parts else None

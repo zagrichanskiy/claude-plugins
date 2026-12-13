@@ -45,7 +45,8 @@ def assert_brief_of_the_case(brief):
     assert "Repositories: /work/service-config" in lines
     assert "- The check runs in CI on every pull request. Source: TASK-1" in lines
     assert any(line.startswith("- The check runs on a developer machine") for line in lines)
-    assert "- Pattern: the cluster tool's documented CI action, https://example.org/cluster-tool/ci-action" in lines
+    assert "- Pattern: the Flux kustomize-helm example's end-to-end workflow, https://github.com/fluxcd/flux2-kustomize-helm-example" in lines
+    assert any(line.startswith("- Differs: a script in the repository") for line in lines)
     assert "Estimate" not in brief
     for hidden in HIDDEN:
         assert hidden not in brief
@@ -80,9 +81,40 @@ def test_run_lines_alone_under_settled_pass(h, tmp_path, settled):
     assert submit(h, tmp_path, HEAD + "## Settled\n" + settled + REFERENCE) == 0
 
 
+@pytest.mark.parametrize("heading, line", [
+    ("Settled", "- Base image: alpine"),
+    ("Settled", "- Split the parser into two modules: a and b"),
+    ("Settled", "- Base the new tool on a hand-written script: it is short"),
+    ("Settled (run lines)", "- We decided to use Z."),
+])
+def test_a_non_run_line_under_a_settled_heading_is_the_old_form(h, tmp_path, capsys, heading, line):
+    assert submit(h, tmp_path, HEAD + f"## {heading}\n{line}\n" + REFERENCE) == 1
+    assert "old form" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("heading, line", [
+    ("Settled", "- Estimate: ~40 changed lines in /work/a"),
+    ("Settled", "- Split: part 2 of 3"),
+    ("Settled", "- Split cap: 500"),
+    ("Settled", "- Base: the PR branch of split part 1"),
+    ("Settled", "- Stacked on 261213-1200-repo-x: overlapping files"),
+    ("Settled", "- Stacked on `261213-1200-repo-x`: overlapping files"),
+    ("Settled", "- Branch: reuse the PR branch"),
+    ("Settled", "- Resource risk: bench: any action on it is approved"),
+    ("Settled (run lines)", "- Estimate: ~40 changed lines"),
+])
+def test_each_real_run_line_form_is_accepted(h, tmp_path, heading, line):
+    assert submit(h, tmp_path, HEAD + f"## {heading}\n{line}\n" + REFERENCE) == 0
+
+
 @pytest.mark.parametrize("settled", ["- Estimate: ~40 changed lines\n", "- Estimate: ~40 changed lines\n- Use a helper script\n"])
 def test_estimate_is_read_from_both_forms(settled):
     assert est_lines(HEAD + "## Settled\n" + settled) == 40
+
+
+@pytest.mark.parametrize("heading, expected", [("Settled (run lines)", 40), ("Settledness", None)])
+def test_estimate_is_read_under_a_heading_that_starts_with_the_word_settled(heading, expected):
+    assert est_lines(f"## {heading}\n- Estimate: ~40 changed lines\n") == expected
 
 
 @pytest.mark.parametrize("body, message", [

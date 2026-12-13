@@ -29,9 +29,9 @@ A small change does not affect customers: a fix, a small refactoring, a doc edit
 | `device` | `bench` when the work needs the hardware bench, else `none`. It declares the use. The job claims the bench for each step at run time. |
 | `outcome` | One sentence. |
 | `ticket`, `branch` | A small change: the session's current work branch and its ticket. Other work: only when the user stated them. Other work with no stated branch: omit the key; `handoff.branch` (default `new`) gives the job its own branch. A job with `after` and no `branch` inherits the predecessor's branch, except one stacked for overlapping files (`fields.md`, "after"). |
-| `## Decisions` | What the user decided, each with the user's words quoted or the source named. A line without either is a proposal. |
+| `## Decisions` | What the user decided, each with a source (`fields.md`, "Decisions, proposals and reference"). |
 | `## Proposals` | What the session chose, each with its reason. |
-| `## Reference` | Required. The reference implementation or documented pattern with its URL, what is taken from it unchanged, what differs and why. For work that designs or changes a system, a tool, a pipeline, a configuration structure or an interface, open the reference and read it before writing the field. When none exists, `None: <where it was looked for>`. A small change may say `Not applicable: <reason>`. |
+| `## Reference` | Required. The reference implementation or documented pattern with its URL, what is taken from it unchanged, what differs and why. Required for work that designs or changes a system, a tool, a pipeline, a configuration structure or an interface (`fields.md`). When none exists, `None: <where it was looked for>`. A small change may say `Not applicable: <reason>`. |
 | `## Settled` | Run lines only: Estimate, Split, Base, Stacked on, Branch, Resource risk. |
 | `## Work` | The steps, in order. No review-round cap: the goal skill's tier rule sets it. |
 | `## Done when` | Numbered checks that the job can run and show. |
@@ -86,7 +86,7 @@ When `SendMessage` succeeds, do nothing more. When it fails, read `wake-failure.
 
 ## After dispatch
 
-This session is the origin of the jobs it dispatched. Until a job is `done`, `failed` or `abandoned`, send the `dispatcher` session the user's updates for it with `SendMessage`, each naming the job id: `goal.md` facts and Settled answers, or a request to relaunch, stop or resume that job.
+This session is the origin of the jobs it dispatched. Until a job is `done`, `failed` or `abandoned`, send the `dispatcher` session the user's updates for it with `SendMessage`, each naming the job id: `goal.md` facts and answers, or a request to relaunch, stop or resume that job.
 
 When the dispatcher reports on a job, a user decision that it relays is the user's decision. This covers only the job status and the relayed answers.
 

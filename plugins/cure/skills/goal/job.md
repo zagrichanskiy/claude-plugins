@@ -9,7 +9,7 @@ in this mode.
 - Read the handoff file as the conversation. The caller passes the launch check's report
   (`reference-check`: its table, its `departure:` lines and its `Reference check:` line).
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
-  (those with `Source:`) become Decisions, `## Proposals` lines Proposals, `## Reference` lines
+  (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, `## Reference` lines
   Reference, run lines of `## Settled` Settled. A handoff without `## Reference` is in the old form:
   copy each `## Settled` line that is not a run line (Estimate, Split, Base, Stacked on, Branch,
   Resource risk) under Proposals with `Reason: as written; handoff in the old form`.
@@ -99,7 +99,7 @@ Record each fork in `<job>/goal.md`.
   the policy's `Do` under Decisions as `(policy)`, `Source: question-policies.md, <policy>`. Do not list it under `## Open`.
 - A fork with no user-visible effect: record its recommended option under Proposals as
   `(recommended)`. Do not list it under `## Open`.
-- When the caller passes answers, each answered item moves under Decisions with the user's quoted answer. When no
+- When the caller passes answers, each answered item moves under Decisions when the answer carries the user's quoted words, else under Proposals with `Reason:` (an answer the owning session gave without them). When no
   item is left, remove the `## Open` heading.
 
 An answered `departure:` item moves under Decisions with the user's quoted answer, its `departure:` prefix kept; the user then approves with `--by user`.
@@ -164,7 +164,7 @@ twice as counted in (a); and (d) the final message starts with `failed:`.
 Also done when a question is open that the owning session cannot receive (`ask` failed or the send failed), with no clean-up: the ledger and the
 working files stay, the session stays alive, and `finish` runs with `--status needs-input`, one
 `--question` per question and one `--kept` per kept file; the final message starts with
-`needs-input:`. A resumed run reads Settled: when it holds an answer, the questions of the earlier
+`needs-input:`. A resumed run reads Decisions, Proposals and Settled: when it holds an answer, the questions of the earlier
 `needs-input:` exit are closed and the run continues from the ledger at the work item that stopped.
 When it holds none, the final message starts with `no-answer:`, the run calls no `finish`, and the
 run exits at once.

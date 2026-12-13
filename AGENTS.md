@@ -37,6 +37,7 @@ unknown, and that `model:`, `effort:` and `autoCompactWindow:` hold accepted val
 | `model` | `opus`, `sonnet`, `haiku`, `fable`, `inherit` |
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max` |
 | `autoCompactWindow` | an integer from 100000 to 1000000 |
+| `maxTurns` | an integer from 1 to 1000 |
 
 Run it before every commit; CI runs it on every pull request and every push to `main`. `claude plugin validate .`
 checks the manifests only — it says nothing about agent or skill frontmatter, which is why the lint
@@ -121,6 +122,7 @@ goal for this repository names `AGENTS.md`.
 | How a job is launched or resumed | The goal names `agents/dispatcher.md` and `knowledge/dispatcher/flows.md` in the work item that makes the change. |
 | A format a run session follows | The goal names `skills/goal/rules.md` or `skills/goal/short-holds.md`, and its copy in `agents/orchestrator.md`, in the work item that makes the change. |
 | A step added to the dispatcher | A statement under Decisions or Settled in the goal names each `cure-job next` action (a row of the Actions table in `agents/dispatcher.md`) whose procedure runs the step. |
+| A review brief for `reference-check` | It carries `Target:`, `Diff:`, `Outcome:`, `Decisions:` and `Round:` only, never Proposals, Reference or Settled: the agent is worth something only as an answer independent of the session's plan. It runs through the forked skill `reference-review`, not with web rules in the launch set: rules passed at launch reach the orchestrator and every subagent, which also hold push and `gh api` rights. |
 | A rule, step or term moved, deleted or reassigned | The work item lists every file that holds it, found by a grep over the whole repository, README files included. |
 
 ## cure names no user's tracker

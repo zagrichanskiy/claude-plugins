@@ -1,7 +1,7 @@
 ---
 description: Review a change with more than one agent without paying for the same reading twice: collect a source digest once, dispatch the reviewing agents against it in parallel, merge their findings into one report with a section per altitude. Use it whenever the user asks for a design, architecture or multi-agent review of a pull request, a branch, a pull request group or a change ("review this PR with the designer and architect", "do a design review of this branch", "review the change" on more than a handful of files), and whenever two or more of reviewer, designer and architect would otherwise each read the same tree. Prefer it to dispatching those agents directly.
 argument-hint: "[target] [--with architect]"
-allowed-tools: Read, Grep, Glob, Bash, Write, Edit, Agent
+allowed-tools: Read, Grep, Glob, Bash, Write, Edit, Agent, Skill
 ---
 
 # Review change
@@ -55,7 +55,7 @@ change warrants, in one message so they run concurrently:
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
-| `reference-check` | Always in round 1; in a re-check round while it has an open finding. |
+| `reference-check` | Always in round 1; in a re-check round while it has an open finding. Run through `cure:reference-review`, not dispatched. |
 | The prose reviewer | The caller names one (a goal's Tools section). A caller that states none skips the lookup. A caller that states nothing falls back to the repository's `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) or its `.claude/`, if one names it. |
 
 Give each agent this brief and nothing that constrains its reading. `reviewer`, `security-expert`,
@@ -77,11 +77,12 @@ Task: REVIEW. Decide for yourself which files to open.
 - `ui-reviewer` and `ux-reviewer` hold no `Write`: omit the `Report path` line and add
   `Return your report in full in your reply.` Read the other reports from disk.
 - `reference-check` gets a different brief and never the `Proposals:` or `Settled:` line: `Target:`, `Diff:` (the
-  caller's diff file, else write `git diff <base>..HEAD` to `.notes/<slug>-r<N>.diff`), `Outcome:`
+  caller's diff file, else write `git diff <base>...HEAD` to `.notes/<slug>-r<N>.diff`), `Outcome:`
   (the caller's title), `Decisions:`, the `Round:` line, and `Task: REVIEW. What would the standard
-  solution be, from sources you open, and how does this differ?`. It holds no `Write`: omit the
-  `Report path` line and read its report from its reply, as for the `ui-reviewer`. Its findings gate
-  like the others.
+  solution be, from sources you open, and how does this differ?`. Write the brief to
+  `.notes/<slug>-r<N>-brief.md` and run the skill `cure:reference-review` with that path as argument,
+  through the `Skill` tool: its grant gives the web tools to that fork only. The reply is its report.
+  Its findings gate like the others.
 - Add project context if useful. Add no topics: no area, defect class or earlier finding to look at.
 - The prose reviewer's `Target` is the prose of the diff: added or changed code comments, documents,
   the commit message and the PR text. When it holds no `Write`, brief it as the `ui-reviewer` bullet

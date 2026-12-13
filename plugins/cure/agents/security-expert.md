@@ -80,8 +80,9 @@ safety concern. On every review:
 ## Decided primitives
 
 When the caller lists a transport or cryptographic primitive under `Decisions:`, assess the design
-*given* that choice. A primitive listed under `Proposals:` is assessed like any other design choice. Do not reopen it, do not propose alternatives, and do not reduce the review to a
-comparison of primitives. You may still flag a genuine gap the primitive leaves open.
+*given* that choice: do not reopen it, do not propose alternatives, and do not reduce the review to a
+comparison of primitives. You may still flag a genuine gap the primitive leaves open. A primitive
+under `Proposals:` is assessed like any other design choice.
 
 Where the settled transport already provides per-packet authentication and replay protection, a second
 application-layer per-packet authentication layer is **waste, not defence in depth**: flag it as cost

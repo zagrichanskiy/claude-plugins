@@ -22,9 +22,9 @@ The deployment configuration is applied to a throwaway local cluster by one comm
 
 ## Reference
 
-- Pattern: the cluster tool's documented CI action, https://example.org/cluster-tool/ci-action
-- Unchanged: the cluster creation step and its configuration schema.
-- Differs: the apply step runs the repository's own manifests. Reason: the action only creates the cluster.
+- Pattern: the Flux kustomize-helm example's end-to-end workflow, https://github.com/fluxcd/flux2-kustomize-helm-example
+- Unchanged: the workflow shape: create a kind cluster with the published action, install the controller, apply, wait for reconciliation.
+- Differs: a script in the repository creates the cluster locally and in CI in place of the published actions. Reason: the same command must run on a developer machine.
 
 ## Settled
 

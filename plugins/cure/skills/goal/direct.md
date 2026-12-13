@@ -16,10 +16,12 @@ In the question round, ask with `AskUserQuestion` and wait for the answer.
 
 Record a fork with no user-visible effect as an assumption.
 
-Before the question round, write the user's decisions and the reference, in the handoff grammar of
-`skills/dispatch/template.md`, to `<repo>/.notes/tmp/launch-input.md`. Run `cure:launch-check` on that
-file. Ask each `departure:` line in the question round, with the user. No policy or assumption settles
-it.
+Before the question round, write the launch input to `<repo>/.notes/tmp/launch-input.md` in the
+form of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/template.md`: the frontmatter `repos`, `device: none` and
+`outcome`, then `## Decisions` (the user's, with `Source:`) and `## Reference`. Run `cure:launch-check`
+on that file itself, as a direct run has no dispatcher. When the skill aborts, tell the user and ask
+how to go on; never skip the check silently. Ask each `departure:` line in the question round, with
+the user. No policy or assumption settles it.
 
 ## Template text
 
