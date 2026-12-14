@@ -9,8 +9,8 @@ import pytest
 
 from cure_job.claude import SessionStatus
 from cure_job.cli import Cli, main
-from cure_job.kinds import WORK, StartContext, settings_arguments
-from tests.builders import make_record, settings_args
+from cure_job.kinds import WORK, JobDirectories, StartContext, settings_arguments
+from tests.builders import make_record, settings_args, worktree_directories
 from tests.test_cli import Harness
 
 PR = "https://github.com/acme/video-core/pull/7"
@@ -129,7 +129,7 @@ def test_launch_and_resume_pass_settings_that_allow_finish_claim_and_release(roo
     h = Harness(root)
     h.cli = Cli(root=root, config_path=root / "config.json", claude=h.claude, clock=h.clock, out=h.lines.append, plugin_root=plugin)
     job_id = launched(h, tmp_path)
-    expected = settings_args(job_id, plugin)
+    expected = settings_args(job_id, plugin, directories=worktree_directories(tmp_path / "home", job_id))
     assert h.claude.started[0][3] == expected
     (root / "jobs" / job_id / "result.md").write_text("---\nstatus: needs-input\nquestion: q\n---\n", encoding="utf-8")
     h.claude.statuses[job_id] = SessionStatus.IDLE
@@ -153,7 +153,8 @@ def test_launch_refuses_a_goal_naming_a_missing_file_under_the_plugin_root(root,
 
 
 def test_worker_rules_allow_finish_claim_and_release_for_their_own_job_only(tmp_path):
-    rules = settings_arguments(WORK, StartContext(make_record("job-a"), None, tmp_path, "launch", 1, "job-a", {}))[1]
+    context = StartContext(make_record("job-a"), None, tmp_path, "launch", 1, "job-a", {})
+    rules = settings_arguments(WORK, context, JobDirectories(str(tmp_path), (str(tmp_path),), ()))[1]
     assert "finish job-a *" in rules
     assert "job-b" not in rules
 

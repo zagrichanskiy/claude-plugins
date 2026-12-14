@@ -16,7 +16,7 @@ from cure_job.providers.jobs import JobsProvider
 from cure_job.resource import DEVICE_BENCH
 from cure_job.state import LAUNCH_GRACE, State
 from cure_job.store import JobStore
-from tests.builders import NOW, handoff_text, set_age, settings_args
+from tests.builders import NOW, handoff_text, set_age, settings_args, worktree_directories
 from tests.fakes import FakeClaude, FakeClock
 
 REPO = "/work/video-core"
@@ -174,7 +174,8 @@ def test_launch_starts_the_session_in_the_first_repo_worktree_with_the_goal_prom
     session = jobs.launch(job_id)
     assert session == job_id
     worktree = str(tmp_path / "home" / "dev" / "worktrees" / "video-core" / job_id)
-    assert claude.started == [(job_id, worktree, f"/goal @{store.goal_path(job_id)}", settings_args(job_id))]
+    assert claude.started == [(job_id, worktree, f"/goal @{store.goal_path(job_id)}",
+                               settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id)))]
 
 
 def test_launch_sets_cure_job_id_in_the_session_settings(jobs, claude, clock):
@@ -184,10 +185,11 @@ def test_launch_sets_cure_job_id_in_the_session_settings(jobs, claude, clock):
     assert json.loads(args[args.index("--settings") + 1])["env"] == {"CURE_JOB_ID": job_id}
 
 
-def test_launch_passes_claude_arguments_through(jobs, claude, clock):
+def test_launch_passes_claude_arguments_through(jobs, claude, clock, tmp_path):
     job_id = new_job(jobs, clock, approved=True)
     jobs.launch(job_id, ["--permission-mode", "auto"])
-    assert claude.started[0][3] == (*settings_args(job_id), "--permission-mode", "auto")
+    settings = settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id))
+    assert claude.started[0][3] == (*settings, "--permission-mode", "auto")
 
 
 def tiered_job(jobs, clock, tier_line):
@@ -199,24 +201,26 @@ def tiered_job(jobs, clock, tier_line):
 
 
 @pytest.mark.parametrize("tier", ["Light", "Full"])
-def test_launch_runs_a_light_or_full_goal_as_the_orchestrator(jobs, claude, clock, tier):
+def test_launch_runs_a_light_or_full_goal_as_the_orchestrator(jobs, claude, clock, tmp_path, tier):
     job_id = tiered_job(jobs, clock, f"- Tier: {tier}.")
     jobs.launch(job_id)
-    assert claude.started[0][3] == ("--agent", "cure:orchestrator", *settings_args(job_id))
+    settings = settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id))
+    assert claude.started[0][3] == ("--agent", "cure:orchestrator", *settings)
 
 
 @pytest.mark.parametrize("tier_line", ["- Tier: Solo.", "- Tier: Huge.", "no tier named"])
-def test_launch_runs_a_solo_unrecognised_or_untiered_goal_without_an_agent(jobs, claude, clock, tier_line):
+def test_launch_runs_a_solo_unrecognised_or_untiered_goal_without_an_agent(jobs, claude, clock, tmp_path, tier_line):
     job_id = tiered_job(jobs, clock, tier_line)
     jobs.launch(job_id)
-    assert claude.started[0][3] == settings_args(job_id)
+    assert claude.started[0][3] == settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id))
 
 
-def test_launch_puts_the_orchestrator_before_user_arguments_and_the_prompt_last(jobs, claude, store, clock):
+def test_launch_puts_the_orchestrator_before_user_arguments_and_the_prompt_last(jobs, claude, store, clock, tmp_path):
     job_id = tiered_job(jobs, clock, "- Tier: Full.")
     jobs.launch(job_id, ["--permission-mode", "auto"])
     _, _, prompt, args = claude.started[0]
-    assert args == ("--agent", "cure:orchestrator", *settings_args(job_id), "--permission-mode", "auto")
+    settings = settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id))
+    assert args == ("--agent", "cure:orchestrator", *settings, "--permission-mode", "auto")
     assert prompt == f"/goal @{store.goal_path(job_id)}"
 
 

@@ -28,15 +28,18 @@ from cure_job.config import DEFAULTS
 from cure_job.result import Report, ResultStatus
 from tests.test_approve import DONE_RESULT, NEEDS_INPUT_RESULT, rows
 from tests.test_cli import Harness
+from tests.test_job_rules import matches
 from tests.test_config import configure
 from tests.test_worktrees import git, session_cwd
 
 PROJECT = "sources/repositories/video-core"
+SECOND = "sources/repositories/audio-core"
 FAKE_REPO = f"""#!/bin/sh
 echo "$PWD $*" >> "$FAKE_REPO_LOG"
 case "$1" in
   init) mkdir -p .repo ;;
-  sync) [ -d {PROJECT} ] || {{ mkdir -p sources/repositories; git clone -q "$FAKE_ORIGIN" {PROJECT}; }} ;;
+  sync) [ -d {PROJECT} ] || {{ mkdir -p sources/repositories; git clone -q "$FAKE_ORIGIN" {PROJECT}; }}
+        [ -d {SECOND} ] || git clone -q "$FAKE_ORIGIN" {SECOND} ;;
   forall) [ -d {PROJECT} ] && cd {PROJECT} && REPO_PATH={PROJECT} REPO_LREV=$(git rev-parse origin/main) sh -c "$3" ;;
 esac
 """
@@ -108,6 +111,7 @@ def workspace(tmp_path, origin) -> Path:
         (ws / name).write_text(name, encoding="utf-8")
     (ws / "sources" / "repositories").mkdir()
     git(ws, "clone", "-q", str(origin), str(ws / PROJECT))
+    git(ws, "clone", "-q", str(origin), str(ws / SECOND))
     return ws
 
 
@@ -289,6 +293,55 @@ def test_a_job_outside_a_repo_workspace_keeps_its_worktree(h, tmp_path, slots):
     assert h.run("launch", job_id) == 0
     assert slots not in session_cwd(h).parents
     assert rows(h)[job_id]["resources"] == []
+
+
+def slot_permissions(argv) -> dict:
+    return json.loads(argv[argv.index("--settings") + 1])["permissions"]
+
+
+@pytest.mark.parametrize("command", ["launch", "resume"])
+def test_a_slot_job_gets_work_rules_for_its_slot_checkouts_and_read_rules_for_the_launch_workspace(
+        h, tmp_path, workspace, slots, command):
+    repos = (str(workspace / PROJECT), str(workspace / SECOND))
+    job_id = h.new(workspace.parent, repos=repos, slug="a", branch="feat-a")
+    h.approve(job_id)
+    assert h.run("launch", job_id) == 0
+    argv = h.claude.started[0][3]
+    if command == "resume":
+        finish(h, job_id, NEEDS_INPUT_RESULT)
+        h.claude.statuses[job_id] = SessionStatus.IDLE
+        assert h.run("resume", job_id) == 0
+        argv = h.claude.resumed[0][4]
+    allow, deny = slot_permissions(argv)["allow"], slot_permissions(argv)["deny"]
+    for checkout in (slots / "1" / PROJECT, slots / "1" / SECOND):
+        assert matches(f"git -C {checkout} commit -m x", allow)
+        assert matches(f"git -C {checkout} push origin feat-a", allow)
+        assert matches(f"git -C {checkout} -c core.pager=x log", deny)
+        assert not matches(f"git -C {checkout} -c core.pager=x log", allow)
+    for repo in repos:
+        assert matches(f"git -C {repo} status", allow)
+        assert not matches(f"git -C {repo} commit -m x", allow)
+        assert not matches(f"git -C {repo} push origin feat-a", allow)
+    assert not matches(f"git -C {slots / '2' / PROJECT} status", allow)
+
+
+def test_a_slot_job_gives_a_repo_outside_the_workspace_no_work_rule(h, tmp_path, workspace, slots):
+    plain = tmp_path / "plain" / "video-core"
+    relocated = slots / "1" / os.path.relpath(plain, workspace)
+    for path in (plain, relocated.resolve()):
+        path.mkdir(parents=True)
+        git(path, "init", "-q", "-b", "main")
+        git(path, "commit", "-q", "--allow-empty", "-m", "base")
+    job_id = h.new(workspace.parent, repos=(str(workspace / PROJECT), str(plain)), slug="a")
+    h.approve(job_id)
+    assert h.run("launch", job_id) == 0
+    allow = slot_permissions(h.claude.started[0][3])["allow"]
+    assert matches(f"git -C {slots / '1' / PROJECT} commit -m x", allow)
+    assert matches(f"git -C {plain} log", allow)
+    assert not matches(f"git -C {plain} commit -m x", allow)
+    for path in (relocated, relocated.resolve()):
+        assert not matches(f"git -C {path} commit -m x", allow)
+        assert not matches(f"git -C {path} log", allow)
 
 
 # --- reuse without a job record, predecessors without a branch, dirty slots -------------------------------
