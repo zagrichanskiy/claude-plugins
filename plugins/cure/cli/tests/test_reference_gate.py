@@ -216,6 +216,15 @@ def test_approve_by_auto_is_accepted_when_the_goal_is_clean(h, tmp_path):
     assert approve_by_auto(h, tmp_path, "Reference check: standard\n")[1] == 0
 
 
+NOT_RUN = "## Settled\n- Reference check: 2026-12-14; not run: no web tool; tools: Read, Grep, Glob\n"
+
+
+@pytest.mark.parametrize("by", ["auto", "user"])
+def test_approve_accepts_a_check_not_run_for_want_of_web_tools(h, tmp_path, by):
+    assert approve_by_auto(h, tmp_path, NOT_RUN, by)[1] == 0
+    assert departures(NOT_RUN) == 0 and reference_checked(NOT_RUN)
+
+
 @pytest.mark.parametrize("text, count", [
     ("- departure: a\n* departure: b\n  - departure: c\n", 3),
     ("## Open\n- departure: a\n## Rules\n- departure: answered by the user\n", 2),

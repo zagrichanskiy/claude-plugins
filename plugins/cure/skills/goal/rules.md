@@ -57,13 +57,12 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   (Solo: the transcript). For a branch that exists on run 1 (locally, else as `origin/<branch>`) it is
   `git -C <repo> rev-parse <branch>` (else `origin/<branch>`). Otherwise it is
   `git -C <repo> rev-parse <base>`, or `origin/<base>` when the base moved and the work is based on
-  it. Repositories of one job can have different bases. The size check, the changed-line cap in the
-  failure exit and `cure:split` read this value. Item 1 also records the fork point
+  it. Repositories of one job can have different bases. The size check and `cure:split` read this value. Item 1 also records the fork point
   `git merge-base <base> <branch>` (`git rev-parse <base>` before the branch step; `origin/<base>`
   or its merge-base with the branch when the base moved and the work is based on `origin/<base>`).
 - Item 1 also records, per repository and where the base commit is recorded, a dirty-tree baseline:
   branch, HEAD, `git diff --shortstat` and the paths of `git -C <repo> status --porcelain`. The
-  changed-line cap excludes those paths.
+  changed-line count (`sizing.md`) excludes those paths.
 - A goal that pushes: item 1 runs `git -C <repo> log --oneline origin/<branch>..<branch>` when both
   refs exist, else skips the check. Commits of predecessor jobs on the chain are excluded. Each
   remaining commit is recorded where the base commit is. Whether to push it is a question at item 1,
@@ -182,16 +181,16 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Pass `delivery` every deleted path with the commit brief. Leave a path out only when `git status`
   shows its deletion already staged.
 - Pass agents paths and ids. Ask for findings only.
-- After every writing agent, count the changed lines per repository as the failure exit states (it
-  includes untracked files and uses the base commit item 1 recorded for that repository), and
+- After every writing agent, count the changed lines per repository as `sizing.md` states, and
   record each count in the ledger. Each brief to a writing agent states its line budget: the work
-  item's share of the estimate, capped at `<lines>` minus the lines already changed in that
-  repository. An agent that would exceed its budget stops and reports. The test-author's budget is
-  the test estimate of `sizing.md`.
+  item's share of the larger of the goal's estimate and the consult's. An agent that passes it
+  finishes its item and reports its count; the orchestrator records it and continues. The
+  test-author's budget is the test estimate of `sizing.md`.
 - After a `designer` or `architect` consult, per repository, add the lines already changed (counted
-  as the failure exit states) to the consult's raw line estimate for that repository's files. Compare
-  each sum with `<lines>` before dispatching a writing agent. A sum over `<lines>` takes the failure
-  exit.
+  as `sizing.md` states) to the consult's raw line estimate for that repository's files. A sum over
+  the split cap (Settled "Split cap", else `split.limit`) is recorded in the ledger as an expected
+  split, and the work goes on: the size check splits the branch with `cure:split`. No size,
+  estimated or measured, takes the failure exit or the `needs-input` exit.
 - Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
   it. Read it again after a compaction before the item ends.
 - Review fixes: once the PR exists, squash each fix into the job's latest commit
@@ -215,9 +214,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   starts. A work item
   with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
   Every `NITPICK` and `enhancement` is fixed with the round's fixes. Those of the last round are
-  fixed in one fix pass that `qa` and lint verify, with no further round. An item outside the
-  ticket's files that would take the change past `<lines>` is a question to the user, asked as
-  "Asking" states (`cure-job ask` in a job, `AskUserQuestion` in a direct run), never a written note.
+  fixed in one fix pass that `qa` and lint verify, with no further round.
 - Brief constraints: every author, fix and review brief except the fresh reader's and
   `reference-check`'s lists the Decisions, the Settled facts and the earlier decisions that bind the
   change as requirements, and the Proposals as the plan, labelled. A reviewer never raises a Decision
@@ -226,18 +223,23 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Proposal-blind review: round 1 of Light and Full runs `reference-check` beside the tier's
   reviewer. The orchestrator runs it itself, in Full too; `review-change` runs it only when its
   caller has not. The orchestrator writes the change as the round reviews it to
-  `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then
-  `git diff --no-index /dev/null <file>` for each untracked file. It writes the brief to
-  `.notes/<slug>-r<N>-brief.md`: `Target:`, `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the
-  goal's block; do not raise them), in a re-check round the `Round:` line and `Previous:` (the path of
-  the agent's own earlier report), and `Task: REVIEW. What would the standard solution be, from
-  sources you open, and how does this differ?`. It holds no Proposals, Reference, Settled, ledger or
-  other report. It runs the skill `cure:reference-review` with the brief path as argument, through
-  the `Skill` tool, never the `Agent` tool: the skill's grant gives the web tools to that fork only.
-  It saves the skill's reply as `.notes/<slug>-r<N>-reference-report.md`; that is the report, and it
-  joins the round. In Full it passes that path to `review-change` and states in the call that the
-  reference review is already run. A later round runs it again, fresh, only while one of its findings
-  is open. Its findings gate like a reviewer's.
+  `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then `git diff --no-index
+  /dev/null <file>` for each untracked file. It writes the brief to `.notes/<slug>-r<N>-brief.md`:
+  `Target:`, `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the goal's block; do not raise
+  them), in a re-check round the `Round:` line and `Previous:` (the path of the agent's own earlier
+  report), and `Task: REVIEW. What would the standard solution be, from sources you open, and how
+  does this differ?`. It holds no Proposals, Reference, Settled, ledger or other report. It starts
+  subagent `cure:reference-check` with the `Agent` tool, prompt `Brief: <path>. Read it and the diff
+  file it names. Task: REVIEW, as the brief states it.`, and waits for its report (the call's result, or the
+  completion notification when the call returns only a start). Never as a forked skill: other subagents that Claude starts with the Agent tool can
+  still call `WebFetch` themselves (sub-agents page); observed on cure 0.94.0, 2026-12-13, the check
+  run as a forked skill held only Read, Grep and Glob. It saves the report as
+  `.notes/<slug>-r<N>-reference-report.md`; that is the report, and it joins the round. A report
+  whose `Reference check:` line says `not run: no web tool` is complete: record it in the ledger and
+  the final message, never start the check again for it, form no question and no `departure:`
+  item, and add a `Wn` row to the retrospective. In Full it passes that path to `review-change` and
+  states in the call that the reference review is already run. A later round runs it again, fresh,
+  only while one of its findings is open. Its findings gate like a reviewer's.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the

@@ -22,7 +22,7 @@ Read the mode file before the question round. Only this file has
 of the mode file's text.
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/goal/delegation.md` before choosing the tier and the agents, and
-`${CLAUDE_PLUGIN_ROOT}/skills/goal/sizing.md` when Settled has an estimate or the goal has a test-author step.
+`${CLAUDE_PLUGIN_ROOT}/skills/goal/sizing.md` in a Light or Full goal or when the goal has a test-author step.
 Read `${CLAUDE_PLUGIN_ROOT}/skills/goal/done-when.md` before writing the Done when list, Settled, the
 exits and the clean-up items.
 
@@ -38,11 +38,13 @@ Ask every open question before writing the file, in one round, as the mode file 
 - Check each wording, example and name that Settled prescribes against the target document's
   definitions and the repository's conventions. A conflict is a question of this round in a direct
   run and an `## Open` item in a job run.
-- Launch check (`cure:launch-check`, the `reference-check` agent): it gets the outcome, the user's
-  decisions and the reference, never the session's proposals. In a job run the dispatcher runs it
-  and passes its report: run it no second time. A direct run runs it itself (`direct.md`). Each of
-  its `departure:` lines is a question of this round (direct run) or an `## Open` item (job run)
-  that no policy, recommended option or auto-approval settles: the user answers it.
+- Launch check (subagent `cure:reference-check`, started with the `Agent` tool): it gets the
+  outcome, the user's decisions and the reference, never the session's proposals. In a job run the
+  dispatcher runs it and passes its report: run it no second time. A report whose `Reference check:`
+  line says `not run: no web tool` is complete: never start the check again for it, and it forms no
+  question and no `departure:` item. A direct run runs it itself (`direct.md`). Each of its
+  `departure:` lines is a question of this round (direct run) or an `## Open` item (job run) that no
+  policy, recommended option or auto-approval settles: the user answers it.
 - When the change makes a document or a caller in a repository outside the goal's repositories
   stale: in a job run the repository is an `## Open` item (including it needs the handoff's
   `repos` to list it); in a direct run it is a question of this round.
@@ -115,7 +117,7 @@ context compaction and before an exit.
 2. <One step, its agent, its files. A step that writes to git or GitHub (branch, commit, amend, push, PR) names `delivery` (Light and Full) as its agent.>
    <A tracker step (read, comment, transition, field write, create) names `tracker` as its agent. No other agent of a job has a tracker tool.>
    <Light and Full: the ticket status steps of `rules.md` are `tracker` `transition` steps. Put each into the work item that runs it. A status step adds no done-when item, and no done-when check reads its result. Its result goes to the ledger and the final message.>
-K-1. (Light and Full, when Settled has an estimate) <the size-check item text of `sizing.md`>
+K-1. (Light and Full) <the size-check item text of `sizing.md`>
 K.   <The push and the pull request, when the job pushes, dispatched to `delivery` (Light and Full). K is the item before the retrospective.>
 N-1. (Light and Full) Write the retrospective to `~/.claude/retros/<date>-<repo>-<slug>.md`; print
      its summary.

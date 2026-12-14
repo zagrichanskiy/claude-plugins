@@ -3,13 +3,14 @@
 ## Sizing a goal
 
 Bound a goal by deliverables: one reviewable concern, one PR, and a done-when list the user can
-re-run. The changed-line cap in the failure exit is a stop signal, not the scope. A goal that reaches
-it takes the failure exit instead of growing.
+re-run. A change past the split cap is split at the size check into stacked parts (`cure:split`).
+Size never stops or fails a job.
 
-- Count changed lines as the failure exit states: `git diff --shortstat <base commit>` (work item 1's
-  record) plus the lines of untracked files. Do not use `git add -N`; its entries break `git stash`
-  and `git rebase`.
-- When Settled has an estimate, record the cap in Settled at draft time: read
+- Count changed lines per repository: insertions plus deletions of `git diff --shortstat <base commit>`
+  (work item 1's record), plus the lines of untracked files
+  (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`), excluding the paths of the
+  dirty-tree baseline. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
+- In a Light or Full goal, record the cap in Settled at draft time: read
   `<plugin-root>/bin/cure-job config get split.limit` and write "Split cap: <limit> changed lines".
   The size check reads the cap from there.
 - The estimate rule. The unit is insertions plus deletions.
@@ -24,9 +25,8 @@ it takes the failure exit instead of growing.
 - The test-author brief states a line budget, the test estimate, beside the list of behaviours to
   cover.
 - A goal with a test-author step has a work item between the implementer item and the test-author
-  item. It measures the diff as the failure exit states and prints the count.
-- The cut line divides a change into a delivered part and a rest. The goal writer plans it, or the
-  session that writes the follow-up goal after a failure exit at the cap applies it. Under
+  item. It measures the diff as above and prints the count.
+- The cut line divides a change into a delivered part and a rest. The goal writer plans it. Under
   `delivery: pr`, it rewords the ticket to the delivered part and opens a new ticket for the rest.
   With no usable tracker it applies no cut. Each ticket has one PR per repository, and the PR does
   not reference the split.
@@ -42,9 +42,10 @@ Write the item directly before the push item (K), after the last review round an
 text into the item, with `<plugin-root>` filled in:
 
 ```markdown
-Size check, as `<plugin-root>/skills/goal/size-check.md` states. A diff past `split.factor` × the
-estimate adds a `Wn` row and a proposal to the retrospective file. The item runs `cure:split` only
-when the PR diff (`size-check.md` defines it) also passes the cap (`split.limit`). Actions it may
+Size check, as `<plugin-root>/skills/goal/size-check.md` states. The item runs `cure:split` when
+the PR diff (`size-check.md` defines it) passes the cap (`split.limit`), whatever `split.factor`
+found. A job diff past `split.factor` × the estimate only adds a `Wn` row and a proposal to the
+retrospective file. Actions it may
 run, directly or through `delivery` and `tracker`: those of `skills/split/SKILL.md`,
 `agents/delivery.md` and `agents/tracker.md`. Under `delivery: commit` it pushes nothing and creates
 no ticket or pull request.

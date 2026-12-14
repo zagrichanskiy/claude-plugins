@@ -55,7 +55,7 @@ change warrants, in one message so they run concurrently:
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
-| `reference-check` | Always in round 1; in a re-check round while it has an open finding. Run through `cure:reference-review`, not dispatched, and only when the caller has not run it. |
+| `reference-check` | Always in round 1; in a re-check round while it has an open finding. Started with the Agent tool as `cure:reference-check`, with the brief path, only when the caller has not run it. A report whose `Reference check:` line says `not run: no web tool` is complete: merge it as one line, never start the check again for it, and form no question and no `departure:` item. |
 | The prose reviewer | The caller names one (a goal's Tools section). A caller that states none skips the lookup. A caller that states nothing falls back to the repository's `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) or its `.claude/`, if one names it. |
 
 Give each agent this brief and nothing that constrains its reading. `reviewer`, `security-expert`,
@@ -86,8 +86,9 @@ Task: REVIEW. Decide for yourself which files to open.
   (only what the caller states as the user's decisions, with their source; omit when none),
   `Round:` when the caller gives one and `Previous:` (the saved report of the earlier round) in a
   re-check round, and `Task: REVIEW. What would the standard solution be, from sources you open,
-  and how does this differ?`. Never Proposals, Reference or Settled. Run `cure:reference-review`,
-  save the reply as `.notes/<slug>-r<N>-reference-report.md` and merge it. Its findings
+  and how does this differ?`. Never Proposals, Reference or Settled. Start subagent `cure:reference-check` with the `Agent` tool, prompt `Brief: <path>. Read it and the diff file it names. Task: REVIEW, as the brief states it.`,
+  wait for its report (the call's result, or the completion notification when the call returns only a start), save it as
+  `.notes/<slug>-r<N>-reference-report.md` and merge it. Its findings
   gate like the others.
 - Add project context if useful. Add no topics: no area, defect class or earlier finding to look at.
 - The prose reviewer's `Target` is the prose of the diff: added or changed code comments, documents,

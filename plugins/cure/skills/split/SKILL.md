@@ -1,6 +1,6 @@
 ---
 name: split
-description: Split a finished branch into a chain of parts, each at or under the cap, that build and pass their tests, so each moved part is its own ticket and pull request. Use when a job's diff passed `split.factor` times its estimate and the PR diff passed the cap `split.limit` (called by `cure:goal` before the push), or when the user says "split this branch", "split this PR", or "/cure:split".
+description: Split a finished branch into a chain of parts, each at or under the cap, that build and pass their tests, so each moved part is its own ticket and pull request. Use when a job's PR diff passed the cap `split.limit` (called by `cure:goal` at the size check, before the push), or when the user says "split this branch", "split this PR", or "/cure:split".
 allowed-tools: Read, Grep, Glob, Bash, Agent
 ---
 
