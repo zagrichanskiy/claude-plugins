@@ -7,7 +7,7 @@ in this mode.
 
 - The job directory is the handoff's directory. The job id is that directory's name.
 - Read the handoff file as the conversation. The caller passes the launch check's report
-  (`reference-check`: its table, its `departure:` lines and its `Reference check:` line), or in its place the dispatcher's `departure: the reference check did not complete…` item.
+  (`reference-check`: its table, its `departure:` lines and its `Reference check:` line), or in its place the dispatcher's `departure: the reference check did not complete…` item. A report whose `Reference check:` line says `not run: no web tool` is complete: write that line under Settled word for word, add no `## Open` item, and never start the check again for it.
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
   (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, `## Reference` lines
   Reference, run lines of `## Settled` Settled. A handoff without `## Reference` is in the old form:
@@ -155,7 +155,7 @@ for each. Keep the goal file and the retrospective; list the retrospective with
 `--retro`. Never touch the job directory.
 
 Also done when (a) <turns> turns have passed, or <rounds> rounds ended on a measured failure, or
-<review cause>, or the diff passes <lines> lines (per repository, in <repo>: insertions plus deletions of `git diff --shortstat <base commit>`, plus the lines of untracked files (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`); the base commit is the one work item 1 recorded), or a consult's line estimate for a repository's files plus the lines already changed in it passes <lines> lines, or `git fetch` or
+<review cause>, or `git fetch` or
 a tool check failed, or `finish` exited non-zero twice (not counting an exit 1 that names `--pr` or `--retro`), or the
 title's outcome is unachievable; and (b) the retrospective's summary, naming the cause, is in the
 transcript; and (c) reported as in N+1 with `--status failed`, unless `finish` failed
@@ -170,7 +170,7 @@ When it holds none, the final message starts with `no-answer:`, the run calls no
 run exits at once.
 ```
 
-Cap `<lines>`: when the handoff's Settled has "Estimate: ~N changed lines", `<lines>` is 2 x N (the largest N, when the job has several Estimate lines) rounded up to 100. Without the line, set it as for any goal. Record the estimate under Settled in the goal. Record the effective `delivery` under Settled too; the size check passes it to `cure:split`.
+When the handoff's Settled has "Estimate: ~N changed lines", record the estimate under Settled in the goal. Record the effective `delivery` under Settled too; the size check passes it to `cure:split`.
 
 Review cause: `delegation.md` "Agent tier", except Full, written whole: "a `MUST-FIX` or
 `SHOULD-CONSIDER` is open after the fixes of review round <limit> and their confirmation" (limit = `reviews.Full`). When the handoff's

@@ -3,16 +3,19 @@
 `<plugin-root>` below is this file's path without its trailing `/skills/goal/size-check.md`.
 
 Run the check after the last review round and the final commit, before the push. Measure each
-repository's diff (as the failure exit states, from the base commit) against its Estimate line in
-Settled ("Estimate: ~N changed lines", with "in <repo>" for several). Skip the check when Settled has
-no estimate. The check asks the user nothing. The job does not stop at `split.factor` × the estimate;
-it finishes its work first.
+repository's diff (as `sizing.md` states, from the base commit) against its Estimate line in
+Settled ("Estimate: ~N changed lines", with "in <repo>" for several). With no estimate, skip only
+the `split.factor` comparison; the PR diff comparison with the cap and `cure:split` still run. The
+check asks the user nothing. The job does not stop at `split.factor` × the estimate; it finishes its
+work first.
 
+- After a split, `finish` passes `--pr` for each part's pull request, and the final message names each
+  part, its branch and its pull request. The split is reported, never asked.
 - The PR diff is the insertions plus deletions of `git diff --shortstat <base-ref>...<branch>`,
   committed refs only. `<base-ref>` is the local `<base>` when `<base>` is a predecessor's branch or
   Settled says "Base: the PR branch of split part 1"; else `origin/<base>` when it exists; else the
   local `<base>`. After the `--onto` rebase of work item 1's rules it is `origin/<default branch>`.
-- When any repository's diff passes `split.factor` × its estimate: add a `Wn` row (why the diff
+- When any repository's diff passes `split.factor` × its estimate (only a retrospective row; it does not decide the split): add a `Wn` row (why the diff
   grew) and a proposal (the fix to the rule or skill) to the job's retrospective file. The
   retrospective work item completes that file.
 - Call `cure:split` only when the job has one repository,

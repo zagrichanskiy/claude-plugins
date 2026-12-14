@@ -17,11 +17,18 @@ In the question round, ask with `AskUserQuestion` and wait for the answer.
 Record a fork with no user-visible effect as an assumption.
 
 Before the question round, write the launch input to `<repo>/.notes/tmp/launch-input.md` in the
-form of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/template.md`: the frontmatter `repos`, `device: none` and
-`outcome`, then `## Decisions` (the user's, with `Source:`) and `## Reference`. Run `cure:launch-check`
-on that file itself, as a direct run has no dispatcher. When the skill aborts, tell the user and ask
-how to go on; never skip the check silently. Delete the input file once the check's report is recorded. Ask each `departure:` line in the question round, with
-the user. No policy or assumption settles it.
+form of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/template.md`: the frontmatter `repos`, `device: none`
+and `outcome`, then `## Decisions` (the user's, with `Source:`) and `## Reference`. Run
+`${CLAUDE_PLUGIN_ROOT}/bin/cure-job reference-brief <repo>/.notes/tmp/launch-input.md` and start
+subagent `cure:reference-check` with the `Agent` tool: its prompt is the command's stdout verbatim,
+then the line `Task: plan check.`, as a direct run has no dispatcher. When the Agent call
+returns the report itself, that result is the report. When it returns only a start, wait for the
+completion notification before the question round. When a failure notification
+arrives or the report has no `Reference check:` line, tell the user and ask how to go on; never skip
+the check silently. A report whose `Reference check:` line says `not run: no web tool` is complete:
+record the line under Settled, never start the check again for it, and form no question and no
+`departure:` item. Delete the input file once the check's report is recorded. Ask each `departure:`
+line in the question round, with the user. No policy or assumption settles it.
 
 ## Template text
 
@@ -32,7 +39,7 @@ Exits, in the template's exits slot. There is no closing done-when item.
 
 ```markdown
 Also done when (a) <turns> turns have passed, or <rounds> rounds ended on a measured failure, or
-<review cause>, or the diff passes <lines> lines (insertions plus deletions of `git diff --shortstat <base commit>` (the commit the session started on, recorded at work item 1), plus the lines of untracked files (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`)), or a consult's line estimate plus the lines already changed passes <lines> lines, or `git fetch` or
+<review cause>, or `git fetch` or
 a tool check failed, or the title's outcome is unachievable, or an
 asked question was dismissed or left unanswered; and (b) the retrospective's summary, naming the
 cause, is in the transcript; and (c) the final message starts with `failed:`.

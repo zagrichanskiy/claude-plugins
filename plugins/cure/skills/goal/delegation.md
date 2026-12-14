@@ -8,7 +8,7 @@ public interface, hard to reverse) takes a higher tier.
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | Implementer, `qa`, one reviewer, `reference-check` (the orchestrator runs skill `cure:reference-review`) in round 1, retrospective. |
+| Light | A modest change with contained risk | Implementer, `qa`, one reviewer, `reference-check` (the orchestrator starts it with the `Agent` tool) in round 1, retrospective. |
 | Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` (the orchestrator runs `reference-check` in round 1 and passes its report), `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
@@ -65,14 +65,12 @@ A Solo goal differs from the template:
   review round count as consecutive. A fix or design in a risky area gets a consult before its
   author starts. Risky areas: a rule that every job or run follows (for example a goal rule or an
   agent prompt), an isolation or trust boundary, data deletion, a public interface. After each
-  consult, compare its line estimate plus the lines already changed with `<lines>`, as `rules.md`
+  consult, compare its line estimate plus the lines already changed with the split cap, as `rules.md`
   "Light and Full" states. The orchestrator never writes the class-level decision.
 - Review loop: done when no `MUST-FIX` or `SHOULD-CONSIDER` is open. The caller's fix step fixes
   every `NITPICK` and `enhancement`-tagged finding with each round's fixes and writes no backlog
   file. Those of the last round are fixed in the single pass after the last round, which the tests
-  and lint verify, with no further review round. An item outside the ticket's files that would take
-  the change past `<lines>` is a question to the user, never a written note, asked as `rules.md`
-  "Asking" states (`cure-job ask` in a job, `AskUserQuestion` in a direct run). A `SHOULD-CONSIDER`
+  and lint verify, with no further review round. A `SHOULD-CONSIDER`
   that needs only an owner decision on behaviour a fix introduced is asked before its round
   closes. The `review-change` skill defines the triage words. The ledger holds every finding with
   its status, every assumption and every question with its answer. In rounds 2..N take a
