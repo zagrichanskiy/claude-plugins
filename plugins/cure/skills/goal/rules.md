@@ -17,7 +17,10 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
     `git -C <checkout the statement names> branch --show-current`;
   - PR state and base: `gh pr view`;
   - device facts: `MACHINE` from `/etc/build` and the value read on the device;
-  - the test command runs once on the base.
+  - the test command runs once on the base;
+  - a `Checked:` line: run its command again. When the output differs, record both, use the new
+    fact and settle what it changes as "Asking" states. Briefs carry the re-checked value from the
+    ledger in place of the line.
 - Work item 1 runs each done-when check on the base. It must fail there. A check marked "holds on the
   base" in the goal keeps the mark on its ledger line (Solo: the transcript). An unmarked check that
   passes on the base is a question before any change.
@@ -89,11 +92,19 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   `worktree.root`, `delivery` (Solo: the session) runs `git -C <that worktree> switch --detach`
   and switches again. The brief passes `worktree.root` and the finished jobs' worktree paths. In
   any other worktree (the user's checkout) it is a question at item 1.
-- A choice that changes behaviour the user would see is a question, also when the goal file or its
-  design source is silent or contradictory on it. Never decide it silently. A fork whose options
-  differ in nothing the user would see takes the recommended option, recorded as an assumption. A
-  mechanical choice that the code or conventions determine: decide it, scoping with `grep` first.
-- Asking: with a `needs-input:` exit in the goal file, ask the owning session live. Release every
+- A choice is settled as "Asking" states, also when the goal file or its design source is silent or
+  contradictory on it, and recorded, never decided silently. A mechanical choice that the code or
+  conventions determine: decide it, scoping with `grep` first.
+- Asking: a question with options is settled by the job: its recommended option; when options
+  differ in what they delete or overwrite, the one that deletes and overwrites nothing, even against
+  the recommendation. Record it in the ledger (Solo: the
+  transcript) as `(recommended)`, list it in the final message, and ask no one. A `departure:` item
+  is settled the same way, its option is applied to the work, and it goes into the briefs of the round's reviewers under Proposals. Only a blocker is
+  asked. A blocker is a question no option the job or the dispatcher may take lets go on: a
+  permission no loaded rule grants (an auto-mode denial or no verdict), a settings or `config.json`
+  edit, a login or credential, a device, a missing tool, an untrusted launch directory, a
+  destructive or hard-to-reverse action on what the job does not own, a short-hold timeout
+  (another job's resource). With a `needs-input:` exit in the goal file, ask the owning session live, except an auto-mode denial or no verdict, which takes the `needs-input:` exit at once as the auto-mode bullet below states. Release every
   short hold first. Run `cure-job ask <id>` with one `--question` per question. Send
   `question: job <id>` with `SendMessage` to the origin the printed `notify:` line names. Start
   `cure-job await-answer <id>` with Bash `run_in_background`, then end the turn. An answer counts
@@ -120,21 +131,19 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - A command for the user to run with `!` is a script file, run as `! python3 <absolute path>`. Job
   session (the only one where `$CLAUDE_JOB_DIR` is set): the file is under `$CLAUDE_JOB_DIR/tmp`.
   Direct run: under `<repo>/.notes/tmp/`. Never give an inline `sed` with escapes.
-- A tool call or an agent that gets an auto-mode "no verdict": ask the user to leave auto mode for the
-  goal. The question starts with the fixed prefix `auto-mode no verdict:`. Ask it live as "Asking"
-  states. When the answer is "leave auto mode", take the `needs-input:` exit carrying that answer,
-  so the dispatcher resumes in the chosen mode. The owning session sends that mode to the dispatcher; the dispatcher does not ask again. Never route the work through a copy, a patch or a
-  shell write.
+- A tool call or an agent that gets an auto-mode denial or "no verdict" is a blocker; the job stays
+  in auto mode. Take the `needs-input:` exit with the question `auto-mode denied: <command>; allow
+  rule: Bash(<rule>)`, naming the narrowest rule that passes it, so the resumed run loads the rule
+  the user adds. Never route the work through a copy, a patch or a shell write.
 - New tooling: a new file (absent at the base commit) that is a script, a CI workflow, or a build,
   deploy or tool configuration file, above 40 lines, and that no line of the goal's Reference or
-  Decisions names a reference for it, stops the work with a question. Product source, tests and documents are out. The
+  Decisions names a reference for it, is a `departure:`. Product source, tests and documents are out. The
   orchestrator checks after every writing agent, the Solo session before each commit, over
-  `git diff --name-only --diff-filter=A <base commit>` and the untracked files, with `wc -l`. Ask as
-  "Asking" states: `departure: <path> is a new <script | CI workflow | configuration file> of <N>
+  `git diff --name-only --diff-filter=A <base commit>` and the untracked files, with `wc -l`. Settle
+  it as "Asking" states: `departure: <path> is a new <script | CI workflow | configuration file> of <N>
   lines, and the goal names no reference for it. The usual way: <tool, action or pattern, with its
   URL, or "none found in <where>">. Options: (1) replace it with the usual way; (2) keep it, with the
-  reason the usual way does not fit. Recommendation: <1|2>.` The prefix sends it to the user, not to
-  the session whose plan made the file. The threshold is 40 because, in the repository that ships
+  reason the usual way does not fit. Recommendation: <1|2>.` The threshold is 40 because, in the repository that ships
   this plugin, every configuration file was added at 27 lines or fewer and its stand-alone scripts
   at 51, 172, 181 and 185.
 
@@ -199,7 +208,10 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   `--force-with-lease`. Every `MUST-FIX` and `SHOULD-CONSIDER` is still fixed.
 - Full: run `test-author` only for a behaviour change that has no test.
 - Review round: one reviewer pass, the same unit for every tier. The goal states N, the round limit
-  (N = `reviews.<tier>`). Round 1 reviews the diff. Rounds 2..N, the fresh reader included, re-check
+  (N = `reviews.<tier>`). Round 1 reviews the diff. Every round dispatches `designer` beside the tier's reviewer, over
+  every changed file, tests and CI workflow files included; in Full the orchestrator runs
+  `review-change` with `--with designer`. A reviewer is satisfied when none of its `MUST-FIX` or
+  `SHOULD-CONSIDER` findings is open; `NITPICK` and `enhancement` never hold a round open. `SHOULD-CONSIDER` is a defect with a bounded cost, fixed like `MUST-FIX`; its name does not make it optional. Rounds 2..N, the fresh reader included, re-check
   only the previous round's fixes and findings. A new finding is one that is neither a finding of
   the previous round nor on a line that round's fixes changed. It is raised only when it is a
   behaviour defect (a bug), and the job fixes it. The orchestrator drops any other new finding of
@@ -217,7 +229,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   fixed in one fix pass that `qa` and lint verify, with no further round.
 - Brief constraints: every author, fix and review brief except the fresh reader's and
   `reference-check`'s lists the Decisions, the Settled facts and the earlier decisions that bind the
-  change as requirements, and the Proposals as the plan, labelled. A reviewer never raises a Decision
+  change as requirements, the Reference block as the yardstick, and the Proposals as the plan,
+  labelled. A reviewer never raises a Decision
   or a Settled fact and raises a Proposal that departs from standard practice. A block the goal lacks
   is omitted.
 - Proposal-blind review: round 1 of Light and Full runs `reference-check` beside the tier's
@@ -240,6 +253,12 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   item, and add a `Wn` row to the retrospective. In Full it passes that path to `review-change` and
   states in the call that the reference review is already run. A later round runs it again, fresh,
   only while one of its findings is open. Its findings gate like a reviewer's.
+- Launch check not completed: when Settled holds only `not completed` lines for `designer` or
+  `architect` (`Brief review: <date>; <agent>; not completed: …`), work item 1 starts
+  `cure:<agent>` with `Target: <goal file>` and `Task: BRIEF REVIEW. Return the findings in your
+  reply.` Each `brief:` finding becomes a step of the design step or of the work item it names,
+  never an edit of the goal file. Only `not completed` lines for `Reference check:` change
+  nothing: round 1 runs `reference-check`.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the
@@ -289,3 +308,5 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Questions are the session's own (asked or exited per mode). Assumptions are recorded in the final
   message.
 - When a failure cause holds: stop, keep the working files, take the failure exit.
+- A launch check agent whose only lines under Settled say `not completed` runs nowhere in Solo:
+  the final message names it, `launch check not completed: <agents>`.

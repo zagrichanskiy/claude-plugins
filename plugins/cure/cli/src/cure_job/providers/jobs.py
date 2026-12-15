@@ -30,7 +30,7 @@ from ..config import Config
 from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
                       UnknownJob)
 from ..events import Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested
-from ..goal import PLUGIN_ROOT, departures, reference_checked, tier
+from ..goal import PLUGIN_ROOT, launch_check, tier
 from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
 from ..result import Report, render_result
@@ -172,7 +172,7 @@ class JobsProvider:
         return Check(view.record, operation, view=view, views=listing.views, invalid=listing.invalid,
                      sessions=sessions, kind=kind, kinds=self.kinds, has_input=has_input, caller_job=caller_job)
 
-    def approve(self, job_id: str, by: str = "user") -> None:
+    def approve(self, job_id: str, by: str) -> None:
         """Record the approval of the current ``goal.md`` of an unlaunched job without open items.
 
         Reads only this job. A second call for the same goal writes nothing.
@@ -182,12 +182,13 @@ class JobsProvider:
         if record.approved:
             return
         if by == "auto":
-            goal = self.store.read_goal(job_id)
-            if count := departures(goal):
-                raise JobStateError(f"job {job_id}: goal.md has {count} departure line(s); "
-                                    "the user approves it with --by user")
-            if not reference_checked(goal):
-                raise JobStateError(f"job {job_id}: goal.md has no Reference check line; run the launch check first")
+            launch = launch_check(self.store.read_goal(job_id))
+            if launch.missing():
+                raise JobStateError(f"job {job_id}: goal.md has no launch check line for "
+                                    f"{', '.join(launch.missing())}; run the launch check first")
+            if launch.rerun():
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(launch.rerun())} did not "
+                                    "complete; run it once more (rerun-check)")
         self.store.append_event(job_id, Approved(record.goal_digest, by, self.clock()))
 
     def claim(self, job_id: str, names: Sequence[str], wait: float = 0) -> None:

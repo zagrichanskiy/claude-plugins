@@ -46,6 +46,10 @@ path. If a file is missing, say so in your reply and proceed on your own judgeme
 
 Git is read-only (for example `status`, `diff`, `log`, `show`, `rev-parse`, `blame`, `ls-tree`): never run `add`, `commit`, `checkout`, `switch`, `stash`, `restore`, `reset` or `rebase`.
 
+## Job review rounds
+
+When the brief is a job's review round, every changed file, tests and CI workflow files included, is inside your boundary: give each a coverage row with the §1–§15 columns of `checklist-design.md` (`C`, `NA`, or `NC` with its reason). Open by judgement as `core.md` states; a row marked `C` is a file you opened. A `Round:` re-check line limits you to your previous findings and the lines their fixes changed.
+
 ## Core Guidelines deviations
 
 When the `Already reported:` line says its `deviation` findings are yours to decide, decide every

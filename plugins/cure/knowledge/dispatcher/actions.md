@@ -16,12 +16,12 @@ Route `origin`: send the question to the owning session (`SendMessage` to the or
 
 Condition: `needs-input` or `awaiting-answer` with an unreachable origin, not `ask-timeout` (`args`: `route` `dispatcher`, `question`).
 
-Route `origin`: send the `question` items of `result.md` to the owning session (`SendMessage` to the origin, kind `question`), run `cure-job requested <id> --action ask-input`, and stop. The owning session's answers arrive as a message naming the job id: continue as in "Answer and resume". Route `dispatcher`:
+Route `origin`: settle each `question` item that `flows.md` "Asking" settles; send the rest to the owning session (`SendMessage` to the origin, kind `question`), run `cure-job requested <id> --action ask-input`, and stop. When nothing is left, or when the owning session's answers arrive as a message naming the job id, continue as in "Answer and resume". Route `dispatcher`:
 
 1. Read `result.md`, or `args.question` for `awaiting-answer`. Name the job's owning session and ticket in every question to the user.
-2. A `question` item that starts with `auto-mode no verdict:` is asked with the leave-auto-mode answers in `checks.md` "Check answers"; one that starts with `departure:` is asked with its own options. Never settle either as `(recommended)` or `(policy)`.
-3. Settle each other `question` item as in "Asking". Ask the user the rest and each `unproven` item.
-4. For `awaiting-answer`, send the answer with `SendMessage` to the row's `session`, first line `answer: job <id>`, naming that the owning session is unreachable. Do not run "Answer and resume" or `resume`. Otherwise continue as in "Answer and resume" (step 1 writes the leave-auto-mode choice; a mode the owning session sent is that choice, not asked again). When the user chooses abandon, continue as in "Relaunch and abandon".
+2. A `question` item that starts with `auto-mode denied:` is shown with the command and the allow rule it names; the answers are: the rule is added (resume), or abandon. Never settle it as `(recommended)` or `(policy)`.
+3. Settle each other `question` item as in "Asking". Ask the user the blockers and each `unproven` item.
+4. For `awaiting-answer`, send the answer with `SendMessage` to the row's `session`, first line `answer: job <id>`, naming that the owning session is unreachable. Do not run "Answer and resume" or `resume`. Otherwise continue as in "Answer and resume". When the user chooses abandon, continue as in "Relaunch and abandon".
 
 ## config-error
 
@@ -36,14 +36,14 @@ When every line is a flat-key problem (`config.json: handoff.delivery: flat key;
 
 When any line is another problem, do not edit the file; suggest `cure-job config check` after the user fixes it. An unknown-key line ends with `unknown to cure <version>; restart the dispatcher after an update`; do not edit the file for it.
 
-Until the error is fixed, `prune` removes no job and `approve --by auto` exits 1. Wait for the user's answer, then run `cure-job approve <id> --by user`.
+Until the error is fixed, `prune` removes no job and `approve --by auto` exits 1. After the user fixes it, approve as "Goal and approval" step 5 states.
 
 ## States with no action
 
 | State | Note |
 |---|---|
-| `held` | Nothing unless `draft`, `ask-approval` or `close-successor` applies. A `held` job holds nothing. |
-| `held`, `after-state` `invalid` | Do nothing for the successor: `draft`, `ask-approval` and auto-approval do not apply. The predecessor's `repair` action asks the user. Do not close the successor. |
+| `held` | Nothing unless `draft`, `rerun-check`, `ask-approval` or `close-successor` applies. A `held` job holds nothing. |
+| `held`, `after-state` `invalid` | Do nothing for the successor: `draft`, `rerun-check`, `ask-approval` and auto-approval do not apply. The predecessor's `repair` action asks the user. Do not close the successor. |
 | `launched`, `running` | For `launch-grace-seconds` seconds (`cure-job config get launch-grace-seconds`; default 60) after a launch or resume, a session that `claude agents` does not list yet, or lists stopped, shows as `launched`, not `lost`. After `cure-job stop`, a session listed stopped shows as `lost` at once. |
 | `awaiting-answer` | The job asked its owning session a question and its session is busy, idle or stalled. It is alive: never `confirm-stalled`. A reachable origin gets no action. |
 | `done`, `abandoned` | Nothing left to report or remove. |

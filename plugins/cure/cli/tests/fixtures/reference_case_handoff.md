@@ -11,8 +11,8 @@ The deployment configuration is applied to a throwaway local cluster by one comm
 
 ## Decisions
 
-- The check runs in CI on every pull request. Source: TASK-1
-- The check runs on a developer machine. Source: user message "I want to run it locally too"
+- The check runs in CI on every pull request. Scope: the check job. Source: TASK-1
+- The check runs on a developer machine. Scope: the check job. Source: user message "I want to run it locally too"
 - The cluster is deleted after the run.
 
 ## Proposals

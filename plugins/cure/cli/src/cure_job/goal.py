@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 from .config import TIERS
@@ -30,8 +32,12 @@ _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
 _OPEN_ITEM = re.compile(r"^[ \t]*\S", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
-_DEPARTURE = re.compile(r"^[ \t]*[-*] departure:", re.MULTILINE)
-_REFERENCE_CHECK = re.compile(r"^[ \t]*(?:[-*] )?Reference check:", re.MULTILINE)
+_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?(?:Reference check:"
+                          r"|Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;)(.*)$", re.MULTILINE)
+
+LAUNCH_AGENTS = ("reference-check", "designer", "architect")
+#: The failed runs after which an agent of the launch check is spent: approval no longer waits for it.
+LAUNCH_RUNS = 2
 
 
 def tier(text: str) -> str | None:
@@ -55,13 +61,38 @@ def open_items(text: str) -> int:
     return count
 
 
-def departures(text: str) -> int:
-    """The number of ``departure:`` items anywhere in ``text``."""
-    return len(_DEPARTURE.findall(text))
+@dataclass(frozen=True)
+class LaunchCheck:
+    """The launch check lines of a goal file: the agents with a complete line, and the ``not completed`` lines of
+    each agent, one per failed run."""
+    complete: frozenset[str] = frozenset()
+    failed: tuple[tuple[str, int], ...] = ()
+
+    def failures(self, agent: str) -> int:
+        return dict(self.failed).get(agent, 0)
+
+    def rerun(self) -> tuple[str, ...]:
+        """The agents to run once more: not complete, with fewer than :data:`LAUNCH_RUNS` failed runs."""
+        return tuple(agent for agent in LAUNCH_AGENTS
+                     if agent not in self.complete and 0 < self.failures(agent) < LAUNCH_RUNS)
+
+    def spent(self) -> tuple[str, ...]:
+        return tuple(agent for agent in LAUNCH_AGENTS
+                     if agent not in self.complete and self.failures(agent) >= LAUNCH_RUNS)
+
+    def missing(self) -> tuple[str, ...]:
+        return tuple(agent for agent in LAUNCH_AGENTS if agent not in self.complete and not self.failures(agent))
 
 
-def reference_checked(text: str) -> bool:
-    return _REFERENCE_CHECK.search(text) is not None
+def launch_check(text: str) -> LaunchCheck:
+    complete, failed = set(), Counter()
+    for match in _LAUNCH_LINE.finditer(text):
+        agent = match.group(1) or "reference-check"
+        if "not completed" in match.group(2):
+            failed[agent] += 1
+        else:
+            complete.add(agent)
+    return LaunchCheck(frozenset(complete), tuple((agent, failed[agent]) for agent in LAUNCH_AGENTS if failed[agent]))
 
 
 def retarget(text: str, plugin_root: Path) -> str:

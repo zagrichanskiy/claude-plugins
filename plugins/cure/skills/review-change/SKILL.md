@@ -1,6 +1,6 @@
 ---
 description: Review a change with more than one agent without paying for the same reading twice: collect a source digest once, dispatch the reviewing agents against it in parallel, merge their findings into one report with a section per altitude. Use it whenever the user asks for a design, architecture or multi-agent review of a pull request, a branch, a pull request group or a change ("review this PR with the designer and architect", "do a design review of this branch", "review the change" on more than a handful of files), and whenever two or more of reviewer, designer and architect would otherwise each read the same tree. Prefer it to dispatching those agents directly.
-argument-hint: "[target] [--with architect]"
+argument-hint: "[target] [--with architect] [--with designer]"
 allowed-tools: Read, Grep, Glob, Bash, Write, Edit, Agent, Skill
 ---
 
@@ -18,7 +18,7 @@ an unchecked-out pull request. Every agent inherits this boundary.
 
 - A C++ change has at least one *Changed C++ file*, as `${CLAUDE_PLUGIN_ROOT}/agents/collector.md`
   *Gating signals* defines it. It runs step 3a; any other change runs step 3.
-- Record `--with architect` when passed; step 3a uses it.
+- Record `--with architect` and `--with designer` when passed; steps 3 and 3a use them.
 - Token budget: 400k tokens per agent per round unless the caller states another figure. When an
   agent's per-leg usage (step 5) nears it with findings open, stop the agent, take what it returned,
   and say so in the close-out.
@@ -51,7 +51,7 @@ change warrants, in one message so they run concurrently:
 | Agent | Dispatch it when |
 |---|---|
 | `reviewer` | Always. |
-| `designer` | The change adds or reshapes a component, or changes class decomposition, an interface contract, a design pattern, an ownership model or an error strategy. |
+| `designer` | `--with designer` was passed, or the change adds or reshapes a component, or changes class decomposition, an interface contract, a design pattern, an ownership model or an error strategy. |
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
@@ -69,6 +69,7 @@ Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yo
 Token budget: <the figure from step 1>
 Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the caller states none>
 Proposals: <the caller's Proposals, the author's plan; raise one that departs from standard practice. Omit when none>
+Reference: <the caller's Reference block: the pattern per artifact kind, or `None:`; judge against it, not against the Proposals. Omit when none>
 Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
 Round: <the caller's Round line, word for word. Omit when the caller's brief has none>
 Task: REVIEW. Decide for yourself which files to open.

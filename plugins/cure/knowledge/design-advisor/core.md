@@ -95,7 +95,7 @@ Tie every point to a concrete item from your checklist or patterns file.
 Infer the task from the request; if genuinely ambiguous, state which you chose in one line and
 proceed. Choose **DOCUMENT** only when a persisted `.md` artifact is requested; **CONSULT** when the
 caller wants a recommendation in the reply; **REVIEW** when the caller points you at existing work
-to critique.
+to critique. Choose **BRIEF REVIEW** when the caller's `Task:` line says so.
 
 ### CONSULT — "how should I build this?"
 
@@ -116,6 +116,27 @@ to critique.
 
 Keep it proportional: a small component gets a few paragraphs, not a treatise.
 
+### BRIEF REVIEW — "can a job build from this brief?"
+
+The target is a job handoff, before any code. Read it and the repository conventions it cites. Judge it at your altitude against spec-driven development (https://github.com/github/spec-kit/blob/main/spec-driven.md) and design-document review (https://www.industrialempathy.com/posts/design-docs-at-google/), from the text: whether the method is the standard one is the launch check's (`cure:reference-check`) question, not yours. Each failing line is one finding, on one line:
+
+`brief: <criterion>: «<the brief's words>» — <what the practice requires, with its source>. Fix: <the change>.`
+
+The criteria name sections of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`; read that file first.
+
+| Criterion | The brief fails when |
+|---|---|
+| `form` | a line breaks `fields.md` "Form" |
+| `decision scope` | a decision breaks `fields.md` "Decisions, proposals and reference", its `Scope:` does not cover this job's outcome, or its `Scope:` is wider than the work its `Source:` quote, or a local document it names, speaks of (a ticket you cannot open is not raised) |
+| `coverage` | an artifact kind the Work changes has no `Pattern: <kind>:` and no `None: <kind>:` line (`fields.md` "Reference per artifact kind") |
+| `method stated` | the Work reads from a system or a subset and `## Reference` has no `Method:` line for its tool, its selection rule or its side effects (`fields.md` "Method"); presence only |
+| `live fact` | a statement about live state breaks `fields.md` "Live facts" |
+| `done when` | a `## Done when` item names no command, observable result or threshold (`skills/dispatch/SKILL.md`: numbered checks the job can run and show; spec-kit: requirements testable, success criteria measurable) |
+| `clarification` | the brief leaves open a choice the repository's own files settle |
+| `alternatives` | a proposal picks a mechanism and its `Reason:` names no alternative it rejected |
+
+Read with Read, Grep and Glob only. In the dispatcher's session a plugin hook denies every other tool; a denied call is final, so do not retry it another way. Raise nothing on the outcome or on what a decision decides: they are the user's. No skeleton and no severity: each finding is applied before the job starts. Return the findings in your reply, then the terminator line `Brief review: <date>; <designer|architect>; findings: <n>`, then the reading footer.
+
 ### REVIEW — "what is wrong with this?"
 
 #### Scope and the digest
@@ -134,6 +155,8 @@ digest that contradicts the source is itself worth one line in your reply.
 **Read by judgement, not by sweep.** Do not re-read the whole target after the digest, and do not
 opine on a file you never opened. Spend the reading where the checklist says a defect is
 plausible, and stop when further reading would not change a finding.
+
+**Judge against the reference, not the brief.** A `Reference:` line names the pattern for an artifact kind: judge each changed file of that kind against it. A `None: <kind>` line means no published pattern: judge those files by your checklist and pattern catalogue, and say so in the pattern assessment. The Proposals are the author's plan; a change that follows a Proposal that departs from the reference or your checklist is a finding.
 
 **When no digest exists** and the target is larger than a handful of files, say so in one line and
 recommend the caller run `collector` first — then proceed anyway on your own reading. You are never

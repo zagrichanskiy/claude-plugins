@@ -19,6 +19,12 @@
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/reference-check-web-allow.sh\"" }
         ]
+      },
+      {
+        "matcher": "^(?!(Read|Grep|Glob)$)",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/brief-review-read-only.sh\"" }
+        ]
       }
     ]
   }

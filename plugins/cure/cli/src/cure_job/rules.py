@@ -135,7 +135,7 @@ def approved_first(facts: Check) -> CureJobError | None:
     job_id = facts.record.id
     if facts.view.state is State.AWAITING_APPROVAL:
         return JobStateError(f"job {job_id} is {facts.view.state.value}; approve its goal first: "
-                             f"cure-job approve {job_id} --by user")
+                             f"cure-job approve {job_id} --by auto")
     return None
 
 

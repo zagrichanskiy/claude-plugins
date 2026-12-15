@@ -29,6 +29,9 @@ class JobRecord:
     archived_runs: frozenset[int] = frozenset()
     #: The ``## Open`` items of ``goal.md`` as read with ``goal_digest``; 0 without a goal.
     open_items: int = 0
+    #: The launch check agents of ``goal.md`` as read with ``goal_digest`` to run once more
+    #: (:meth:`~cure_job.goal.LaunchCheck.rerun`); none without a goal.
+    launch_rerun: tuple[str, ...] = ()
 
     @property
     def has_goal(self) -> bool:

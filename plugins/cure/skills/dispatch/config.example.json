@@ -5,10 +5,6 @@
     "resource-risk": []
   },
   "dispatcher": {
-    "auto-approve-tiers": [
-      "Solo",
-      "Light"
-    ],
     "stalled-confirm-seconds": 60
   },
   "reviews": {

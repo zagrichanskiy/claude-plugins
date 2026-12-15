@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from cure_job.goal import departures, reference_checked
-from cure_job.handoff import reference_brief
+from cure_job.goal import LAUNCH_AGENTS, LAUNCH_RUNS, launch_check
+from cure_job.handoff import RUN_LINES, check_body, HandoffError, reference_brief
 from cure_job.ledger import est_lines
 from tests.test_cli import Harness
 
@@ -43,7 +43,7 @@ def assert_brief_of_the_case(brief):
     lines = brief.splitlines()
     assert lines[0].startswith("Outcome: A check that the deployment configuration")
     assert "Repositories: /work/service-config" in lines
-    assert "- The check runs in CI on every pull request. Source: TASK-1" in lines
+    assert "- The check runs in CI on every pull request. Scope: the check job. Source: TASK-1" in lines
     assert any(line.startswith("- The check runs on a developer machine") for line in lines)
     assert "- Pattern: the Flux kustomize-helm example's end-to-end workflow, https://github.com/fluxcd/flux2-kustomize-helm-example" in lines
     assert any(line.startswith("- Differs: a script in the repository") for line in lines)
@@ -201,9 +201,16 @@ def approve_by_auto(h, tmp_path, goal, by="auto"):
     return job_id, h.run("approve", job_id, "--by", by)
 
 
+NOT_COMPLETED = "Brief review: 2026-12-15; {agent}; not completed: timeout\n"
+REVIEWED = "Reference check: standard\nBrief review: 2026-12-15; designer; findings: 0\nBrief review: 2026-12-15; architect; findings: 1\n"
+
+
 @pytest.mark.parametrize("goal, message", [
-    ("Reference check: standard\n## Departures\n- departure: uses a script\n", "--by user"),
-    ("goal without the line\n", "Reference check"),
+    ("goal without the line\n", "no launch check line for reference-check, designer, architect"),
+    ("Reference check: standard\nBrief review: 2026-12-15; architect; findings: 0\n", "no launch check line for designer"),
+    ("Reference check: standard\nBrief review: 2026-12-15; designer; findings: 0\n", "no launch check line for architect"),
+    ("Reference check: standard\nBrief review: 2026-12-15; designer; not completed: timeout\n"
+     "- Brief review: 2026-12-15; architect; not completed: no report\n", "did not complete; run it once more (rerun-check)"),
 ])
 def test_approve_by_auto_is_refused_and_by_user_accepted(h, tmp_path, capsys, goal, message):
     job_id, code = approve_by_auto(h, tmp_path, goal)
@@ -212,34 +219,121 @@ def test_approve_by_auto_is_refused_and_by_user_accepted(h, tmp_path, capsys, go
     assert h.run("approve", job_id, "--by", "user") == 0
 
 
-def test_approve_by_auto_is_accepted_when_the_goal_is_clean(h, tmp_path):
-    assert approve_by_auto(h, tmp_path, "Reference check: standard\n")[1] == 0
+@pytest.mark.parametrize("goal", [
+    REVIEWED,
+    REVIEWED + "## Departures\n- departure: uses a script\n",
+    "Reference check: standard\n" + NOT_COMPLETED.format(agent="designer") * LAUNCH_RUNS
+    + "- " + NOT_COMPLETED.format(agent="architect") * LAUNCH_RUNS,
+])
+def test_approve_by_auto_accepts_a_reviewed_goal_with_or_without_a_departure(h, tmp_path, goal):
+    assert approve_by_auto(h, tmp_path, goal)[1] == 0
 
 
-NOT_RUN = "## Settled\n- Reference check: 2026-12-14; not run: no web tool; tools: Read, Grep, Glob\n"
+NOT_RUN = ("## Settled\n- Reference check: 2026-12-14; not run: no web tool; tools: Read, Grep, Glob\n"
+           + REVIEWED.split("\n", 1)[1])
 
 
 @pytest.mark.parametrize("by", ["auto", "user"])
 def test_approve_accepts_a_check_not_run_for_want_of_web_tools(h, tmp_path, by):
     assert approve_by_auto(h, tmp_path, NOT_RUN, by)[1] == 0
-    assert departures(NOT_RUN) == 0 and reference_checked(NOT_RUN)
+    assert "reference-check" in launch_check(NOT_RUN).complete
 
 
-@pytest.mark.parametrize("text, count", [
-    ("- departure: a\n* departure: b\n  - departure: c\n", 3),
-    ("## Open\n- departure: a\n## Rules\n- departure: answered by the user\n", 2),
-    ("departure: not an item\n- a departure: not an item\n", 0),
+def brief(agent, rest="findings: 2", prefix=""):
+    return f"Brief review: 2026-12-15; {prefix}{agent}; {rest}\n"
+
+
+@pytest.mark.parametrize("text, agent", [
+    (brief("designer"), "designer"),
+    (brief("architect", prefix="cure:"), "architect"),
+    ("- " + brief("architect", "findings: 0"), "architect"),
+    ("* " + brief("designer"), "designer"),
+    ("Reference check: clean\n", "reference-check"),
+    ("  - Reference check: clean\n", "reference-check"),
+    ("Reference check: 2026-12-14; not run: no web tool\n", "reference-check"),
 ])
-def test_departures_counts_the_items_anywhere(text, count):
-    assert departures(text) == count
+def test_launch_check_counts_a_line_as_a_complete_run(text, agent):
+    check = launch_check(text)
+    assert agent in check.complete and check.failures(agent) == 0
+    assert agent not in check.rerun() + check.spent() + check.missing()
 
 
-@pytest.mark.parametrize("text, found", [
-    ("Reference check: clean\n", True),
-    ("- Reference check: clean\n", True),
-    ("  * Reference check: clean\n", True),
-    ("See the Reference check: later\n", False),
-    ("", False),
+@pytest.mark.parametrize("text", [
+    "See the " + brief("designer"), "See the Reference check: later\n", "Brief review: designer\n",
+    brief("reviewer"), "",
 ])
-def test_reference_checked_needs_the_line(text, found):
-    assert reference_checked(text) is found
+def test_launch_check_ignores_a_line_in_prose_or_of_another_agent(text):
+    assert launch_check(text).complete == frozenset()
+    assert launch_check(text).missing() == LAUNCH_AGENTS
+
+
+def test_launch_check_asks_for_one_rerun_after_one_failed_run_and_none_after_two():
+    one = launch_check(brief("designer", "not completed: x") + brief("architect", "findings: 0"))
+    assert one.rerun() == ("designer",) and one.spent() == () and one.missing() == ("reference-check",)
+    two = launch_check(brief("designer", "not completed: x") * 2 + brief("designer", "not completed: y", "cure:"))
+    assert two.rerun() == () and two.spent() == ("designer",) and two.failures("designer") == 3
+
+
+def test_launch_check_complete_line_after_a_failed_run_settles_the_agent():
+    check = launch_check(brief("designer", "not completed: x") + brief("designer"))
+    assert "designer" in check.complete
+    assert not check.rerun() and not check.spent()
+
+
+def test_launch_check_runs_are_two_per_agent():
+    assert LAUNCH_RUNS == 2 and LAUNCH_AGENTS == ("reference-check", "designer", "architect")
+
+
+CHECKED = "## Settled\n- Checked: the folder is empty; command: `ls d`; at 2026-12-15T10:00:00Z\n"
+
+
+def test_a_checked_run_line_under_settled_is_accepted(h, tmp_path):
+    assert submit(h, tmp_path, HEAD + CHECKED + REFERENCE) == 0
+
+
+@pytest.mark.parametrize("item, accepted", [
+    ("- Use Z. Scope: this job. Source: user message \"use Z\"", True),
+    ("- Use Z. Source: user message \"use Z\"\n  Scope: this job", True),
+    ("- Use Z. Source: user message \"use Z\"", False),
+    ("- Use Z. Scope: this job", True),
+])
+def test_a_decision_with_a_source_needs_a_scope(h, tmp_path, capsys, item, accepted):
+    assert submit(h, tmp_path, HEAD + f"## Decisions\n{item}\n" + REFERENCE) == (0 if accepted else 1)
+    err = capsys.readouterr().err
+    assert ("Scope:" in err) is (not accepted)
+
+
+@pytest.mark.parametrize("name", [name for name in RUN_LINES if name != "Stacked on"])
+def test_every_run_line_name_passes_the_run_line_check(name):
+    line = "- Checked: x; command: `ls`; at 2026-12-15T10:00:00Z" if name == "Checked" else f"- {name}: x"
+    check_body(HEAD + f"## Settled\n{line}\n" + REFERENCE)
+
+
+def test_a_checked_line_without_its_command_and_time_is_refused():
+    with pytest.raises(HandoffError, match="command"):
+        check_body("## Settled\n- Checked: the folder is empty\n" + REFERENCE)
+
+
+@pytest.mark.parametrize("line, accepted", [
+    ("Method: read through the vendor tool, no write; no URL", False),
+    ("Method: read through the vendor tool; https://example.org/m", True),
+])
+def test_a_method_line_in_the_reference_needs_a_url(line, accepted):
+    text = REFERENCE + f"- {line}\n"
+    if accepted:
+        check_body(text)
+    else:
+        with pytest.raises(HandoffError, match="has no URL"):
+            check_body(text)
+
+
+@pytest.mark.parametrize("goal, agents", [("", "reference-check, designer, architect"),
+                                          ("Reference check: x\n" + NOT_COMPLETED.format(agent="designer")
+                                           + brief("architect", "findings: 0"), "designer")])
+def test_the_approve_refusals_read_as_cli_md_documents_them(h, tmp_path, capsys, goal, agents):
+    cli = " ".join((Path(__file__).parents[2] / "knowledge/dispatcher/cli.md").read_text(encoding="utf-8").split())
+    job_id, code = approve_by_auto(h, tmp_path, goal)
+    assert code == 1
+    error = capsys.readouterr().err.strip().removeprefix("error: ")
+    documented = error.replace(job_id, "<id>").replace(agents, "<agents>")
+    assert f"`{documented}`" in cli

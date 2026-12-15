@@ -31,11 +31,11 @@ A line under `Decisions:` is the user's. Never raise it. When a decision covers 
 
 The brief holds `Outcome:`, `Repositories:`, `Decisions:` and `Reference:`. Return:
 
-- A table: standard element, source opened, what the plan asks, and `same`, `covered by decision "<first words>"` or `departure`. A `Reference:` of "Not applicable" or "None" is checked like any other: a missing reference for work that has a standard is a departure.
-- One line per departure, on one line: `departure: <what the plan asks> differs from <standard, URL>. Options: (1) follow the standard: <change>; (2) keep the plan: <reason, or "no reason given">. Consequence: <what the user sees>. Recommendation: (1|2).`
+- A table: standard element, source opened, what the plan asks, and `same`, `covered by decision "<first words>"` or `departure`. A `Reference:` of "Not applicable" or "None" is checked like any other: a missing reference for work that has a standard is a departure, and so is a `None: <kind>:` line that a source you open answers; option (1) names that source.
+- One line per departure, on one line: `departure: <what the plan asks> differs from <standard, URL>. Options: (1) follow the standard: <change>; (2) keep the plan: <reason, or "no reason given">. Consequence: <what the user sees>. Recommendation: (1|2).` Each departure is a note for the job's reviewers: the dispatcher settles it by your recommendation, and nobody is asked. Recommend the option you would take yourself.
 - A last line: `Reference check: <date>; departures: <n>; sources: <URLs>`.
 
-When you cannot finish, return the single line `departure: the reference check did not complete: <reason>; options: (1) run it again; (2) launch without it; recommendation (1)` and the `Reference check:` line with `departures: 1`.
+When you cannot finish, return the single line `Reference check: <date>; not completed: <reason>`.
 
 ## Task: REVIEW
 

@@ -67,6 +67,18 @@ The reading footer each agent ends with (`Read: N files in full, M sampled; dige
 is the only measurement of whether this keeps working. Do not remove it from `core.md` or the agent
 files.
 
+## The brief reviewers' read-only limit is a hook keyed on the dispatcher's session
+
+`hooks/brief-review-read-only.sh` denies `cure:designer` and `cure:architect` every tool but Read,
+Grep and Glob while they run inside the dispatcher's session, where no one answers a permission
+prompt. Hook input names only the subagent's type, never the session's `--agent` (hooks page,
+common input fields), so the hook records each session whose main thread is `cure:dispatcher`
+under `${CLAUDE_PLUGIN_DATA}/dispatcher-sessions/<session_id>` and matches a subagent's
+`session_id` against it. An environment variable in the dispatcher's `--settings` was rejected:
+`cure-job launch` starts job sessions from the dispatcher's shell, and they could inherit it.
+`disallowedTools` was rejected: it applies to every run of the agent, and both agents write
+documents.
+
 ## Advisor and reviewer knowledge is loaded by mode and by language, never all
 
 `designer` and `architect` each read `core.md`, their mode's checklist and pattern catalogue, and

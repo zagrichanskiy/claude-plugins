@@ -31,7 +31,6 @@ DEFAULTS: dict[str, object] = {
     "handoff.delivery": "commit",
     "handoff.branch": "new",
     "handoff.resource-risk": [],
-    "dispatcher.auto-approve-tiers": ["Solo", "Light"],
     "dispatcher.stalled-confirm-seconds": 60,
     "reviews.Solo": 0,
     "reviews.Light": 2,
@@ -57,6 +56,7 @@ GROUPS = tuple(dict.fromkeys(key.split(".")[0] for key in DEFAULTS if "." in key
 REMOVED = {
     ("band", None): "the job band was removed",
     ("dashboard", None): "the Work pane was removed",
+    ("dispatcher", "auto-approve-tiers"): "every tier is approved automatically",
     ("handoff", "base"): "a job's base is the base stated in the handoff, else resolved by cure:goal",
     ("prune", "done-days"): "a done job is pruned once its finish is reported and its sessions are removed",
     ("prune", "abandoned-days"): "an abandoned job is pruned once its sessions are removed",
@@ -252,13 +252,6 @@ def _rules(value: object) -> str | None:
     return None
 
 
-def _tiers(value: object) -> str | None:
-    if (not isinstance(value, list) or any(tier not in TIERS for tier in value)
-            or len(set(value)) != len(value)):
-        return f"expected a list of distinct tiers from {', '.join(TIERS)}, got {json.dumps(value)}"
-    return None
-
-
 _SCOPE = re.compile(r"all|(device|repo): \S.*")
 
 
@@ -278,7 +271,6 @@ _CHECKS: dict[str, Callable[[object], str | None]] = {
     "handoff.delivery": _delivery,
     "handoff.branch": _branch,
     "handoff.resource-risk": _risks,
-    "dispatcher.auto-approve-tiers": _tiers,
     "dispatcher.stalled-confirm-seconds": _int_range(10, 600),
     "reviews.Solo": _int_range(0, 0),
     "reviews.Light": _int_at_least(1),

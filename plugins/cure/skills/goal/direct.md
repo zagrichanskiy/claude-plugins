@@ -12,6 +12,8 @@ and delete it when that lands.
 
 ## Questions
 
+Before the question round, follow `skills/dispatch/fields.md` "Method" for the goal's Work and Reference.
+
 In the question round, ask with `AskUserQuestion` and wait for the answer.
 
 Record a fork with no user-visible effect as an assumption.
@@ -27,8 +29,7 @@ completion notification before the question round. When a failure notification
 arrives or the report has no `Reference check:` line, tell the user and ask how to go on; never skip
 the check silently. A report whose `Reference check:` line says `not run: no web tool` is complete:
 record the line under Settled, never start the check again for it, and form no question and no
-`departure:` item. Delete the input file once the check's report is recorded. Ask each `departure:`
-line in the question round, with the user. No policy or assumption settles it.
+`departure:` item. Delete the input file once the check's report is recorded. Settle each `departure:` line by its recommended option, record it under Proposals and show it in one line of the question round.
 
 ## Template text
 

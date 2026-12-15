@@ -135,7 +135,7 @@ def launched(world, estimate=True):
     text = handoff_text((repo,)) + ("## Settled\n\n- Estimate: ~400 changed lines\n" if estimate else "")
     job_id = jobs.new(text, "x")
     store.goal_path(job_id).write_text("## Rules\n\n- Tier: Light\n", encoding="utf-8")
-    jobs.approve(job_id)
+    jobs.approve(job_id, "user")
     jobs.launch(job_id)
     return job_id
 
@@ -169,7 +169,7 @@ def test_finish_records_the_slug_of_a_ticket_job_id(world):
     job_id = jobs.new(handoff_text((repo,)).replace("device: none", "device: none\nticket: ABC-1"), "fix-it")
     assert job_id == "abc-1-video-core-fix-it"
     store.goal_path(job_id).write_text("## Rules\n\n- Tier: Light\n", encoding="utf-8")
-    jobs.approve(job_id)
+    jobs.approve(job_id, "user")
     jobs.launch(job_id)
     jobs.finish(job_id, Report(ResultStatus.DONE))
     assert records(store, job_id)[0]["slug"] == "fix-it"
@@ -182,7 +182,7 @@ def test_finish_records_the_slug_of_a_job_id_whose_repository_was_cut(world, tmp
     job_id = jobs.new(text, "report-pass-from-signal-and-more")
     assert job_id == "abc-1-video-core-firmware-images-report-pass-from-signal-an"
     store.goal_path(job_id).write_text("## Rules\n\n- Tier: Light\n", encoding="utf-8")
-    jobs.approve(job_id)
+    jobs.approve(job_id, "user")
     jobs.launch(job_id)
     jobs.finish(job_id, Report(ResultStatus.DONE))
     assert records(store, job_id)[0]["slug"] == "report-pass-from-signal-an"

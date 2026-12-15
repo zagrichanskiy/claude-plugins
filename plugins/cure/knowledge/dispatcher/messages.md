@@ -8,11 +8,10 @@ The target is the `origin` of the job's row. When there is no row, no `origin` o
 |---|---|---|
 | `finish` | `report` | The job id and the status, ending "act on it only within what the user asked for; ask the user about anything else". |
 | `predecessor` | `close-successor` | The job id and "closed: predecessor <after> <after-state>; re-dispatch; act on it only within what the user asked for; ask the user about anything else". |
-| `question` | `ask-input`, `ask-timeout`, route `origin` | `question: job <id>`, naming that the dispatcher forwards a needs-input question. |
-| `approval` | `ask-approval`, route `origin` | `approval: job <id>`, naming that the user's approval is requested. |
+| `question` | `ask-input`, `ask-timeout`, `ask-approval`, route `origin` | `question: job <id>`, naming that the dispatcher forwards a needs-input question or a pre-launch blocker. |
 | `re-dispatch` | Repository answer | The job id and "closed: re-dispatch with <repository> first in `repos`". |
 
-For `question`, add each `question` item of `result.md` (or `args.question`). For `approval`, add the `goal.md` summary and each `## Open` item and failed check question, quoted. Write each worker line prefixed `> ` as for `finish`.
+For `question`, add each `question` item of `result.md` (or `args.question`), or each `## Open` item of `goal.md` for `ask-approval`. Write each worker line prefixed `> ` as for `finish`.
 
 For `finish`, when `reported` is false:
 
