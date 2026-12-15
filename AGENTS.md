@@ -137,6 +137,27 @@ goal for this repository names `AGENTS.md`.
 | A review brief for `reference-check` | It carries `Target:`, `Diff:`, `Outcome:`, `Decisions:`, `Round:`, `Previous:` and `Task:` only, never Proposals, Reference or Settled: the agent is worth something only as an answer independent of the session's plan. It is started with the Agent tool as subagent `cure:reference-check`, never as a forked skill: other subagents that Claude starts with the Agent tool can still call `WebFetch` themselves (sub-agents page); observed on cure 0.94.0, 2026-12-13, the check run as a forked skill held only Read, Grep and Glob. Its web permission comes from a plugin `PreToolUse` hook scoped to that agent, never from web rules in the launch set: rules passed at launch reach the orchestrator and every subagent, which also hold push and `gh api` rights. |
 | A rule, step or term moved, deleted or reassigned | The work item lists every file that holds it, found by a grep over the whole repository, README files included. |
 
+## Git writes run in the job's main session
+
+No agent of a job writes to git or opens a pull request. The orchestrator runs
+`skills/goal/git.md`, the worker runs it in Solo, and the session that runs `cure:split` runs
+`skills/split/git.md`.
+
+The `delivery` agent did this until 2026-12-15. That day its `git -C <worktree> switch -c
+<branch> …` was denied six times, also after allow rules and `autoMode.allow` were added. The
+cause was the launch set of cure 0.95.0: its deny rule `Bash(git -C * -c *)` matches that
+command, because `*` spans the path and `switch`, and a deny rule wins over every allow rule and
+over `autoMode.allow` (permissions page). #175 narrowed it to `Bash(git -C * -c *.*=*)` and one
+`Bash(git -C <dir> -c *)` per job directory. The user removed `delivery` all the same («прибереш
+того агента взагалі, воно не працює з ним»: remove that agent entirely, it does not work; the
+user, 2026-12-15). That is a decision, not a consequence of the cause. The `branch` operation
+spells `switch --create`, so no rule that denies `-c` after `git -C`, in any launch set or
+settings file, matches it.
+
+A command that no rule of the launch set (`cli/src/cure_job/kinds.py`) matches is gated: in auto
+mode the classifier decides it. A command the classifier denies, or a deny rule matches, is a
+blocker: the job takes the `needs-input:` exit with an `auto-mode denied:` question.
+
 ## cure names no user's tracker
 
 cure is generic. No code, config key, test or doc names a tracker that one user happens to work

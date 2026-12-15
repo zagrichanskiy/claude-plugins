@@ -8,6 +8,7 @@ writes, its permission rules and how it prepares a start. The START and END rule
 from __future__ import annotations
 
 import enum
+import itertools
 import json
 import os
 import re
@@ -116,11 +117,13 @@ class SessionKind:
 
 
 _GIT_READ = ("status", "diff", "log", "show", "rev-parse", "merge-base", "range-diff")
-_GIT = ("fetch", "checkout", "switch", "branch", "add", "commit", "rebase", *_GIT_READ)
+_GIT = ("fetch", "checkout", "switch", "branch", "add", "rm", "commit", "rebase", "cherry-pick", "restore",
+        "reset --keep", "clean -f --", *_GIT_READ)
 #: The commands of a job's work that name no directory; each is allowed alone and with arguments.
 JOB_COMMANDS = (*(f"git {command}" for command in _GIT),
                 *(f"gh pr {command}" for command in ("create", "edit", "view", "list", "ready", "comment")),
-                "gh api", "gh repo view", *(f"repo {command}" for command in ("start", "sync", "info", "forall")),
+                "gh api", "gh repo view", "gh search prs",
+                *(f"repo {command}" for command in ("start", "sync", "info", "forall")),
                 "bitbake", "bitbake-layers", "kas build", "kas checkout", "source oe-init-build-env",
                 ". oe-init-build-env")
 _PUSH_DENIED = ("git push", "git -C * push")
@@ -130,12 +133,24 @@ _PUSH_DENIED_LONG = ("--force", "--m", "--al", "--b", "--de", "--pru", "--pu")
 #: Short options to deny, each alone or grouped after up to two of the harmless ``-v``, ``-q`` and ``-u``.
 _PUSH_DENIED_SHORT = ("f", "d", "o")
 _SHORT_COMPANIONS = ("", "v", "q", "u", "vv", "vq", "vu", "qv", "qq", "qu", "uv", "uq", "uu")
+#: The long options of each command that discard work or reset a branch, as the word prefixes git accepts for them.
+_DISCARDING = {"reset": ("--h", "--me"), "switch": ("--di", "--f"), "checkout": ("--f",)}
+#: The short options of each command that discard work or reset a branch, each alone or grouped after one or two
+#: distinct letters of :data:`_DISCARDING_COMPANIONS`.
+_DISCARDING_SHORT = {"switch": ("f", "C"), "checkout": ("f", "B")}
+#: The flag-only short options of each command that git lets precede a letter of :data:`_DISCARDING_SHORT`.
+_DISCARDING_COMPANIONS = {"switch": "qmd", "checkout": "qmlpd"}
 #: The characters a branch name in a rule may hold; ``*`` or ``)`` would widen or break the rule.
 _RULE_BRANCH = re.compile(r"[\w./-]+")
 #: The paths a rule may hold: absolute, and spelled the same with and without shell quoting.
 _RULE_DIRECTORY = re.compile(r"/[\w@%+=:,./-]*")
 #: The usual default branch names; the handoff's base is added to them.
 _DEFAULT_BRANCHES = ("main", "master")
+
+
+def _companion_groups(letters: str) -> tuple[str, ...]:
+    """No letter, each of ``letters``, and each ordered pair of distinct ones."""
+    return ("", *letters, *("".join(pair) for pair in itertools.permutations(letters, 2)))
 
 
 def job_rules(branch: str | None, extra: Sequence[str] = (), base: str | None = None,
@@ -150,8 +165,10 @@ def job_rules(branch: str | None, extra: Sequence[str] = (), base: str | None = 
     ``branch --show-current`` as ``git -C <directory>`` for each directory of ``read``. A directory that
     :data:`_RULE_DIRECTORY` does not match yields no rule.
     Denied: the global ``-c`` as ``git -c``, as ``git -C <directory> -c`` for each directory of ``work`` and ``read``,
-    and as ``-c <section>.<key>=<value>`` after ``git -C`` with any path; ``--config-env``; a push with ``--force``
-    without a lease, a ``+`` refspec, delete, mirror, ``--all``, ``--branches``, prune or a push option, in the
+    and as ``-c <section>.<key>=<value>`` after ``git -C`` with any path; ``--config-env``; an option of ``reset``,
+    ``switch`` or ``checkout`` that :data:`_DISCARDING` or :data:`_DISCARDING_SHORT` lists, in any position after the
+    command; a push with
+    ``--force`` without a lease, a ``+`` refspec, delete, mirror, ``--all``, ``--branches``, prune or a push option, in the
     spellings of :data:`_PUSH_DENIED_LONG` and :data:`_PUSH_DENIED_SHORT`; a push that names ``main``, ``master``,
     a name of ``defaults`` or ``base`` as a ref, ``base`` only when it differs from ``branch``; ``gh repo delete``; a
     ``gh api`` call holding ``DELETE`` or ``delete`` or addressing the ref of one of those names."""
@@ -169,6 +186,11 @@ def job_rules(branch: str | None, extra: Sequence[str] = (), base: str | None = 
     allow += extra
     deny = ["Bash(git -c *)", "Bash(git -C * -c *.*=*)", *(f"Bash({git} -c *)" for git in [*work_git, *read_git]),
             "Bash(git --config-env*)", "Bash(git -C * --config-env*)"]
+    discarding = {command: [*options, *(f"-{group}{letter}" for letter in _DISCARDING_SHORT.get(command, ())
+                                        for group in _companion_groups(_DISCARDING_COMPANIONS.get(command, "")))]
+                  for command, options in _DISCARDING.items()}
+    deny += [f"Bash({git} {command}{lead} {option}*)" for git in ("git", "git -C *") for lead in ("", " *")
+             for command, options in discarding.items() for option in options]
     words = [*_PUSH_DENIED_LONG, *(f"-{group}{letter}" for letter in _PUSH_DENIED_SHORT for group in _SHORT_COMPANIONS)]
     deny += [f"Bash({push}{lead} {word}*)" for push in _PUSH_DENIED for lead in ("", " *") for word in words
              if word != "--force"]

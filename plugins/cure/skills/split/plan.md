@@ -11,9 +11,9 @@ Cut the whole PR diff (`git diff --numstat <base-ref>...<old-tip>`) into parts b
 | Planned lines | Items plus the bump lines of the part. |
 
 First the `implementer` answers Seam checks 2 and 3 for the plan; a "no" stops the skill with nothing changed. Then, for k = 1 to n:
-1. `delivery` `scratch <k>` creates `split-tmp/<k>` and leaves it checked out.
-2. The `implementer` edits it. Part 1: the removal of every later part. Part k: the cut of each file that parts k and later edit; the last part to edit a file takes it whole.
-3. `delivery` `commit <k>` makes one commit and measures `git diff --shortstat <previous part>...<part>` (the previous part of part 1 is `<base-ref>`). After the last part it checks the tree against the old tip.
+1. The `scratch <k>` operation creates `split-tmp/<k>` and leaves it checked out.
+2. The `implementer` edits it and applies the part's version bump. Part 1: the removal of every later part. Part k: the cut of each file that parts k and later edit; the last part to edit a file takes it whole.
+3. The `commit <k>` operation makes one commit and measures `git diff --shortstat <previous part>...<part>` (the previous part of part 1 is `<base-ref>`). After the last part it checks the tree against the old tip.
 
 Compare every part's size with the cap.
 
@@ -21,4 +21,4 @@ Compare every part's size with the cap.
 |---|---|
 | Every part at or under the cap | Go to step 4. |
 | A part over the cap, first time | Re-cut once: move the last whole item of the part to the next part, or cut one feature by layer. Delete the scratch branches and rebuild them. |
-| A part over the cap after the re-cut, or one unit over the cap that cannot be cut (a caller left without its callee, tests that cannot move) | Stop with `<branch>` unchanged. `delivery` deletes the scratch branches. A job adds a `Wn` row that names the overrun and delivers its single branch. |
+| A part over the cap after the re-cut, or one unit over the cap that cannot be cut (a caller left without its callee, tests that cannot move) | Stop with `<branch>` unchanged. The session deletes the scratch branches. A job adds a `Wn` row that names the overrun and delivers its single branch. |

@@ -1,7 +1,7 @@
 ---
 name: split
 description: Split a finished branch into a chain of parts, each at or under the cap, that build and pass their tests, so each moved part is its own ticket and pull request. Use when a job's PR diff passed the cap `split.limit` (called by `cure:goal` at the size check, before the push), or when the user says "split this branch", "split this PR", or "/cure:split".
-allowed-tools: Read, Grep, Glob, Bash, Agent
+allowed-tools: Read, Grep, Glob, Bash, Agent, Skill
 ---
 
 # Split
@@ -18,11 +18,11 @@ Under `delivery: commit` create the stacked branches locally only: no ticket, pu
 
 ## Executors
 
-`implementer` edits files; `delivery` runs git, bumps, part sizes, tree checks, clone, push, pull requests and roll back; `tracker` runs tickets; `qa` runs the tests of a part; `reviewer` reviews. Read no diff, payload or test log. Put every needed value in the brief. Briefs: `agents/delivery.md`, `agents/tracker.md`.
+`implementer` edits files and applies version bumps; this session runs git, part sizes, tree checks, clone, push, pull requests and roll back (`<plugin-root>/skills/split/git.md`); `tracker` runs tickets; `qa` runs the tests of a part; `reviewer` reviews. Read no diff, payload or test log. Put every needed value in the brief. Briefs: `agents/tracker.md`.
 
 Keep a ledger: the plan table, the old tip, the step 2 record, the version paths, the tip of every branch the run creates, the ticket ids and the saved-body path.
 
-Before each `qa` dispatch, `delivery` runs `git switch <part branch>` (through a `fix <k>` `open` brief). The dispatch carries the test command, the expected result and the short-hold claim when the goal claims.
+Before each `qa` dispatch, this session runs `git switch <part branch>` (the `fix <k>` `open` operation). The dispatch carries the test command, the expected result and the short-hold claim when the goal claims.
 
 ## Steps
 
@@ -33,13 +33,13 @@ Before each `qa` dispatch, `delivery` runs `git switch <part branch>` (through a
 5. `pr` only: create the tickets (section "Tickets"). Their ids fix the final branch names and messages.
 6. Build `<branch>` and the stacked branches once, with final names (section "Build the chain").
 7. `pr` only: push the chain, open the pull requests, link the tickets (sections "Publish" and "Tickets").
-8. `delivery` switches to `<branch>` with the `branch` brief, then report.
+8. Switch to `<branch>` with the `branch` operation, then report.
 
 Every exit leaves `<branch>` checked out. Stage with explicit paths; never `git add -A` or `git add .`.
 
 ## Preflight
 
-Under `pr`, dispatch `tracker` with the brief `check` and `delivery` with the brief `preflight`. The tracker comes from the ticket form, else from `<plugin-root>/bin/cure-job config get split.tracker` (default `github`). `check` reports `github: ok | no-auth | issues-disabled` and, for another tracker, `<tracker>: mcp | command | none` (`command` only for Jira). `none`, `no-auth` or `issues-disabled` for the chosen tracker stops the skill.
+Under `pr`, dispatch `tracker` with the brief `check` and run the `preflight` operation. The tracker comes from the ticket form, else from `<plugin-root>/bin/cure-job config get split.tracker` (default `github`). `check` reports `github: ok | no-auth | issues-disabled` and, for another tracker, `<tracker>: mcp | command | none` (`command` only for Jira). `none`, `no-auth` or `issues-disabled` for the chosen tracker stops the skill.
 
 Stop with nothing changed, naming the check, when a check fails, when `git branch --show-current` is not `<branch>`, or when `git status --porcelain` lists a staged entry or a path in `git diff --name-only --no-renames <base-commit> <branch>` or in the files of any item. Never log in and never read or store a token.
 
@@ -64,11 +64,11 @@ Run the tests as the repository's CI or its recipe test task runs them (a wrappe
 
 ## Build the chain
 
-Read `<plugin-root>/skills/split/build-publish.md` before step 6. `delivery` `apply` builds the branches once. A failed tree check rolls back.
+Read `<plugin-root>/skills/split/build-publish.md` before step 6. The `apply` operation builds the branches once. A failed tree check rolls back.
 
 ## Roll back
 
-A stop after step 2 and before `<branch>` is pushed runs these commands in order, through `delivery`. They restore `<branch>` to the old tip and leave it checked out. Never use `git reset --hard` or `git switch --discard-changes`.
+A stop after step 2 and before `<branch>` is pushed runs these commands in order, as the `rollback` operation. They restore `<branch>` to the old tip and leave it checked out. Never use `git reset --hard` or `git switch --discard-changes`.
 
 1. For each path that `git status --porcelain` lists and the step 2 record does not: `git restore --staged --worktree -- <path>` for a tracked path, `git clean -f -- <path>` for an untracked one.
 2. `git switch <branch>`.
@@ -84,7 +84,7 @@ Only under `delivery: pr`, in step 5, after every scratch part passes. Read `<pl
 
 ## Publish
 
-Read `<plugin-root>/skills/split/build-publish.md` section "Publish" before step 7; `delivery` runs the brief `publish`.
+Read `<plugin-root>/skills/split/build-publish.md` section "Publish" before step 7; run the `publish` operation.
 
 ## Report
 
