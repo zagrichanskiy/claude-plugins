@@ -2,7 +2,7 @@
 
 ## Build the chain
 
-`delivery` `apply` makes the user's branches once, from the scratch branches, with the final names and messages. It deletes the scratch branches.
+The `apply` operation makes the user's branches once, from the scratch branches, with the final names and messages. It deletes the scratch branches.
 
 | Latest commit of `<branch>` | Part 1 |
 |---|---|
@@ -15,7 +15,7 @@ Each stacked branch is created from the previous part with the commit of its scr
 
 ## Publish
 
-`delivery` runs the brief `publish`. Order: push `<branch>`, then each stacked branch, then the pull requests in the same order. Each `git push` is its own Bash call, starting with `git -C <repo> push -u origin <name>`.
+The session runs the `publish` operation. Order: push `<branch>`, then each stacked branch, then the pull requests in the same order. Each `git push` is its own Bash call, starting with `git -C <repo> push -u origin <name>`.
 Only here, a branch already pushed is pushed again after an amend or a squash with `--force-with-lease`; a job does so only after a rebase or an amend of its own pushed branch.
 
 | Branch | Pull request |
@@ -23,7 +23,7 @@ Only here, a branch already pushed is pushed again after an amend or a squash wi
 | `<branch>` | Reuse an `OPEN` pull request (dispatch part 1 may have created it). Otherwise create one against `<base>`. |
 | Each stacked branch | Against the previous part, with the repository's PR skill when it names one. Body: 2-4 bullet items, including "Stacked on <previous PR>" and the ticket id. |
 
-After the push `delivery` reads the tree of the last part on `origin` and compares it with the old tip as step 6 does. A failed push of `<branch>` rolls back. A failure after `<branch>` is pushed switches to `<branch>`, stops and reports what was pushed and opened. It does not roll back and pushes nothing further.
+After the push the session reads the tree of the last part on `origin` and compares it with the old tip as step 6 does. A failed push of `<branch>` rolls back. A failure after `<branch>` is pushed switches to `<branch>`, stops and reports what was pushed and opened. It does not roll back and pushes nothing further.
 
 ## Tickets
 

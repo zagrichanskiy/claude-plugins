@@ -5,11 +5,20 @@ import pytest
 
 from cure_job.goal import PLUGIN_ROOT
 
+REPO_ROOT = PLUGIN_ROOT.parents[1]
 RULES = ["skills/goal/rules.md", "agents/orchestrator.md"]
 
 
 def read(name):
     return " ".join((PLUGIN_ROOT / name).read_text(encoding="utf-8").split())
+
+
+def test_the_delivery_agent_is_gone_and_no_prompt_starts_it():
+    assert not (PLUGIN_ROOT / "agents/delivery.md").exists()
+    for path in [*PLUGIN_ROOT.rglob("*.md"), REPO_ROOT / "README.md", REPO_ROOT / "AGENTS.md"]:
+        text = path.read_text(encoding="utf-8")
+        assert "cure:delivery" not in text, path
+        assert "dispatch `delivery`" not in text and "`delivery` runs" not in text, path
 
 
 def test_no_prompt_keeps_the_leave_auto_mode_question_or_sends_a_departure_to_the_user():
@@ -54,6 +63,11 @@ def test_the_run_rules_hold_the_asking_blocker_list(name):
     assert "a short-hold timeout" in text and "`(recommended)`" in text
 
 
+def test_the_branch_operation_spells_switch_create_and_no_prompt_spells_switch_c():
+    for name in ("skills/goal/git.md", *RULES):
+        assert "switch --create" in read(name) and "switch -c" not in read(name), name
+
+
 def test_the_dispatcher_has_a_rerun_check_row_and_flows_name_the_action():
     assert "| `rerun-check` |" in read("agents/dispatcher.md")
     assert "`cure-job next` returns `rerun-check`" in read("knowledge/dispatcher/flows.md")
@@ -62,6 +76,11 @@ def test_the_dispatcher_has_a_rerun_check_row_and_flows_name_the_action():
 def test_the_design_criteria_hold_a_done_when_row():
     core = read("knowledge/design-advisor/core.md")
     assert "| `done when` | a `## Done when` item names no command, observable result or threshold" in core
+
+
+@pytest.mark.parametrize("name", ["skills/goal/git.md", "skills/split/git.md"])
+def test_the_git_operation_files_exist(name):
+    assert (PLUGIN_ROOT / name).is_file()
 
 
 def test_a_departure_settled_by_option_one_is_recorded_as_applied_to_the_work():
@@ -79,6 +98,12 @@ def test_asking_settles_a_destructive_option_against_the_recommendation_and_take
 
 def test_the_design_advisor_core_names_the_dispatch_fields_file_through_the_plugin_root():
     assert "`${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`" in read("knowledge/design-advisor/core.md")
+
+
+def test_solo_runs_the_pr_skill_whole():
+    git = read("skills/goal/git.md")
+    assert "In Solo run the skill whole." in git
+    assert "in Solo, run it whole" in git
 
 
 def test_the_dispatch_template_has_a_method_line():

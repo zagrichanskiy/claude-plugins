@@ -46,8 +46,8 @@ Size check, as `<plugin-root>/skills/goal/size-check.md` states. The item runs `
 the PR diff (`size-check.md` defines it) passes the cap (`split.limit`), whatever `split.factor`
 found. A job diff past `split.factor` × the estimate only adds a `Wn` row and a proposal to the
 retrospective file. Actions it may
-run, directly or through `delivery` and `tracker`: those of `skills/split/SKILL.md`,
-`agents/delivery.md` and `agents/tracker.md`. Under `delivery: commit` it pushes nothing and creates
+run, directly or through `tracker`: those of `skills/split/SKILL.md`,
+`skills/split/git.md` and `agents/tracker.md`. Under `delivery: commit` it pushes nothing and creates
 no ticket or pull request.
 ```
 

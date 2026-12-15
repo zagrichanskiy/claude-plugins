@@ -186,10 +186,12 @@ def test_launch_and_resume_pass_the_job_rule_set_and_the_configured_rules(h, tmp
 WORK = "/w/job"
 OTHER_WORK = "/w/job2"
 READ = "/u/repo"
-GIT_COMMANDS = ("fetch", "checkout", "switch", "branch", "add", "commit", "rebase", "status", "diff", "log", "show",
+GIT_COMMANDS = ("fetch", "checkout", "switch", "branch", "add", "rm", "commit", "rebase", "cherry-pick", "restore",
+                "reset --keep", "clean -f --", "status", "diff", "log", "show",
                 "rev-parse", "merge-base", "range-diff")
 READ_COMMANDS = ("status", "diff", "log", "show", "rev-parse", "merge-base", "range-diff")
-WRITE_COMMANDS = ("fetch", "checkout", "switch", "branch", "add", "commit", "rebase")
+WRITE_COMMANDS = ("fetch", "checkout", "switch", "branch", "add", "rm", "commit", "rebase", "cherry-pick", "restore",
+                  "reset --keep", "clean -f --")
 
 
 @pytest.mark.parametrize("command, rule, expected", [
@@ -222,6 +224,22 @@ def test_each_git_command_is_allowed_in_the_job_directory(command):
 
 
 @pytest.mark.parametrize("command", [
+    "git rm -r f", "git cherry-pick abc", "git restore f", "git reset --keep HEAD~1", "git clean -f -- build",
+    "gh search prs --repo a/b", "gh search prs"])
+def test_the_bare_forms_of_the_added_commands_are_allowed(command):
+    allow, _ = job_rules(BRANCH)
+    assert matches(command, allow)
+
+
+@pytest.mark.parametrize("command", ["git reset --hard", "git reset --hard HEAD~1", "git clean -fd", "git clean -fdx",
+                                     f"git -C {WORK} reset --hard", f"git -C {WORK} clean -fd",
+                                     "git reset", "git clean -n"])
+def test_a_destructive_reset_or_clean_matches_no_allow_rule(command):
+    allow, _ = job_rules(BRANCH, work=(WORK,))
+    assert not matches(command, allow)
+
+
+@pytest.mark.parametrize("command", [
     f"git -C {WORK} -c core.pager=x log", f"git -C {OTHER_WORK} log", f"git -C {WORK}/sub log", "git -C /w log",
     f"git -C {WORK} {WORK} log", f"git -C {READ} commit"])
 def test_a_git_command_with_a_config_option_or_another_directory_is_not_allowed(command):
@@ -232,7 +250,10 @@ def test_a_git_command_with_a_config_option_or_another_directory_is_not_allowed(
 @pytest.mark.parametrize("command", [
     f"git -C {WORK} switch -c topic", f"git -C {WORK} switch -c topic --no-track origin/main",
     f"git -C {WORK} switch -c topic --track origin/topic", f"git -C {WORK} commit -c HEAD", f"git -C {WORK} log -c",
-    "git -C /anywhere switch -c topic"])
+    "git -C /anywhere switch -c topic", f"git -C {WORK} switch --create topic",
+    f"git -C {WORK} switch --create topic --no-track origin/main",
+    f"git -C {WORK} switch --create topic --track origin/topic", f"git -C {WORK} reset --keep HEAD~1",
+    f"git -C {WORK} switch --detach", "git switch --detach", "git checkout main", "git reset --keep HEAD~1"])
 def test_a_switch_that_creates_a_branch_is_not_denied(command):
     _, deny = job_rules(BRANCH, work=(WORK,))
     assert not matches(command, deny)
@@ -370,3 +391,45 @@ def test_the_allow_rules_key_rejects_anything_but_a_list_of_non_empty_single_lin
     config = validate({"launch": {"allow-rules": value}}, None)
     assert [problem.key for problem in config.problems] == ["launch.allow-rules"]
     assert config["launch.allow-rules"] == []
+
+
+@pytest.mark.parametrize("command", [
+    "git reset --keep --hard HEAD~1", f"git -C {WORK} reset --keep --hard HEAD~1", "git reset --keep --merge HEAD",
+    "git reset --keep HEAD --har", f"git -C {WORK} switch --discard-changes main", "git switch -f main",
+    "git switch main --force", f"git -C {WORK} switch -C topic", "git checkout -f main", "git checkout main -f",
+    "git checkout --force main", "git checkout -B topic", f"git -C {WORK} checkout -B topic", "git reset --hard",
+    "git reset --merge"])
+def test_a_discarding_option_in_any_position_is_denied(command):
+    _, deny = job_rules(BRANCH, work=(WORK,))
+    assert matches(command, deny)
+
+
+@pytest.mark.parametrize("command", [
+    "git reset --keep HEAD~1", f"git -C {WORK} switch --create topic --no-track origin/main", "git switch --detach",
+    "git switch -c topic", "git checkout main", "git checkout -b topic"])
+def test_a_safe_reset_or_switch_is_not_denied(command):
+    _, deny = job_rules(BRANCH, work=(WORK,))
+    assert not matches(command, deny)
+
+
+@pytest.mark.parametrize("command", [
+    "git checkout -qf x", "git checkout -qmf x", "git checkout -mqf x", "git checkout -dB x", "git checkout -lpB x",
+    "git checkout -pdf x", "git switch -qf x", "git switch -mdC x", "git switch -dmf x", "git checkout x -pqf",
+    "git switch x -qC"])
+@pytest.mark.parametrize("prefix", ["git", f"git -C {WORK}"])
+def test_a_discarding_short_option_grouped_after_companion_letters_is_denied(prefix, command):
+    _, deny = job_rules(BRANCH, work=(WORK,))
+    assert matches(command.replace("git", prefix, 1), deny)
+
+
+@pytest.mark.parametrize("command", [
+    "checkout -b feature", "checkout main", "switch --create x", "switch -c x", "switch --detach",
+    "reset --keep HEAD~1"])
+@pytest.mark.parametrize("prefix", ["git", f"git -C {WORK}"])
+def test_a_branch_creating_checkout_or_switch_and_a_keep_reset_stay_allowed(prefix, command):
+    _, deny = job_rules(BRANCH, work=(WORK,))
+    assert not matches(f"{prefix} {command}", deny)
+
+
+def test_the_branch_operation_matches_no_c_deny_of_any_version():
+    assert not covers(f"git -C {WORK} switch --create topic --no-track origin/main", "git -C * -c *")
