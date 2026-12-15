@@ -25,7 +25,7 @@ from . import job_id as ids
 from . import ledger
 from .errors import HandoffError, StoreError, UnknownJob
 from .events import Event, decode, encode
-from .goal import digest, open_items
+from .goal import digest, launch_check, open_items
 from .handoff import Handoff, parse_handoff
 from .job import JobRecord
 from .result import parse_result
@@ -392,7 +392,7 @@ class JobStore:
             return None
         events, events_mtime = self._read_events(directory / _EVENTS)
         result_text, result_mtime = _read_text(directory / _RESULT)
-        goal_digest, goal_open_items = _read_goal(directory / _GOAL)
+        goal_digest, goal_open_items, launch_rerun = _read_goal(directory / _GOAL)
         return JobRecord(
             id=job_id,
             dir=directory,
@@ -403,7 +403,8 @@ class JobStore:
             result_mtime=result_mtime,
             events_mtime=events_mtime,
             archived_runs=_archived_runs(directory),
-            open_items=goal_open_items)
+            open_items=goal_open_items,
+            launch_rerun=launch_rerun)
 
     def _read_events(self, path: Path) -> tuple[tuple[Event, ...], datetime | None]:
         text, mtime = _read_text(path)
@@ -447,18 +448,20 @@ def _archived_runs(directory: Path) -> frozenset[int]:
     return frozenset(int(match.group(1)) for match in map(_ARCHIVED.fullmatch, names) if match)
 
 
-def _read_goal(path: Path) -> tuple[str | None, int]:
-    """The digest and the ``## Open`` item count of ``goal.md`` from one read, or ``(None, 0)`` when it is absent."""
+def _read_goal(path: Path) -> tuple[str | None, int, tuple[str, ...]]:
+    """The digest, the ``## Open`` item count and the launch check agents to run once more of ``goal.md`` from one
+    read, or ``(None, 0, ())`` when it is absent."""
     try:
         with _store_errors(path):
             with open(path, "rb") as source:
                 data = source.read()
     except StoreError as e:
         if isinstance(e.__cause__, (FileNotFoundError, NotADirectoryError)):
-            return None, 0
+            return None, 0, ()
         raise
     # A goal that is not UTF-8 does not make the job invalid.
-    return digest(data), open_items(data.decode(_ENCODING, errors="replace"))
+    text = data.decode(_ENCODING, errors="replace")
+    return digest(data), open_items(text), launch_check(text).rerun()
 
 
 def _open_items_or_zero(path: Path) -> int:

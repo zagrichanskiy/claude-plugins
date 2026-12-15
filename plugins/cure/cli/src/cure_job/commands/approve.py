@@ -17,14 +17,16 @@ class ApproveCommand(Command):
     description = ("Approve the current goal.md of a job that has no launched run and no result. A goal.md "
                    "with items under ## Open is refused. An edit of goal.md revokes the approval. A second call "
                    "for the same goal does nothing. --by auto exits 1 while config.json has an error, while goal.md "
-                   "has a departure: line, or while it has no Reference check: line. A Reference check: line "
-                   "that says not run: no web tool counts; a goal whose check was never started is not "
-                   "approved automatically")
+                   "lacks a Reference check: line or a Brief review: line for designer or for architect, or while "
+                   "one of them has one not completed line and no complete one; two not completed lines count as "
+                   "checked. A Reference check: line that says not run: no web tool counts; a goal whose check "
+                   "was never started is not approved automatically")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", metavar="ID", type=job_id_arg, help="job id")
         parser.add_argument("--by", choices=APPROVERS, required=True,
-                            help="user: the user approved; auto: the auto-approve rule applied")
+                            help="user: the user approved by hand; "
+                                 "auto: the dispatcher approved after the launch check")
         parser.set_defaults(config_mode="none")
 
     def run(self, args: argparse.Namespace, jobs: JobsProvider) -> int:

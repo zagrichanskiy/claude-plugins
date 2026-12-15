@@ -155,5 +155,32 @@ def test_held_job_with_an_unapproved_goal_after_an_invalid_predecessor_gets_no_a
     assert successor_names(successor(goal=True), invalid=frozenset({A})) == []
 
 
+def test_held_job_with_a_failed_check_run_after_an_invalid_predecessor_gets_no_rerun_check_and_no_ask_approval():
+    record = replace(successor(goal=True), launch_rerun=("designer",))
+    assert successor_names(record, invalid=frozenset({A})) == []
+
+
 def test_held_job_after_an_invalid_predecessor_gets_no_draft():
     assert successor_names(successor(), invalid=frozenset({A})) == []
+
+
+RERUN_GOAL = {"agents": ["designer"]}
+
+
+def with_rerun(record, agents=("designer",)):
+    return replace(record, launch_rerun=agents)
+
+
+def test_awaiting_approval_job_with_one_failed_check_run_gets_rerun_check_and_no_ask_approval():
+    record = with_rerun(make_record(A, goal=True))
+    view = derive([record], listed({}), NOW, frozenset())[0]
+    assert actions(view, {}) == [Action("rerun-check", RERUN_GOAL)]
+
+
+def test_held_job_with_an_unapproved_goal_and_one_failed_check_run_gets_rerun_check():
+    record = with_rerun(successor(goal=True))
+    assert successor_names(record, [make_record(A)]) == ["rerun-check"]
+
+
+def test_awaiting_approval_job_whose_check_is_spent_gets_ask_approval():
+    assert names(with_rerun(make_record(A, goal=True), ())) == ["ask-approval"]

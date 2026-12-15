@@ -82,7 +82,7 @@ def run_silently(h, *argv):
 def test_done_when_1_config_get_without_a_file_prints_every_key_with_its_default(h):
     assert h.run("config", "get") == 0
     assert json.loads(h.lines[0]) == nest(DEFAULTS)
-    assert len(DEFAULTS) == 20
+    assert len(DEFAULTS) == 19
     assert REMOVED_KEY not in DEFAULTS
     assert not [key for key in DEFAULTS if key in DROPPED_PRUNE_KEYS]
 
@@ -322,9 +322,6 @@ REJECTED = {
     "factor-above-range": {"split": {"factor": 1.95}},
     "factor-two": {"split": {"factor": 2}},
     "factor-three": {"split": {"factor": 3}},
-    "tier-unknown": {"dispatcher": {"auto-approve-tiers": ["Solo", "Heavy"]}},
-    "tier-duplicate": {"dispatcher": {"auto-approve-tiers": ["Solo", "Solo"]}},
-    "tiers-not-a-list": {"dispatcher": {"auto-approve-tiers": "Solo"}},
     "risk-bad-scope": {"handoff": {"resource-risk": [{**RISK, "scope": "device:"}]}},
     "risk-empty-text": {"handoff": {"resource-risk": [{**RISK, "text": "  "}]}},
     "risk-extra-key": {"handoff": {"resource-risk": [{**RISK, "note": "n"}]}},
@@ -348,7 +345,6 @@ def test_a_rejected_value_is_named_by_check_and_replaced_by_its_default_elsewher
 @pytest.mark.parametrize("data", [
     {"handoff": {"delivery": "pr"}}, {"handoff": {"branch": "feature/x"}},
     {"handoff": {"branch": "new"}}, {"handoff": {"branch": "current"}},
-    {"dispatcher": {"auto-approve-tiers": []}},
     {"handoff": {"resource-risk": [RISK, {"scope": "repo: /work/a", "text": "t"}]}},
     {"launch-grace-seconds": 30}, {"split": {"limit": 900}},
     {"split": {"tracker": "github"}}, {"split": {"tracker": "jira"}}, {"split": {"tracker": "clickup"}},
@@ -366,6 +362,8 @@ SHAPE_REJECTED = {
                               ['config.json: split.limit: flat key; write it as {"split": {"limit": ...}}']),
     "base-flat": ({REMOVED_KEY: "main"}, [f"config.json: {REMOVED_MESSAGE}"]),
     "base-nested": ({"handoff": {"base": "main"}}, [f"config.json: {REMOVED_MESSAGE}"]),
+    "auto-approve-tiers-removed": ({"dispatcher": {"auto-approve-tiers": ["Solo"]}},
+                                   ['dispatcher: "auto-approve-tiers" is removed; every tier is approved automatically']),
     "unknown-in-group": ({"handoff": {"foo": 1}}, ['handoff.foo']),
     "unknown-top-level": ({"bogus": 1}, ['bogus']),
     "group-not-an-object": ({"handoff": "pr"}, ['handoff']),

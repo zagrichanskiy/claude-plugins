@@ -66,7 +66,10 @@ def actions(view: JobView | None, row: Mapping[str, object], config: Config = Co
             found.append(Action("draft"))
     elif state is State.AWAITING_APPROVAL or (state is State.HELD and not record.approved):
         if settled and (view.after is None or view.after.state is not PredecessorGone.INVALID):
-            found.append(Action("ask-approval", route))
+            if record.launch_rerun:
+                found.append(Action("rerun-check", {"agents": list(record.launch_rerun)}))
+            else:
+                found.append(Action("ask-approval", route))
     elif state is State.APPROVED:
         if settled:
             found.append(Action("launch"))

@@ -25,13 +25,16 @@ from .frontmatter import FrontmatterError, Value, as_list, is_writable, parse, r
 
 ORIGIN = "origin"
 TICKET_SUMMARY = "ticket-summary"
-RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk")
+RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk", "Checked")
 
-_RUN_LINE = re.compile(r"(?:Estimate|Split|Split cap|Base|Branch|Resource risk|Stacked on `?[a-z0-9-]+`?):")
+_RUN_LINE = re.compile("(?:" + "|".join(re.escape(name) for name in RUN_LINES if name != "Stacked on")
+                       + r"|Stacked on `?[a-z0-9-]+`?):")
+_CHECKED = re.compile(r"Checked: .+; command: `[^`]+`; at \S+")
 _SETTLED_HEADING = re.compile(r"^##[ \t]+settled(?:[ \t]+\(.*\))?[ \t]*$", re.MULTILINE | re.IGNORECASE)
 _NEXT_HEADING = re.compile(r"^#{1,2}[ \t]", re.MULTILINE)
 _BULLET = re.compile(r"^[-*][ \t]+")
 _SOURCE = re.compile(r"\bSource:[ \t]*\S")
+_SCOPE = re.compile(r"\bScope:[ \t]*\S")
 _URL = re.compile(r"https?://\S")
 _REFERENCE_KIND = re.compile(r"(?:Pattern|None|Not applicable):[ \t]*\S")
 
@@ -75,7 +78,13 @@ def check_body(text: str) -> None:
         if not _RUN_LINE.match(item):
             raise HandoffError(f'handoff is in the old form: "## Settled" holds "{item[:60]}", which is not a run line '
                                f'({", ".join(RUN_LINES)}); put a decision the user stated under "## Decisions" with '
-                               '"Source:", any other under "## Proposals" with "Reason:"')
+                               '"Scope:" and "Source:", any other under "## Proposals" with "Reason:"')
+        if item.startswith("Checked:") and not _CHECKED.match(item):
+            raise HandoffError(f'"## Settled" line "{item[:60]}" needs "; command: `<command>`; at <ISO time>"')
+    for item in _items(text, "Decisions") or ():
+        if _SOURCE.search(item) and not _SCOPE.search(item):
+            raise HandoffError('"## Decisions" item has "Source:" but no "Scope:" line; name the work the decision '
+                               'was made for')
     reference = _items(text, "Reference")
     if reference is None:
         raise HandoffError('handoff has no "## Reference" section: give "Pattern: <name>, <URL>" with "Unchanged:" '
@@ -84,7 +93,7 @@ def check_body(text: str) -> None:
     if not any(_REFERENCE_KIND.match(item) for item in reference):
         raise HandoffError('"## Reference" has no "Pattern:", "None:" or "Not applicable:" line with text')
     for item in reference:
-        if item.startswith("Pattern:") and not _URL.search(item):
+        if item.startswith(("Pattern:", "Method:")) and not _URL.search(item):
             raise HandoffError(f'"## Reference" line "{item[:60]}" has no URL')
     for label in ("Unchanged:", "Differs:"):
         if (any(item.startswith("Pattern:") for item in reference)

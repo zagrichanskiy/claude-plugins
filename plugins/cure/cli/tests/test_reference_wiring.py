@@ -48,10 +48,12 @@ def test_caller_starts_the_check_with_the_agent_tool(name):
     assert "cure:reference-check" in text and "`Agent` tool" in text
 
 
-def test_dispatcher_may_start_only_the_reference_check_agent():
+def test_dispatcher_may_start_only_the_check_and_the_two_brief_reviewers():
     line = next(line for line in read("agents/dispatcher.md").splitlines() if line.startswith("tools:"))
-    tools = line.removeprefix("tools:").replace(" ", "").split(",")
-    assert "Agent(cure:reference-check)" in tools and "Agent" not in tools
+    match = re.search(r"Agent\(([^)]*)\)", line)
+    assert match and match.group(1).replace(" ", "").split(",") == ["cure:reference-check", "cure:designer",
+                                                                    "cure:architect"]
+    assert not re.search(r"\bAgent\b(?!\()", line)
 
 
 def test_check_without_web_tools_returns_one_not_run_line():
@@ -123,7 +125,7 @@ def test_launch_check_runs_cure_job_by_name_and_waits_for_the_report(held):
 
 @pytest.mark.parametrize("name", ["knowledge/dispatcher/flows.md", "skills/goal/direct.md", "agents/dispatcher.md"])
 def test_caller_accepts_the_report_as_the_agent_call_result(name):
-    assert "returns the report itself" in " ".join(read(name).split())
+    assert re.search(r"returns (?:the|its) report itself", " ".join(read(name).split()))
 
 
 @pytest.mark.parametrize("name", ["skills/goal/rules.md", "agents/orchestrator.md", "skills/review-change/SKILL.md"])
@@ -151,3 +153,8 @@ def test_dispatcher_start_line_grants_no_web_tool(path):
 
 def test_dispatcher_checks_require_no_web_rule():
     assert "WebFetch" not in read("knowledge/dispatcher/checks.md")
+
+
+def test_dispatcher_never_runs_approve_by_user():
+    assert "Never run `cure-job approve --by user`: it is the user's own command." in " ".join(
+        read("agents/dispatcher.md").split())

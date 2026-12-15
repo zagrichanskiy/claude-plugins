@@ -46,7 +46,7 @@ def make_job(jobs, store, clock, repo=REPO, launched=True):
     job_id = jobs.new(handoff_text((repo,)), "x")
     if launched:
         store.goal_path(job_id).write_text("goal", encoding="utf-8")
-        jobs.approve(job_id)
+        jobs.approve(job_id, "user")
         jobs.launch(job_id)
     return job_id
 
@@ -299,11 +299,11 @@ def test_f10_launch_does_not_refuse_a_lower_id_job_on_the_repository_of_a_launch
     clock.now = datetime(2026, 10, 25, 1, 30, tzinfo=timezone(timedelta(hours=3)))
     first = jobs.new(handoff_text((repo,)), "x")
     store.goal_path(first).write_text("goal", encoding="utf-8")
-    jobs.approve(first)
+    jobs.approve(first, "user")
     jobs.launch(first)
     clock.now = datetime(2026, 10, 25, 1, 10, tzinfo=timezone(timedelta(hours=2)))
     second = jobs.new(handoff_text((repo,)), "y")
     assert second < first
     store.goal_path(second).write_text("goal", encoding="utf-8")
-    jobs.approve(second)
+    jobs.approve(second, "user")
     jobs.launch(second)

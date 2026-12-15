@@ -34,23 +34,23 @@ Ask every open question before writing the file, in one round, as the mode file 
   readings that produce different work.
 - A question is a choice that changes behaviour the user would see, or a place where the source
   (conversation, handoff, design document) is silent or contradictory on such a choice. Never decide
-  it silently.
+  it silently. A job run settles it as `job.md` "Questions" states; a direct run asks it.
 - Check each wording, example and name that Settled prescribes against the target document's
   definitions and the repository's conventions. A conflict is a question of this round in a direct
-  run and an `## Open` item in a job run.
+  run and a fork settled as `job.md` "Questions" states in a job run.
 - Launch check (subagent `cure:reference-check`, started with the `Agent` tool): it gets the
   outcome, the user's decisions and the reference, never the session's proposals. In a job run the
   dispatcher runs it and passes its report: run it no second time. A report whose `Reference check:`
   line says `not run: no web tool` is complete: never start the check again for it, and it forms no
   question and no `departure:` item. A direct run runs it itself (`direct.md`). Each of its
-  `departure:` lines is a question of this round (direct run) or an `## Open` item (job run) that no
-  policy, recommended option or auto-approval settles: the user answers it.
+  `departure:` lines is settled by its recommended option and recorded under Proposals
+  (`job.md` "Questions"; `direct.md`).
 - When the change makes a document or a caller in a repository outside the goal's repositories
-  stale: in a job run the repository is an `## Open` item (including it needs the handoff's
-  `repos` to list it); in a direct run it is a question of this round.
+  stale: in a job run the repository is a fork settled as `job.md` "Questions" states (including it
+  needs the handoff's `repos` to list it); in a direct run it is a question of this round.
 - When the goal creates a ticket, read the fields the project requires at creation from the
   workspace `CLAUDE.md` or the file it names, as `tracker.md` reads instance facts. When no source
-  states them, the gap is a question (direct run) or an `## Open` item (job run).
+  states them, the gap is a question (direct run) or a fork settled as `job.md` "Questions" states (job run).
 - A mechanical choice that the code or conventions determine is decided and recorded as an
   assumption. A fork whose options differ in nothing the user would see takes the recommended option,
   recorded as the mode file says.
@@ -71,18 +71,20 @@ Then write the file where the mode file says.
 - Reference the repository's `CLAUDE.md`, code and recipes by file name; do not summarise them. Hold
   outright the decisions taken in conversation and the reasoning that would be re-litigated.
 - Keep the file short: it is the condition, not a design document.
+- Record what and why, never the form of code, tests or CI (`skills/dispatch/fields.md` "Form"). The
+  design step decides form; `designer` judges it.
 - Measure the file with `wc -c <file>` after writing and report the count.
 - Carry every work item inline, by id and text; never point at a note by `file:line`.
 - Keep rejected options out of the file.
 - Light and Full: set a token budget per role, not one number for all, and split work items so that
   one agent fits in its role's budget. For rounds 2..N take a fresh, narrow reviewer.
 - A repository outside the goal's repositories whose document or caller the change makes stale goes
-  out of scope only when the answer to its `## Open` item or question keeps it out. Settled then
+  out of scope only when its settlement (job run) or the answer to its question (direct run) keeps it out. Settled then
   states it out of scope explicitly.
 - When the goal creates a ticket, put the values of the fields the project requires at creation in
   Settled.
-- Write `## Context` with four labelled blocks: `Decisions` (the user's; requirements; no reviewer
-  raises one), `Proposals` (the session's plan; a reviewer raises one that departs from standard
+- Write `## Context` with four labelled blocks: `Decisions` (the user's, each with its `Scope:`;
+  requirements; no reviewer raises one), `Proposals` (the session's plan; a reviewer raises one that departs from standard
   practice), `Reference` (the handoff's lines, verbatim) and `Settled` (facts and run lines, and
   the `Reference check:` line). State each earlier decision that binds the change under
   Decisions. The orchestrator copies them into author, fix and review briefs
@@ -97,7 +99,7 @@ Then write the file where the mode file says.
 
 <Where the work happens. Then the blocks `Decisions:`, `Proposals:`, `Reference:`, `Settled:` (facts and run lines).>
 
-<Job mode only, after Settled: `## Open`, one `- ` item per fork (see `job.md` "Questions").>
+<Job mode only, after Settled: `## Open`, one `- ` item per blocker (see `job.md` "Questions").>
 
 ## Tools
 
@@ -140,12 +142,11 @@ N+1. `ls -l --time-style=full-iso <repo>/.notes/*backlog*.md` shows no file with
 
 - Tier: <Solo, Light or Full>. <Agent plan: steps, agents, parallel work, advisor.>
 - Stops: this goal overrides the user's "run one step and stop" rule; it stops only at its exits.
-- Permission mode: <the mode the user chose in the leave-auto-mode question; omit otherwise>.
+- Permission mode: <a mode the user stated for this goal; omit otherwise>.
 - Waiting: <job mode: the mode file's Waiting line. Direct mode: takes the `waiting:` exit of direct.md>.
 ```
 
-Write the Permission mode line only when the user chose a mode in the
-leave-auto-mode question (job runs: the caller passes the mode).
+Write the Permission mode line only when the user stated a mode (job runs: the caller passes it).
 
 ## The retrospective
 

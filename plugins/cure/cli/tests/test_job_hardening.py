@@ -159,11 +159,11 @@ def test_worker_rules_allow_finish_claim_and_release_for_their_own_job_only(tmp_
     assert "job-b" not in rules
 
 
-def test_launch_of_an_unapproved_job_names_the_approve_command_with_by_user(h, tmp_path, capsys):
+def test_launch_of_an_unapproved_job_names_the_approve_command_with_by_auto(h, tmp_path, capsys):
     job_id = h.new(tmp_path)
     (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
     assert h.run("launch", job_id) == 1
-    assert f"cure-job approve {job_id} --by user" in capsys.readouterr().err
+    assert f"cure-job approve {job_id} --by auto" in capsys.readouterr().err
 
 
 # --- approve and the open count ---------------------------------------------------------------------

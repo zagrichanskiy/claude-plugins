@@ -13,7 +13,7 @@ after: <job id of the predecessor; omit when the job has none; part k of a split
 
 ## Decisions
 
-- A decision the user stated. Source: "the user's words", or the ticket, the user's message of <date>, or <path> §<section>. Omit the section when there are none.
+- A decision the user stated. Scope: <the work it was made for>. Source: "the user's words" (who, date), or the ticket, or <path> §<section> with the words it quotes. Omit the section when there are none.
 
 ## Proposals
 
@@ -21,15 +21,17 @@ after: <job id of the predecessor; omit when the job has none; part k of a split
 
 ## Reference
 
-- Pattern: <the reference implementation or documented pattern>, <URL>
-- Unchanged: <what the change takes from it as it is>
-- Differs: <what differs>. Reason: <why>
-- Alternatives to the three lines above: `None: <where the reference was looked for>`, or for a small change `Not applicable: <reason>`.
+- Pattern: <kind>: <the reference implementation or documented pattern>, <URL>
+- Unchanged: <kind>: <what the change takes from it as it is>
+- Differs: <kind>: <what differs>. Reason: <why>
+- Method: <the tool, rule or effect>; <source URL>. One per tool, selection rule or side effect; omit when the job reads from no system.
+- One group per artifact kind the job changes (configuration, code, tests, CI, documents). For a kind with no reference: `None: <kind>: <where it was looked for>`. A small change: `Not applicable: <reason>`, once.
 
 ## Settled
 
 - Resource risk: <resource>: <the user's words>. Omit when the user said nothing.
 - Branch: <why this branch>. Omit for other work.
+- Checked: <fact>; command: `<read-only command>`; at <ISO time>. Omit when the work relies on no live state.
 - Estimate: ~N changed lines (N counts the lines this job changes, without an existing branch diff). A job with several repositories has one line per repository: "Estimate: ~N changed lines in <repo>". A split part also has "Split: part k of n".
 
 ## Work
@@ -51,4 +53,4 @@ after: <job id of the predecessor; omit when the job has none; part k of a split
 
 ## Open
 
-- A question only the user can answer, with the options and the consequence of each.
+- A blocker only the user can clear, as `skills/goal/rules.md` "Asking" lists them, with the options and the consequence of each. Omit the section when there are none.

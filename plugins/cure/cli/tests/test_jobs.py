@@ -63,7 +63,7 @@ def new_job(jobs, clock, slug="x", repos=(REPO,), device="none", approved=False,
     if goal or approved:
         jobs.store.goal_path(job_id).write_text("goal", encoding="utf-8")
     if approved:
-        jobs.approve(job_id)
+        jobs.approve(job_id, "user")
     return job_id
 
 
@@ -196,7 +196,7 @@ def tiered_job(jobs, clock, tier_line):
     clock.advance(timedelta(minutes=1))
     job_id = jobs.new(handoff_text((REPO,), "none"), "x")
     jobs.store.goal_path(job_id).write_text(f"# Goal\n\n## Rules\n\n{tier_line}\n", encoding="utf-8")
-    jobs.approve(job_id)
+    jobs.approve(job_id, "user")
     return job_id
 
 
