@@ -18,7 +18,7 @@ from .errors import SlotError
 from .events import (Claim, SessionEnded, SessionsRemoved, SessionStarted, SessionStopped, WorktreeOpened,
                      CheckoutStarted)
 from .job import JobRecord
-from .kinds import KINDS, End, SessionKind, StartContext, settings_arguments
+from .kinds import KINDS, End, JobDirectories, SessionKind, StartContext, settings_arguments
 from .sessions import listed_live
 from .state import phase_of
 from .store import JobStore
@@ -39,6 +39,11 @@ class Stopped(NamedTuple):
     session: str
     #: False when the session was already not live and nothing was stopped.
     was_live: bool
+
+
+def _slot_checkout(path: Path, workspace: Path, repo: str) -> Path:
+    """The place in the slot ``path`` of ``repo``, a path of ``workspace``."""
+    return path / os.path.relpath(os.path.abspath(repo), workspace)
 
 
 class SessionRunner:
@@ -73,11 +78,13 @@ class SessionRunner:
         ctx = StartContext(record, self.store, self.plugin_root, operation, n, name, inputs)
         prompt = kind.prepare(ctx)
         agent = kind.agent(ctx)
-        cwd = str(self._directory(record))
+        directories = self._directories(record)
+        cwd = directories.session
         defaults = [found for repo in dict.fromkeys([cwd, *record.handoff.repos])
                     if (found := worktree.git.default_branch(repo)) is not None]
         arguments = [*(["--agent", agent] if agent is not None else []),
-                     *settings_arguments(kind, ctx, self.allow_rules, defaults), *kind.default_args, *claude_args]
+                     *settings_arguments(kind, ctx, directories, self.allow_rules, defaults),
+                     *kind.default_args, *claude_args]
         trust.mark_trusted(cwd)
         in_worktree = record.worktree_root is None and slot.find_workspace(record.handoff.repos[0]) is None
         if continuation is not None:
@@ -130,17 +137,22 @@ class SessionRunner:
             raise ClaudeOutcomeUnknown(f"{unknown}; recorded as {kind.name} session {n}, {name}") from unknown
         return name
 
-    def _directory(self, record: JobRecord) -> Path:
-        """The directory of the first repository in the job's slot when it is in a ``repo`` tool workspace, else
-        in its worktree. The first session of a job readies its slot and checks out the job's branch there."""
+    def _directories(self, record: JobRecord) -> JobDirectories:
+        """The job's directories: in its slot when the first repository is in a ``repo`` tool workspace, else in its
+        worktrees. The first session of a job readies its slot and checks out the job's branch there. A repository
+        outside the workspace has no checkout in the slot."""
         repos = record.handoff.repos
         workspace = slot.find_workspace(repos[0])
         if workspace is None:
-            return self._worktree(record)
+            session = self._worktree(record)
+            worktrees = worktree.paths(self._root(record), repos, record.id).values()
+            return JobDirectories(str(session), tuple(str(path) for path in worktrees), repos)
         path = self._take_slot(record)
         if not record.sessions:
             self._open_slot(record, workspace, path)
-        return path / os.path.relpath(os.path.abspath(repos[0]), workspace)
+        checkouts = tuple(str(_slot_checkout(path, workspace, repo)) for repo in repos
+                          if Path(os.path.abspath(repo)).is_relative_to(workspace))
+        return JobDirectories(checkouts[0], checkouts, repos)
 
     def _take_slot(self, record: JobRecord) -> Path:
         """The job's slot. A job without one claims the lowest numbered slot no open job holds."""
@@ -179,7 +191,7 @@ class SessionRunner:
         if branch is not None:
             slot.start_branches(workspace, path, record.handoff.repos, branch, after)
         for repo in worktree.firsts(record.handoff.repos).values():
-            commit = worktree.git.head(path / os.path.relpath(os.path.abspath(repo), workspace))
+            commit = worktree.git.head(_slot_checkout(path, workspace, repo))
             self.store.append_event(record.id, CheckoutStarted(repo, commit))
 
     def _worktree(self, record: JobRecord) -> Path:

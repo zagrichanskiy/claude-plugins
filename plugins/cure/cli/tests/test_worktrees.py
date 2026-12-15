@@ -1,6 +1,7 @@
 """Issue 119: every job runs in its own git worktree under ``worktree.root``."""
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from cure_job.errors import ClaudeError
 from cure_job.config import DEFAULTS
 from tests.test_approve import DONE_RESULT, NEEDS_INPUT_RESULT, rows
 from tests.test_cli import Harness
+from tests.test_job_rules import matches, settings_of
 from tests.test_config import configure
 
 
@@ -244,6 +246,60 @@ def test_an_after_job_without_a_predecessor_branch_starts_from_the_predecessor_w
     (h.root / "jobs" / pred / "result.md").write_text(DONE_RESULT, encoding="utf-8")
     launch(h, tmp_path, [repo], slug="b", after=pred)
     assert git(session_cwd(h), "rev-parse", "HEAD") == head != git(repo, "rev-parse", "main")
+
+
+def permissions_of(h, job_id, command) -> dict:
+    if command == "launch":
+        return settings_of(h.claude.started[-1][3])["permissions"]
+    (h.root / "jobs" / job_id / "result.md").write_text(NEEDS_INPUT_RESULT, encoding="utf-8")
+    h.claude.statuses[job_id] = SessionStatus.IDLE
+    assert h.run("resume", job_id) == 0
+    return settings_of(h.claude.resumed[-1][4])["permissions"]
+
+
+def assert_job_rules_cover(permissions, directory):
+    assert matches(f"git -C {directory} commit -m x", permissions["allow"])
+    assert matches(f"git -C {directory} -c core.pager=x log", permissions["deny"])
+
+
+@pytest.mark.parametrize("command", ["launch", "resume"])
+def test_the_rules_cover_a_symlinked_worktree_root_in_both_spellings_and_a_root_with_rule_characters(
+        h, tmp_path, repo, command):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "w:=,%ф"
+    link.symlink_to(real)
+    assert os.path.realpath(link) != str(link)
+    configure(h, {"worktree": {"root": str(link)}})
+    job_id = launch(h, tmp_path, [repo], branch="feat-a")
+    permissions = permissions_of(h, job_id, command)
+    for root in (link, real):
+        assert_job_rules_cover(permissions, root / "video-core" / job_id)
+
+
+@pytest.mark.parametrize("command", ["launch", "resume"])
+def test_the_rules_cover_the_session_subdirectory_and_the_toplevel_worktree(h, tmp_path, repo, worktrees, command):
+    (repo / "sub").mkdir()
+    (repo / "sub" / "f").write_text("x", encoding="utf-8")
+    git(repo, "add", "sub")
+    git(repo, "commit", "-q", "-m", "sub")
+    job_id = launch(h, tmp_path, [repo / "sub"], branch="feat-a")
+    top = worktrees / "video-core" / job_id
+    assert session_cwd(h) == top / "sub"
+    permissions = permissions_of(h, job_id, command)
+    assert_job_rules_cover(permissions, top / "sub")
+    assert_job_rules_cover(permissions, top)
+
+
+def test_a_resume_covers_the_worktrees_of_the_root_recorded_at_launch_after_the_configured_root_moves(
+        h, tmp_path, repo, worktrees):
+    other = make_repo(tmp_path / "src", "meta-layer")
+    job_id = launch(h, tmp_path, [other, repo], branch="feat-a")
+    configure(h, {"worktree": {"root": str(tmp_path / "moved")}})
+    permissions = permissions_of(h, job_id, "resume")
+    for name in ("meta-layer", "video-core"):
+        assert_job_rules_cover(permissions, worktrees / name / job_id)
+    assert not matches(f"git -C {tmp_path / 'moved' / 'video-core' / job_id} commit -m x", permissions["allow"])
 
 
 def finished(h, tmp_path, repo, slug="x", branch="feat-a") -> tuple[str, Path]:

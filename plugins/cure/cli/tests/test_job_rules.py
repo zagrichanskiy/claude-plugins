@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import json
-from fnmatch import fnmatchcase
+import re
+from pathlib import Path
 
 import pytest
 
@@ -10,8 +11,8 @@ from cure_job import worktree
 from cure_job.claude import SessionStatus
 from cure_job.cli import Cli
 from cure_job.config import validate
-from cure_job.kinds import job_rules
-from tests.builders import settings_args
+from cure_job.kinds import JobDirectories, job_rules
+from tests.builders import settings_args, worktree_directories
 from tests.test_cli import Harness
 
 BRANCH = "feature/video-core"
@@ -19,9 +20,23 @@ EXTRA = "Bash(devicectl *)"
 NEEDS_INPUT = "---\nstatus: needs-input\nquestion: q\n---\n"
 
 
+def covers(command: str, rule: str) -> bool:
+    """Claude Code's Bash rule semantics: ``*`` matches any text, spaces included. A final `` *`` also matches the
+    bare command when it is the rule's only ``*``, and a sole final ``:*`` is the same as `` *``. A final ``:*``
+    after an earlier ``*`` is a literal prefix."""
+    head = rule[:-2]
+    if rule.endswith(":*"):
+        if "*" in head:
+            return command.startswith(head)
+        rule = f"{head} *"
+    if rule.endswith(" *") and "*" not in head:
+        return command == head or command.startswith(f"{head} ")
+    pattern = ".*".join(re.escape(part) for part in rule.split("*"))
+    return re.fullmatch(pattern, command, re.DOTALL) is not None
+
+
 def matches(command: str, rules: list[str]) -> bool:
-    """Whether a rule of the form ``Bash(<glob>)`` covers ``command``."""
-    return any(fnmatchcase(command, rule[len("Bash("):-1]) for rule in rules if rule.startswith("Bash("))
+    return any(covers(command, rule[len("Bash("):-1]) for rule in rules if rule.startswith("Bash("))
 
 
 def settings_of(argv) -> dict:
@@ -42,7 +57,7 @@ def h(root):
                                      f"git -C /w/repo push origin HEAD:{BRANCH}", "gh pr create --draft",
                                      "gh api repos/a/b/pulls", "bitbake core-image-minimal", "devicectl list"])
 def test_a_job_carries_the_allow_rules_its_work_needs(command):
-    allow, _ = job_rules(BRANCH, [EXTRA])
+    allow, _ = job_rules(BRANCH, [EXTRA], work=("/w/repo",))
     assert matches(command, allow)
 
 
@@ -63,7 +78,7 @@ def test_the_build_environment_commands_are_allowed(command):
 @pytest.mark.parametrize("command", [
     f"git push --force origin {BRANCH}", f"git push -f origin {BRANCH}", f"git push origin +{BRANCH}",
     f"git push origin {BRANCH} --delete",
-    f"git push origin :{BRANCH}", f"git -C /w/repo push -f origin {BRANCH}",
+    f"git -C /w/repo push -f origin {BRANCH}", "git push origin :main", "git -C /w/repo push origin :master",
     "git push origin main", "git push origin master", "git push origin HEAD:main", "git push origin HEAD:release",
     "gh repo delete acme/video-core", "gh repo delete", "gh api -X DELETE repos/a/b", "gh api repos/a/b --method=DELETE",
     "gh api -X=DELETE repos/o/r", "gh api -X PATCH repos/o/r/git/refs/heads/main",
@@ -98,7 +113,7 @@ def test_a_push_of_main_is_denied_even_when_the_job_branch_is_main():
 
 
 def test_a_branch_push_with_a_lease_is_allowed_with_the_option_before_or_after_the_ref():
-    allow, deny = job_rules(BRANCH)
+    allow, deny = job_rules(BRANCH, work=("/r",))
     for command in (f"git push --force-with-lease origin {BRANCH}", f"git push origin {BRANCH} --force-with-lease",
                     f"git -C /r push -u origin {BRANCH}"):
         assert matches(command, allow) and not matches(command, deny)
@@ -158,12 +173,178 @@ def test_launch_and_resume_pass_the_job_rule_set_and_the_configured_rules(h, tmp
         argv = h.claude.resumed[0][4]
     else:
         argv = h.claude.started[0][3]
-    assert tuple(argv[argv.index("--settings"):][:2]) == settings_args(job_id, branch=BRANCH, allow_rules=(EXTRA,))
+    expected = settings_args(job_id, branch=BRANCH, allow_rules=(EXTRA,),
+                             directories=worktree_directories(tmp_path / "home", job_id))
+    assert tuple(argv[argv.index("--settings"):][:2]) == expected
     permissions = settings_of(argv)["permissions"]
     for rule in (f"Bash(git push * {BRANCH})", "Bash(gh pr create *)", "Bash(gh api *)", "Bash(bitbake *)", EXTRA):
         assert rule in permissions["allow"]
     assert "Bash(gh repo delete *)" in permissions["deny"]
     assert not matches(f"git push origin {BRANCH}", permissions["deny"])
+
+
+WORK = "/w/job"
+OTHER_WORK = "/w/job2"
+READ = "/u/repo"
+GIT_COMMANDS = ("fetch", "checkout", "switch", "branch", "add", "commit", "rebase", "status", "diff", "log", "show",
+                "rev-parse", "merge-base", "range-diff")
+READ_COMMANDS = ("status", "diff", "log", "show", "rev-parse", "merge-base", "range-diff")
+WRITE_COMMANDS = ("fetch", "checkout", "switch", "branch", "add", "commit", "rebase")
+
+
+@pytest.mark.parametrize("command, rule, expected", [
+    ("git push origin :x", "git push * :*", False),
+    ("git push * :x", "git push * :*", True),
+    ("git -C /r push origin :x", "git -C * push * :*", False),
+    ("git push origin :x", "git push * :x", True),
+    ("git push", "git push *", True),
+    ("git pushx", "git push *", False),
+    ("git push a b c", "git push *", True),
+    ("git -C /a b/c log", "git -C * log", True),
+    ("git log", "git log:*", True),
+    ("git log -p", "git log:*", True),
+    ("git log", "git log *", True),
+    ("git -C /a log", "git -C * log *", False),
+    ("git -C /a log -p", "git -C * log *", True),
+    ("lsof", "ls:*", False),
+    ("ls -l", "ls:*", True),
+    ("git a log", "git * log:*", False),
+    ("git * log -x", "git * log:*", True),
+])
+def test_the_matcher_follows_the_documented_rule_semantics(command, rule, expected):
+    assert covers(command, rule) is expected
+
+
+@pytest.mark.parametrize("command", [f"git -C {WORK} {name}{tail}" for name in GIT_COMMANDS for tail in ("", " -x")])
+def test_each_git_command_is_allowed_in_the_job_directory(command):
+    allow, _ = job_rules(BRANCH, work=(WORK,))
+    assert matches(command, allow)
+
+
+@pytest.mark.parametrize("command", [
+    f"git -C {WORK} -c core.pager=x log", f"git -C {OTHER_WORK} log", f"git -C {WORK}/sub log", "git -C /w log",
+    f"git -C {WORK} {WORK} log", f"git -C {READ} commit"])
+def test_a_git_command_with_a_config_option_or_another_directory_is_not_allowed(command):
+    allow, _ = job_rules(BRANCH, work=(WORK,), read=(READ,))
+    assert not matches(command, allow)
+
+
+@pytest.mark.parametrize("command", [
+    f"git -C {WORK} switch -c topic", f"git -C {WORK} switch -c topic --no-track origin/main",
+    f"git -C {WORK} switch -c topic --track origin/topic", f"git -C {WORK} commit -c HEAD", f"git -C {WORK} log -c",
+    "git -C /anywhere switch -c topic"])
+def test_a_switch_that_creates_a_branch_is_not_denied(command):
+    _, deny = job_rules(BRANCH, work=(WORK,))
+    assert not matches(command, deny)
+    if WORK in command:
+        allow, _ = job_rules(BRANCH, work=(WORK,))
+        assert matches(command, allow)
+
+
+@pytest.mark.parametrize("command", [
+    f"git -C {WORK} -c core.pager=x log", f"git -C {WORK} -c core.pager log", f"git -C {OTHER_WORK} -c core.pager=x log",
+    "git -C /anywhere -c core.pager=x log", f"git -C {WORK} -C /other -c a.b=c log", f"git -C {WORK} --no-pager -c a.b=c log",
+    "git -c core.pager=x log", "git --config-env=a.b=C log", f"git -C {WORK} --config-env=a.b=C log"])
+def test_a_config_override_after_git_c_is_denied_for_any_directory(command):
+    _, deny = job_rules(BRANCH, work=(WORK,))
+    assert matches(command, deny)
+
+
+@pytest.mark.parametrize("directory", ["/w/a*b", "/w/a)b", "/w/a b", "/w/a'b", "/w/a$b", "w/relative", ""])
+@pytest.mark.parametrize("kind", ["work", "read"])
+def test_a_directory_with_an_unsafe_character_yields_no_rule(directory, kind):
+    allow, deny = job_rules(BRANCH, **{kind: (directory,)})
+    baseline = job_rules(BRANCH)
+    assert (allow, deny) == baseline
+
+
+@pytest.mark.parametrize("kind", ["work", "read"])
+def test_a_config_override_given_as_a_shell_variable_is_denied_in_the_work_and_read_directories(kind):
+    _, deny = job_rules(BRANCH, **{kind: (READ,)})
+    assert matches(f'git -C {READ} -c "$X" fetch', deny)
+
+
+@pytest.mark.parametrize("directory", ["/w/a+b", "/w/a@b", "/w/a.b", "/w/a_b-c", "/w/a:b", "/w/a=b", "/w/a,b",
+                                       "/w/a%b", "/w/ф"])
+def test_a_directory_with_a_safe_punctuation_character_gets_rules(directory):
+    allow, _ = job_rules(BRANCH, work=(directory,))
+    assert matches(f"git -C {directory} status", allow)
+
+
+def test_a_repository_spelling_that_resolves_into_a_work_directory_is_not_a_read_directory(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    directories = JobDirectories(str(real), (), (str(link),))
+    assert directories.work == (str(real),)
+    assert directories.read == (str(link),)
+
+
+@pytest.mark.parametrize("branch", [None, BRANCH])
+def test_no_allow_rule_has_a_wildcard_before_the_git_subcommand_and_no_rule_ends_in_a_colon_star(branch):
+    allow, deny = job_rules(BRANCH if branch else None, [EXTRA], base="release", defaults=("develop",),
+                            work=(WORK, OTHER_WORK), read=(READ,))
+    for rule in allow:
+        words = rule[len("Bash("):-1].split()
+        if words[0] == "git":
+            head = words[:4] if words[1] == "-C" else words[:2]
+            assert "*" not in "".join(head), rule
+    assert not [rule for rule in allow + deny if rule.endswith(":*)")]
+
+
+def test_the_users_checkouts_get_only_the_read_rules():
+    allow, _ = job_rules(BRANCH, work=(WORK,), read=(READ,))
+    for name in READ_COMMANDS:
+        assert matches(f"git -C {READ} {name} -x", allow)
+    assert matches(f"git -C {READ} branch --show-current", allow)
+    for command in (f"git -C {READ} {name}" for name in WRITE_COMMANDS if name != "branch"):
+        assert not matches(command, allow)
+    for command in (f"git -C {READ} branch -D topic", f"git -C {READ} branch", f"git -C {READ} branch --show-current x",
+                    f"git -C {READ} push origin {BRANCH}"):
+        assert not matches(command, allow)
+
+
+def test_a_push_of_a_branch_other_than_the_job_branch_in_a_job_directory_is_not_allowed():
+    allow, _ = job_rules(BRANCH, work=(WORK,))
+    assert matches(f"git -C {WORK} push -u origin {BRANCH}", allow)
+    assert not matches(f"git -C {WORK} push origin other", allow)
+    assert not matches(f"git -C {WORK} push origin :other", allow)
+
+
+def launch_argv(h, job_id, command):
+    h.approve(job_id)
+    assert h.run("launch", job_id) == 0
+    if command == "launch":
+        return h.claude.started[0][3], h.claude.started[0][1]
+    (h.root / "jobs" / job_id / "result.md").write_text(NEEDS_INPUT, encoding="utf-8")
+    h.claude.statuses[job_id] = SessionStatus.IDLE
+    assert h.run("resume", job_id) == 0
+    return h.claude.resumed[0][4], h.claude.resumed[0][2]
+
+
+@pytest.mark.parametrize("command", ["launch", "resume"])
+@pytest.mark.parametrize("repos", [("/work/video-core",), ("/work/video-core", "/work/other")])
+def test_a_worktree_job_gets_work_rules_for_its_worktrees_and_read_rules_for_the_users_checkouts(
+        h, tmp_path, command, repos):
+    job_id = h.new(tmp_path, repos=repos, branch=BRANCH)
+    argv, cwd = launch_argv(h, job_id, command)
+    worktrees = [tmp_path / "home" / "dev" / "worktrees" / Path(repo).name / job_id for repo in repos]
+    assert cwd == str(worktrees[0])
+    permissions = settings_of(argv)["permissions"]
+    for path in worktrees:
+        assert matches(f"git -C {path} commit -m x", permissions["allow"])
+        assert matches(f"git -C {path} push origin {BRANCH}", permissions["allow"])
+        assert matches(f"git -C {path} -c core.pager=x log", permissions["deny"])
+        assert not matches(f"git -C {path} -c core.pager=x log", permissions["allow"])
+        assert not matches(f"git -C {path} switch -c topic", permissions["deny"])
+    for repo in repos:
+        assert matches(f"git -C {repo} log", permissions["allow"])
+        assert not matches(f"git -C {repo} commit -m x", permissions["allow"])
+        assert not matches(f"git -C {repo} push origin {BRANCH}", permissions["allow"])
+        assert matches(f'git -C {repo} -c "$X" fetch', permissions["deny"])
+    assert not matches("git -C /elsewhere log", permissions["allow"])
+    assert not [rule for rule in permissions["allow"] + permissions["deny"] if rule.endswith(":*)")]
 
 
 def test_a_handoff_base_is_denied_as_a_push_target(h, tmp_path):

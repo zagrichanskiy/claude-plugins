@@ -10,7 +10,7 @@ import pytest
 from cure_job.claude import ClaudeCli, Session, SessionStatus
 from cure_job.state import LAUNCH_GRACE
 from tests.conftest import FAKE_CLAUDE
-from tests.builders import settings_args
+from tests.builders import settings_args, worktree_directories
 from tests.fakes import fake_id
 from tests.test_review_round1 import Harness
 
@@ -61,7 +61,8 @@ def test_resume_continues_the_needs_input_session_as_the_next_run(h, tmp_path):
     goal = h.root / "jobs" / job_id / "goal.md"
     worktree = str(tmp_path / "home" / "dev" / "worktrees" / "video-core" / job_id)
     uuid = h.claude.uuids[session]
-    assert h.claude.resumed == [(session, uuid, worktree, f"/goal @{goal}", settings_args(job_id))]
+    settings = settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id))
+    assert h.claude.resumed == [(session, uuid, worktree, f"/goal @{goal}", settings)]
     assert len(h.claude.started) == 1 and h.claude.removed == []
     assert [entry["uuid"] for entry in launches(h, job_id)] == [uuid, uuid]
     assert [(entry["run"], entry["session"]) for entry in launches(h, job_id)] == [(1, session), (2, session)]
@@ -94,7 +95,8 @@ def test_resume_of_a_stopped_session_stops_nothing(h, tmp_path):
 def test_resume_passes_claude_arguments_after_double_dash(h, tmp_path):
     job_id, _ = needs_input(h, tmp_path)
     assert h.run("resume", job_id, "--", "--permission-mode", "auto") == 0
-    assert h.claude.resumed[0][4] == (*settings_args(job_id), "--permission-mode", "auto")
+    settings = settings_args(job_id, directories=worktree_directories(tmp_path / "home", job_id))
+    assert h.claude.resumed[0][4] == (*settings, "--permission-mode", "auto")
 
 
 def test_resume_of_a_gone_session_exits_one_and_changes_nothing(h, tmp_path, capsys):
