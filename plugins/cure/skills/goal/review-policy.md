@@ -68,7 +68,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   `git diff --no-index /dev/null <file>` for each untracked file. A resumed job repeats a round whose
   `round` call did not run.
 - A row binds every reviewer, in one wording used for rows only (the brief's `Decision log:` line,
-  `reviewer.md`, `core.md` "Job review rounds"): do not raise or reverse it, except a behaviour defect (a bug, a security
+  `reviewer.md`, `core.md` "REVIEW"): do not raise or reverse it, except a behaviour defect (a bug, a security
   hole or data loss) in a scenario the row did not consider; cite the row. A Decision of the goal has no
   such exception. Such a defect supersedes the row by a new row (`--supersedes`) that cites the old one. Any
   other finding that contradicts a row is dropped.
