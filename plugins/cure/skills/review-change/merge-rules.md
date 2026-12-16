@@ -45,7 +45,8 @@ a tag and does not gate the round.
   tagged with a severity: that call belongs to the agent that read the source.
 - List every `NITPICK` and every `enhancement` in the report, apart from the severity sections. The
   caller's fix step fixes them with each round's fixes; those of the last round go in one fix pass
-  that the tests and lint verify. `MUST-FIX` and `SHOULD-CONSIDER` stay in their section. State the tag next to each finding. A finding marked `beyond boundary` (a `low` of `security-expert`) is listed apart, is not a fix item and does not affect the verdict.
+  that the tests and lint verify. `MUST-FIX` and `SHOULD-CONSIDER` stay in their section. State the
+  tag next to each finding.
 
 ## Content rules
 
@@ -82,7 +83,7 @@ a tag and does not gate the round.
   session.
 - **Drop new non-defects in re-check rounds.** Only when the caller's brief carries a `Round:` line:
   drop a new finding (neither a finding of the previous round nor on a line that round's fixes
-  changed) that is not a behaviour defect (a bug, a security hole or data loss). It is not carried and not backlogged.
+  changed) that is not a behaviour defect. It is not carried and not backlogged.
 
 ## Delegating the merge
 

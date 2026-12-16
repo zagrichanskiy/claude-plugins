@@ -35,7 +35,7 @@ Before editing a line:
   goal rule or an agent prompt; an isolation or trust boundary; data deletion; a public interface),
   stop before writing and ask the caller for a consult (`designer` or `architect`). Continue without
   stopping when the work item already carries the consult's decision.
-- Implement what the work item states and nothing beside it. Change no file outside the brief's `Components:` (the version and lock files the work must touch are in it); report the need. Add no dependency `sizing.md` refuses. Under a fix brief, a grep hit
+- Implement what the work item states and nothing beside it. Under a fix brief, a grep hit
   that states the same fact counts as stated; report any other hit. Report an unrelated cleanup
   or a step the item does not ask for; leave it out of the diff. Keep every case, caller behaviour
   and cross-reference that the item does not change, and report each one you checked.

@@ -3,22 +3,20 @@
 ## Agent tier
 
 Choose by judgement from size and risk. A small change that is crucial (security, data loss, a
-public interface, hard to reverse) takes a higher tier. A goal that names a
-ticket is Light or Full.
+public interface, hard to reverse) takes a higher tier.
 
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, `reference-check` (the orchestrator starts it with the `Agent` tool) in a full review, retrospective. |
-| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md` and `designer` required (the orchestrator runs `reference-check` in a full review and passes its report), `verifier`, retrospective. |
+| Light | A modest change with contained risk | Implementer, `qa`, one reviewer and `designer` each round, `reference-check` (the orchestrator starts it with the `Agent` tool) in round 1, retrospective. |
+| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with `designer` required (the orchestrator runs `reference-check` in round 1 and passes its report), `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
-- Light has N review rounds (N: `review-policy.md`) and no live-verification gate. A repository's
-  `CLAUDE.md` may set a higher count; it replaces `reviews.Light` before the min (`review-policy.md`).
-- Read N once: `<plugin-root>/bin/cure-job config get reviews.<tier>`. Write N = min(`reviews.<tier>`, or the higher
-  Light count of the repository's `CLAUDE.md`, 3) into the goal; it is the `--limit` of a new review log.
-  Bounds of `reviews.<tier>`: Solo 0 (default 0), Light 1 to 3 (default 2), Full 2 to 3 (default 3). The CLI
-  rejects other values; the min caps a `CLAUDE.md` count at 3. Never copy a cap from a handoff or a design source. In a direct run the user's
+- Light has N review rounds (N = `reviews.Light`) and no live-verification gate. A repository's
+  `CLAUDE.md` may set a higher count; that count replaces N.
+- Read N once: `<plugin-root>/bin/cure-job config get reviews.<tier>`. Write the number into the goal.
+  Bounds: Solo 0 (default 0), Light at least 1 (default 2), Full at least 2 (default 3). The CLI
+  rejects other values. Never copy a cap from a handoff or a design source. In a direct run the user's
   own statement may set it.
 - A review round is one reviewer pass, as `rules.md` "Light and Full" defines. A work item with a
   fresh-reader check adds its passes, as `fresh-reader.md` defines.
@@ -27,8 +25,8 @@ ticket is Light or Full.
 
 | Tier | `<review cause>` |
 |---|---|
-| Light | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of review round <N> and their confirmation (N: `review-policy.md`) |
-| Full | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of a PR's review round <N> and their confirmation (N: `review-policy.md`) |
+| Light | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of review round <N> and their confirmation (N = `reviews.Light`, or the higher count the repository's `CLAUDE.md` sets) |
+| Full | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of a PR's review round <N> and their confirmation (N = `reviews.Full`) |
 | Solo | none |
 
 A Solo goal differs from the template:
@@ -54,13 +52,13 @@ A Solo goal differs from the template:
   writing agents that share a CLI or a file format get its command names, run semantics and format in
   both briefs; otherwise the docs agent runs after the CLI.
 - Review-then-fix split: round 1 produces a triaged fix list, not fixes. Fixes ship as small PRs per
-  component, each with at most N review rounds (N: `review-policy.md`). The cap counts per PR. A round
+  component, each with at most N review rounds (N = `reviews.Full`). The cap counts per PR. A round
   that ended on a failed test or check counts apart from a round spent on review findings. A
   `MUST-FIX` or `SHOULD-CONSIDER` open after the fixes of a PR's round N and their confirmation takes the failure exit; no round N+1
   starts. Rounds 2..N re-check only the previous round's fixes and findings and raise no new topic
-  except a behaviour defect (a bug, a security hole or data loss), which the job fixes. The orchestrator commits each round's fixes with
-  explicit paths, new files included, before the re-check. A pushed branch gets new commits only (`git.md`). The PR's rounds count across jobs
-  (`review-policy.md`).
+  except a behaviour defect, which the job fixes. The orchestrator commits each round's fixes with
+  explicit paths, new files included, before the re-check. Once the PR exists, a fix is squashed into
+  the job's latest commit.
 - Consultation: `designer` answers class-level questions, `architect` component-level ones. Record
   the answer before the implementer starts. A class flagged in 2 consecutive review rounds gets a
   `designer` consult before an implementer touches it again; round-1 triage and the PR's first
@@ -69,8 +67,8 @@ A Solo goal differs from the template:
   agent prompt), an isolation or trust boundary, data deletion, a public interface. After each
   consult, compare its line estimate plus the lines already changed with the split cap, as `rules.md`
   "Light and Full" states. The orchestrator never writes the class-level decision.
-- Review loop: done when no `MUST-FIX` or `SHOULD-CONSIDER` is open. The caller's fix step fixes every `NITPICK` and `enhancement`-tagged finding, except a finding
-  marked `beyond boundary`, with each round's fixes and writes no backlog
+- Review loop: done when no `MUST-FIX` or `SHOULD-CONSIDER` is open. The caller's fix step fixes
+  every `NITPICK` and `enhancement`-tagged finding with each round's fixes and writes no backlog
   file. Those of the last round are fixed in the single pass after the last round, which the tests
   and lint verify, with no further review round. A `SHOULD-CONSIDER`
   that needs only an owner decision on behaviour a fix introduced is asked before its round

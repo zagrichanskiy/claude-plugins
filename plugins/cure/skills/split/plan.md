@@ -20,5 +20,5 @@ Compare every part's size with the cap.
 | State | Action |
 |---|---|
 | Every part at or under the cap | Go to step 4. |
-| A part over the cap, first time | Re-cut once: move the last whole item of the part to the next part, or cut one feature by layer, or cut a layer by files. Delete the scratch branches and rebuild them. |
+| A part over the cap, first time | Re-cut once: move the last whole item of the part to the next part, or cut one feature by layer. Delete the scratch branches and rebuild them. |
 | A part over the cap after the re-cut, or one unit over the cap that cannot be cut (a caller left without its callee, tests that cannot move) | Stop with `<branch>` unchanged. The session deletes the scratch branches. A job adds a `Wn` row that names the overrun and delivers its single branch. |

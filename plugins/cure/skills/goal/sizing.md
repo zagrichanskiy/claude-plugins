@@ -7,12 +7,9 @@ re-run. A change past the split cap is split at the size check into stacked part
 Size never stops or fails a job.
 
 - Count changed lines per repository: insertions plus deletions of `git diff --shortstat <base commit>`
-  (work item 1's record; for a branch that took `update-branch`, the sum over its segments of the net
-  `git diff --numstat <segment start> <segment end>`: a segment runs from the base commit or a merge
-  commit to the next merge's first parent, or to `HEAD`), plus the lines of untracked files
+  (work item 1's record), plus the lines of untracked files
   (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`), excluding the paths of the
-  dirty-tree baseline. For each merge commit in the range, add the changed lines of
-  `git log --remerge-diff -1 <merge>`. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
+  dirty-tree baseline. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
 - In a Light or Full goal, record the cap in Settled at draft time: read
   `<plugin-root>/bin/cure-job config get split.limit` and write "Split cap: <limit> changed lines".
   The size check reads the cap from there.
@@ -25,15 +22,13 @@ Size never stops or fails a job.
   - A `designer` or `architect` consult estimates raw changed lines, without the reserve. The goal
     takes the larger of its raw estimate and the consult's.
   - Add a review reserve of 50% on top of that.
-  - The Settled line may end `, M files` (`Estimate: ~N changed lines, M files`; M from the consult).
-  - A dependency whose lock or generated files add more than 100 changed lines for one import is refused: the job finds another way or leaves it out, and reports it.
 - The test-author brief states a line budget, the test estimate, beside the list of behaviours to
   cover.
 - A goal with a test-author step has a work item between the implementer item and the test-author
   item. It measures the diff as above and prints the count.
 - The cut line divides a change into a delivered part and a rest. The goal writer plans it. Under
   `delivery: pr`, it rewords the ticket to the delivered part and opens a new ticket for the rest.
-  With no usable tracker it applies no cut. Each ticket has one PR per repository per part, and the PR does
+  With no usable tracker it applies no cut. Each ticket has one PR per repository, and the PR does
   not reference the split.
 - To size a goal from earlier ones, run `<plugin-root>/bin/cure-job stats --repo <repository
   directory name>` (the basename of the goal's first repository; median turns, tokens and lines per

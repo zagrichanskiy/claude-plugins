@@ -32,7 +32,7 @@ MAIN_WORK_SETTINGS = (
     '"Bash(/plugins/cure/bin/cure-job answered 261013-1000-video-core-a *)",'
     '"Bash(/plugins/cure/bin/cure-job await-answer 261013-1000-video-core-a)",'
     '"Bash(/plugins/cure/bin/cure-job config get *)","Bash(/plugins/cure/bin/cure-job list *)",'
-    '"Bash(/plugins/cure/bin/cure-job finish --help)","Bash(/plugins/cure/bin/cure-job review-log *)"]},"env":{"CURE_JOB_ID":"261013-1000-video-core-a"},'
+    '"Bash(/plugins/cure/bin/cure-job finish --help)"]},"env":{"CURE_JOB_ID":"261013-1000-video-core-a"},'
     '"crossSessionInbound":"accept"}'
 )
 DIRECTORIES = JobDirectories("/job/a", ("/job/a", "/job/b"), ("/user/a",))

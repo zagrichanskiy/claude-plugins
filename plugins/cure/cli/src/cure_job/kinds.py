@@ -128,7 +128,7 @@ JOB_COMMANDS = (*(f"git {command}" for command in _GIT),
                 ". oe-init-build-env")
 _PUSH_DENIED = ("git push", "git -C * push")
 #: Push options that force-update, delete or mirror remote branches, or pass options to remote hooks, as the
-#: word prefixes git accepts for them.
+#: word prefixes git accepts for them. ``--force`` is exact: shorter prefixes are ambiguous to git.
 _PUSH_DENIED_LONG = ("--force", "--m", "--al", "--b", "--de", "--pru", "--pu")
 #: Short options to deny, each alone or grouped after up to two of the harmless ``-v``, ``-q`` and ``-u``.
 _PUSH_DENIED_SHORT = ("f", "d", "o")
@@ -162,28 +162,22 @@ def job_rules(branch: str | None, extra: Sequence[str] = (), base: str | None = 
     Allowed: :data:`JOB_COMMANDS`, and a push of ``branch`` (as ``branch``, ``branch:branch`` or
     ``HEAD:branch``, options before or after it), or of any ref when the job names no branch; the ``git`` ones
     also as ``git -C <directory>`` for each directory of ``work``; the commands of :data:`_GIT_READ` and exactly
-    ``branch --show-current`` as ``git -C <directory>`` for each directory of ``read``; exactly
-    ``merge --no-edit origin/<name>``, also as ``git -C <directory>`` for each directory of ``work``, for ``base``
-    and each name of :data:`_DEFAULT_BRANCHES` and ``defaults``. A directory that :data:`_RULE_DIRECTORY` does not
-    match, or a name that :data:`_RULE_BRANCH` does not match, yields no rule.
+    ``branch --show-current`` as ``git -C <directory>`` for each directory of ``read``. A directory that
+    :data:`_RULE_DIRECTORY` does not match yields no rule.
     Denied: the global ``-c`` as ``git -c``, as ``git -C <directory> -c`` for each directory of ``work`` and ``read``,
     and as ``-c <section>.<key>=<value>`` after ``git -C`` with any path; ``--config-env``; an option of ``reset``,
     ``switch`` or ``checkout`` that :data:`_DISCARDING` or :data:`_DISCARDING_SHORT` lists, in any position after the
     command; a push with
-    ``--force`` in any form, a lease included, a ``+`` refspec, delete, mirror, ``--all``, ``--branches``, prune or a
-    push option, in the spellings of :data:`_PUSH_DENIED_LONG` and :data:`_PUSH_DENIED_SHORT`; a push that names
-    ``main``, ``master``, a name of ``defaults`` or ``base`` as a ref, ``base`` only when it differs from ``branch``;
-    ``gh repo delete``; a ``gh api`` call holding ``DELETE`` or ``delete`` or addressing the ref of one of those
-    names."""
+    ``--force`` without a lease, a ``+`` refspec, delete, mirror, ``--all``, ``--branches``, prune or a push option, in the
+    spellings of :data:`_PUSH_DENIED_LONG` and :data:`_PUSH_DENIED_SHORT`; a push that names ``main``, ``master``,
+    a name of ``defaults`` or ``base`` as a ref, ``base`` only when it differs from ``branch``; ``gh repo delete``; a
+    ``gh api`` call holding ``DELETE`` or ``delete`` or addressing the ref of one of those names."""
     work_git = [f"git -C {path}" for path in work if _RULE_DIRECTORY.fullmatch(path)]
     read_git = [f"git -C {path}" for path in read if _RULE_DIRECTORY.fullmatch(path)]
     commands = [*JOB_COMMANDS, *(f"{git} {command}" for git in work_git for command in _GIT),
                 *(f"{git} {command}" for git in read_git for command in _GIT_READ)]
     allow = [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
     allow += [f"Bash({git} branch --show-current)" for git in read_git]
-    merged = dict.fromkeys(name for name in (*([base] if base else []), *_DEFAULT_BRANCHES, *defaults)
-                           if _RULE_BRANCH.fullmatch(name))
-    allow += [f"Bash({git} merge --no-edit origin/{name})" for git in ("git", *work_git) for name in merged]
     if branch is None:
         allow += [f"Bash({git} push *)" for git in ("git", *work_git)]
     elif _RULE_BRANCH.fullmatch(branch):
@@ -198,7 +192,9 @@ def job_rules(branch: str | None, extra: Sequence[str] = (), base: str | None = 
     deny += [f"Bash({git} {command}{lead} {option}*)" for git in ("git", "git -C *") for lead in ("", " *")
              for command, options in discarding.items() for option in options]
     words = [*_PUSH_DENIED_LONG, *(f"-{group}{letter}" for letter in _PUSH_DENIED_SHORT for group in _SHORT_COMPANIONS)]
-    deny += [f"Bash({push}{lead} {word}*)" for push in _PUSH_DENIED for lead in ("", " *") for word in words]
+    deny += [f"Bash({push}{lead} {word}*)" for push in _PUSH_DENIED for lead in ("", " *") for word in words
+             if word != "--force"]
+    deny += [f"Bash({push}{lead} --force{tail})" for push in _PUSH_DENIED for lead in ("", " *") for tail in ("", " *")]
     deny += [f"Bash({push} * +*)" for push in _PUSH_DENIED]
     usable_base = base is not None and base != branch and _RULE_BRANCH.fullmatch(base)
     names = list(dict.fromkeys([*_DEFAULT_BRANCHES, *(name for name in defaults if _RULE_BRANCH.fullmatch(name)),
@@ -259,8 +255,7 @@ WORK = SessionKind(
     allow=("Bash({cure_job} finish {job_id} *)", "Bash({cure_job} claim {job_id} *)",
            "Bash({cure_job} release {job_id} *)", "Bash({cure_job} ask {job_id} *)",
            "Bash({cure_job} answered {job_id} *)", "Bash({cure_job} await-answer {job_id})",
-           "Bash({cure_job} config get *)", "Bash({cure_job} list *)", "Bash({cure_job} finish --help)",
-           "Bash({cure_job} review-log *)"),
+           "Bash({cure_job} config get *)", "Bash({cure_job} list *)", "Bash({cure_job} finish --help)"),
     start_states=frozenset({State.APPROVED, State.LOST, State.NEEDS_INPUT}),
     start_guards=(approved_first, after_satisfied, state_in_start_states, kept_session_not_live, goal_exists,
                   no_invalid_job),

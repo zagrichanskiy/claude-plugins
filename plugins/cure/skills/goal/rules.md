@@ -21,8 +21,6 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   - a `Checked:` line: run its command again. When the output differs, record both, use the new
     fact and settle what it changes as "Asking" states. Briefs carry the re-checked value from the
     ledger in place of the line.
-  - `Components:` and `Threat model:` state scope and are not checked as facts (`review-policy.md` "Boundary").
-  - the review budget: `review-log status` (`review-policy.md` "Review log"); the gate sequence is `review-policy.md` "Review log" "Budget gate".
 - Work item 1 runs each done-when check on the base. It must fail there. A check marked "holds on the
   base" in the goal keeps the mark on its ledger line (Solo: the transcript). An unmarked check that
   passes on the base is a question before any change.
@@ -38,22 +36,17 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   predecessor's commits.
 - Predecessor PR as base: when the base is the branch of an open predecessor PR, item 1 records that
   PR's state (`gh pr view`). When that PR merged before or during the run, the job rebases its
-  branch with `git rebase --onto origin/<default branch> <old base tip>` and continues (a branch not
-  yet pushed; a pushed branch runs the `update-branch` operation with `origin/<default branch>` after the `pr-edit` retarget).
+  branch with `git rebase --onto origin/<default branch> <old base tip>` and continues.
   `<old base tip>` is the fork point item 1 recorded. The rebase makes `origin/<default branch>`
   the base: `<base-ref>` becomes that commit, and an existing PR is retargeted with the `pr-edit`
   operation (`-f base=<default branch>`). The session runs the rebase with the `rebase`
   operation.
 - Refetch: the job fetches again before each push and each PR step, not before builds or commits.
-  The base moved when `git merge-base --is-ancestor origin/<base> HEAD` fails. Then the session rebases a
-  branch not yet pushed and with no logged round (`rounds_used` 0 in `review-log status --json`) onto it and the
-  rebase checks run; a pushed branch, or a branch with a logged round, takes the `update-branch`
-  operation (`git.md`). The recorded base commit stays the commit the job started on;
-  `update-branch` never changes it. When the predecessor PR
+  When the base moved, the session rebases onto it and the rebase checks run. When the predecessor PR
   merged, the rule above applies. When the predecessor PR closed without merging, the job's PR
   closed or merged, or another writer moved the job branch on origin, it is a question as "Asking"
   states.
-- Rebase checks: the session never rebases a branch with a logged round. It runs every rebase with the recorded fork point as `<upstream>` and
+- Rebase checks: the session runs every rebase with the recorded fork point as `<upstream>` and
   `--exec '<lint and test command>'`, so each rebased commit is checked. After the rebase the
   fork point is the new base tip and the recorded base commit is the commit the rebase made from
   it (the new base tip when the base commit equalled the fork point). When the `--exec` command
@@ -61,7 +54,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   stages the paths, amends and runs `git rebase --continue`. On a conflict the session stops
   without `--abort`; the author agent edits the files and keeps the newer side's explanatory
   comments; the session stages those paths and runs `git rebase --continue`. The firmware build
-  runs on the tip only. A pushed branch is never rebased (`git.md`).
+  runs on the tip only. A push after a rebase of a
+  pushed branch uses `--force-with-lease`.
 - Work item 1 records one base commit per repository, the commit the job started on, in the ledger
   (Solo: the transcript). For a branch that exists on run 1 (locally, else as `origin/<branch>`) it is
   `git -C <repo> rev-parse <branch>` (else `origin/<branch>`). Otherwise it is
@@ -132,8 +126,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   `gh pr edit` without these fail on the Projects (classic) deprecation.
 - Besides the files of its work items (in its worktree or slot), `.notes/` and the retrospective, a
   job and its agents write only in their own temporary directories, device directories and
-  memory directories. They write to no shared path and to no user file such as
-  `~/.ssh/known_hosts`.
+  memory directories. They write to no shared path and to no user file such as `~/.ssh/known_hosts`.
 - The session runs every git write and pull request itself, as `<plugin-root>/skills/goal/git.md`
   states; read it before the first git write and again after a compaction. Stage with explicit
   paths; never `git add -A` or `git add .`.
@@ -198,9 +191,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Commit every deleted path with the `commit` operation. Leave a path out only when `git status`
   shows its deletion already staged.
 - Pass agents paths and ids. Ask for findings only.
-- After every writing agent, count the changed lines per repository as `sizing.md` states,
-  record each count in the ledger, and check the changed paths against `Components:` and report any
-  path outside it, leaving it out of the commit and saving and restoring a tracked one (`review-policy.md` "Boundary"). Each brief to a writing agent states its line budget: the work
+- After every writing agent, count the changed lines per repository as `sizing.md` states, and
+  record each count in the ledger. Each brief to a writing agent states its line budget: the work
   item's share of the larger of the goal's estimate and the consult's. An agent that passes it
   finishes its item and reports its count; the orchestrator records it and continues. The
   test-author's budget is the test estimate of `sizing.md`.
@@ -211,44 +203,42 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   estimated or measured, takes the failure exit or the `needs-input` exit.
 - Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
   it. Read it again after a compaction before the item ends.
-- Review fixes: commit each round's fixes as a new commit after the round's `through` commit (the `commit` operation, explicit paths; `review-policy.md` "Review log"); never amend or squash a commit a round names, never force-push a pushed branch (`git.md`). Every `MUST-FIX` and `SHOULD-CONSIDER` is still fixed.
+- Review fixes: once the PR exists, squash each fix into the job's latest commit
+  (the `amend` operation, explicit paths). No separate fix
+  commit. After amending a pushed commit, the next push uses the `push` operation with
+  `--force-with-lease`. Every `MUST-FIX` and `SHOULD-CONSIDER` is still fixed.
 - Full: run `test-author` only for a behaviour change that has no test.
-- Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
-- Review round: one reviewer pass, the same unit for every tier. N is the review log's
-  `limit` (`review-policy.md`); round numbers continue from `rounds_used`. The first round of a PR is a
-  full review of its whole change (`review-policy.md` "Roster"). Every round dispatches `designer` beside the tier's reviewer, over
-  every changed file, tests and CI workflow files included; the orchestrator runs
-  `review-change` with `--with designer` and the `Roster:` line of `review-policy.md`; in a round
-  with a `Round:` line the orchestrator also passes the agents of "Roster" rounds 2..N as the list. A reviewer is satisfied when none of its `MUST-FIX` or
+- Review round: one reviewer pass, the same unit for every tier. The goal states N, the round limit
+  (N = `reviews.<tier>`). Round 1 reviews the diff. Every round dispatches `designer` beside the tier's reviewer, over
+  every changed file, tests and CI workflow files included; in Full the orchestrator runs
+  `review-change` with `--with designer`. A reviewer is satisfied when none of its `MUST-FIX` or
   `SHOULD-CONSIDER` findings is open; `NITPICK` and `enhancement` never hold a round open. `SHOULD-CONSIDER` is a defect with a bounded cost, fixed like `MUST-FIX`; its name does not make it optional. Rounds 2..N, the fresh reader included, re-check
   only the previous round's fixes and findings. A new finding is one that is neither a finding of
   the previous round nor on a line that round's fixes changed. It is raised only when it is a
-  behaviour defect (a bug, a security hole or data loss), and the job fixes it. The orchestrator drops any other new finding of
+  behaviour defect (a bug), and the job fixes it. The orchestrator drops any other new finding of
   rounds 2..N; there is no backlog. Every reviewer brief of rounds 2..N, the Light reviewer's
   included, carries the line
-  `Round: re-check; raise a new finding only when it is a behaviour defect (a bug, a security hole or data loss)`.
+  `Round: re-check; raise a new finding only when it is a behaviour defect`.
   The session commits each round's fixes and `qa` re-runs after them, the last round included. The
   last round confirms its own fixes. The confirmation is part of round N, not a new round: a
   reviewer re-check of only the fixed lines (the brief carries the `Round:` line) or a grep. Every
   reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open after that
-  confirmation takes the failure exit with its open findings
-  as `review-policy.md` "Stop" states. No round N+1 starts in this job or in a later job on the PR. A work item
+  confirmation takes the failure exit. No round N+1
+  starts. A work item
   with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
-  Every `NITPICK` and `enhancement` is fixed with the round's fixes, except a finding marked
-  `beyond boundary` (`review-policy.md` "Boundary"). Those of the last round are
+  Every `NITPICK` and `enhancement` is fixed with the round's fixes. Those of the last round are
   fixed in one fix pass that `qa` and lint verify, with no further round.
 - Brief constraints: every author, fix and review brief except the fresh reader's and
-  `reference-check`'s lists the Decisions, the Settled facts, the review log rows (`review-policy.md`) and the earlier
-  decisions that bind the change as requirements, the Reference block as the yardstick, and the Proposals as the plan,
+  `reference-check`'s lists the Decisions, the Settled facts and the earlier decisions that bind the
+  change as requirements, the Reference block as the yardstick, and the Proposals as the plan,
   labelled. A reviewer never raises a Decision
   or a Settled fact and raises a Proposal that departs from standard practice. A block the goal lacks
   is omitted.
-- Proposal-blind review: a full review of Light and Full runs `reference-check` beside the tier's
-  reviewer. The orchestrator runs it itself; `review-change` runs it only when its
+- Proposal-blind review: round 1 of Light and Full runs `reference-check` beside the tier's
+  reviewer. The orchestrator runs it itself, in Full too; `review-change` runs it only when its
   caller has not. The orchestrator writes the change as the round reviews it to
   `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then `git diff --no-index
-  /dev/null <file>` for each untracked file; with a `Target:` range, the file is the range of
-  `review-policy.md` "Rounds across jobs". It writes the brief to `.notes/<slug>-r<N>-brief.md`:
+  /dev/null <file>` for each untracked file. It writes the brief to `.notes/<slug>-r<N>-brief.md`:
   `Target:`, `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the goal's block; do not raise
   them), in a re-check round the `Round:` line and `Previous:` (the path of the agent's own earlier
   report), and `Task: REVIEW. What would the standard solution be, from sources you open, and how
@@ -258,11 +248,10 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   completion notification when the call returns only a start). Never as a forked skill: other subagents that Claude starts with the Agent tool can
   still call `WebFetch` themselves (sub-agents page); observed on cure 0.94.0, 2026-12-13, the check
   run as a forked skill held only Read, Grep and Glob. It saves the report as
-  `.notes/<slug>-r<N>-reference-report.md`; that is the report, and it joins the round and is recorded with
-  `review-log round --report reference-check=<path>`. A report
+  `.notes/<slug>-r<N>-reference-report.md`; that is the report, and it joins the round. A report
   whose `Reference check:` line says `not run: no web tool` is complete: record it in the ledger and
   the final message, never start the check again for it, form no question and no `departure:`
-  item, and add a `Wn` row to the retrospective. It passes that path to `review-change` and
+  item, and add a `Wn` row to the retrospective. In Full it passes that path to `review-change` and
   states in the call that the reference review is already run. A later round runs it again, fresh,
   only while one of its findings is open. Its findings gate like a reviewer's.
 - Launch check not completed: when Settled holds only `not completed` lines for `designer` or
@@ -270,7 +259,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   `cure:<agent>` with `Target: <goal file>` and `Task: BRIEF REVIEW. Return the findings in your
   reply.` Each `brief:` finding becomes a step of the design step or of the work item it names,
   never an edit of the goal file. Only `not completed` lines for `Reference check:` change
-  nothing: a full review runs `reference-check`.
+  nothing: round 1 runs `reference-check`.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the
@@ -279,30 +268,26 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   the code.
 - Disagreement: when reviewers disagree about a line, the orchestrator settles it once from the
   `file:line` both reviewers cite, checked with a grep or by a dispatched agent, and records the
-  decision in the ledger and with `review-log decide`. It rejects a later finding that would revert the fix applying that
+  decision in the ledger. It rejects a later finding that would revert the fix applying that
   decision.
 - Author claims: an author states only what recorded evidence supports: commands copied from the
   evidence, properties rather than one-off measurements, no quotes of files the job deletes.
-- Prose review: each round also dispatches the roster's prose reviewer (`review-policy.md` "Roster"),
+- Prose review: each round also dispatches the prose reviewer that the goal's Tools section names,
   on the prose of the diff: added or changed code comments, documents, the commit message and the PR
-  text. Before a full review the orchestrator drafts the commit message and the PR text under `.notes/` and
-  passes their paths with the diff. It also passes the absolute worktree paths
-  of the changed documents (after the round's commit they are the PR version); the prose reviewer's
-  findings are limited to text the diff adds or changes. The PR text follows the PR skill that the goal's Tools section
+  text. Before round 1 the orchestrator drafts the commit message and the PR text under `.notes/` and
+  passes their paths with the diff. The PR text follows the PR skill that the goal's Tools section
   names and the repository's PR template. The prose reviewer reviews the drafts again after the last
   change to the diff or a draft. That review is part of round N's confirmation: an open `MUST-FIX`
   or `SHOULD-CONSIDER` from it takes the failure exit. Fixes to them follow the same round rules.
-  The session makes the commit with the reviewed message before the round's fix step, or amends it
-  while the branch is not pushed and no round names it (`commit -F <draft>`) and passes
+  The session makes or amends the commit with the reviewed message (`commit -F <draft>`) and passes
   the reviewed PR text to the PR step (the PR skill or `gh pr create`). The prose reviewer's
-  findings join the round like a reviewer's. The orchestrator passes the prose reviewer
-  when it runs `review-change`, which dispatches it. A goal whose
+  findings join the round like a reviewer's. In Full, the orchestrator passes the prose reviewer
+  from the goal's Tools section when it runs `review-change`, which dispatches it. A goal whose
   Tools section names no prose reviewer has no prose review step.
 - Prose severity: a finding that makes the text fail its reader (wrong, misleading, or forbidden by
   the repository's rules, such as a comment that narrates the implementation) is `MUST-FIX`. Content
   the reader does not need is `SHOULD-CONSIDER`. A finding on form only is `NITPICK`. A claim the
-  reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question. In rounds 2..N a new prose finding on text no fix
-  changed is kept only when the text is wrong or misleading.
+  reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question.
 - Fresh-reader check: a work item that names it follows `<plugin-root>/skills/goal/fresh-reader.md`.
   Read it again after a compaction before the item ends.
 - When a failure cause holds: stop, write the retrospective with the cause and what is left, print its
