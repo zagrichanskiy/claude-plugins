@@ -14,7 +14,9 @@ class LaunchCommand(Command):
     name = "launch"
     usage = "cure-job launch ID [-- --permission-mode MODE]"
     help = "start the next run of a job"
-    description = "Start the next run of a job in a background session and print the session name"
+    description = ("Start the next run of a job in a background session and print the session name. A goal.md whose "
+                   "read-first rules.md line names the plugin path of a newer cure version than this cure-job exits 1 "
+                   "and starts nothing")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", metavar="ID", type=job_id_arg, help="job id")

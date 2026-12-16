@@ -110,17 +110,20 @@ def test_goal_rules_hold_no_launch_check_not_completed_bullet(name):
     assert not re.search(r"^\s*- .*Launch check not completed", text, re.MULTILINE)
 
 
-def test_the_dispatcher_starts_agents_through_check_started():
+def test_the_dispatcher_starts_agents_through_check_started_and_never_runs_an_absolute_cure_job():
     text = read("agents/dispatcher.md")
     assert ("Run `cure-job check-started <id> <agents>` for each surviving element and read its exit. Then, in one "
             "message, make every Agent call, all with `run_in_background: true`, only for the agents a "
             "`check-started` that exited 0 recorded.") in text
     assert "`args.agents` absent (an older `cure-job`) means `designer` and `architect`" in text
+    assert ("print `restart the dispatcher: goal.md of <id> was written by cure <v>`. "
+            "Never run a `cure-job` by absolute path.") in text
 
 
-def test_cli_md_documents_check_started():
+def test_cli_md_documents_check_started_and_the_newer_writer_refusal():
     text = read("knowledge/dispatcher/cli.md")
     assert "| `cure-job check-started <id> <agent>...` |" in text
+    assert "`job <id>: goal.md was written by cure <v>; this cure-job is <own>; restart the dispatcher`" in text
     assert "write its `not completed` line first" in text
 
 
