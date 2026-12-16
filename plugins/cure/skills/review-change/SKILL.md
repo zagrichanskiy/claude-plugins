@@ -77,7 +77,7 @@ Previous: <in a re-check round, the agent's own report of the last round>
 Task: REVIEW. Decide for yourself which files to open.
 ```
 
-When `Roster:` is present, the `Task:` line for `designer` and `architect` is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` They report the per-file table of `core.md` "Job review rounds".
+When `Roster:` is present and the brief has no `Round:` line, the `Task:` line for `designer` and `architect` is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` They report the per-file table of `core.md` "Job review rounds".
 
 - `ui-reviewer` and `ux-reviewer` hold no `Write`: omit the `Report path` line and add
   `Return your report in full in your reply.` Read the other reports from disk.

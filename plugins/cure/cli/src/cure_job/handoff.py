@@ -67,8 +67,7 @@ def parse_handoff(text: str) -> Handoff:
 
 
 def parse_submitted(text: str) -> Handoff:
-    """The handoff ``cure-job new`` receives. It must not name the origin, which ``new`` binds, and a ``delivery``
-    it names is one of :data:`~cure_job.config.DELIVERIES`."""
+    """The handoff ``cure-job new`` receives. It must not name the origin, which ``new`` binds."""
     entries = _entries(text)
     if ORIGIN in entries:
         raise HandoffError(f"{ORIGIN} is set; cure-job new binds the origin itself, so remove the entry")

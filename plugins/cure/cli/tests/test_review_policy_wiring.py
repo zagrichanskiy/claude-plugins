@@ -96,10 +96,16 @@ def test_core_holds_the_job_review_rounds_table_keyed_on_the_full_review_task_li
     section = core_rounds_section()
     assert "| File | Read | Verdict |\n|---|---|---|" in section
     skill = (PLUGIN_ROOT / "skills/review-change/SKILL.md").read_text(encoding="utf-8")
-    task = next(line for line in skill.splitlines() if line.startswith("When `Roster:` is present, the `Task:` line"))
+    task = next(line for line in skill.splitlines() if line.startswith("When `Roster:` is present and the brief has no `Round:` line, the `Task:` line"))
     task_line = task.split("is `", 1)[1].split("` They report", 1)[0]
     assert task_line.startswith("Task: REVIEW.")
     assert task_line in " ".join(section.split())
+
+
+def test_the_per_file_task_line_is_scoped_to_briefs_without_a_round_line():
+    skill = (PLUGIN_ROOT / "skills/review-change/SKILL.md").read_text(encoding="utf-8")
+    sentence = next(line for line in skill.splitlines() if "Task: REVIEW. Every changed file" in line)
+    assert sentence.startswith("When `Roster:` is present and the brief has no `Round:` line, ")
 
 
 @pytest.mark.parametrize("name", ["agents/designer.md", "agents/architect.md"])
@@ -131,3 +137,8 @@ def test_the_orchestrator_may_resume_a_review_agent_for_the_coverage_check():
     row = next(line for line in read("agents/orchestrator.md").split(" | ") if line.startswith("Send the `notify:` line"))
     assert "Resume a review agent for the coverage check of `review-change` step 4" in row
     assert "| `SendMessage` |" in read("agents/orchestrator.md")
+
+
+def test_merge_rules_carry_each_coverage_gap_line_into_the_agent_section_and_the_close_out():
+    text = " ".join(read("skills/review-change/merge-rules.md").split())
+    assert "Carry each `coverage gap` line from step 4 into the agent's section and the close-out." in text
