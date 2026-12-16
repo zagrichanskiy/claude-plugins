@@ -1,10 +1,3 @@
-"""The review log of a pull request, or of a branch before its pull request exists.
-
-The layout is ``<root>/reviews/<owner>/<repo>/<pr-<n> | branch-<percent-encoded branch>>/`` with ``log.jsonl``,
-one JSON event per line and never rewritten, the round reports ``r<k>-<agent>.md`` and ``open-findings.md``.
-The first event is ``init`` and carries :data:`FORMAT`. The limit, the rounds used and the pushed rounds are
-derived from the events, never stored. Directories are 0700 and files 0600.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -35,7 +28,6 @@ _AGENT = re.compile(r"[A-Za-z0-9][\w.-]*")
 
 @dataclass(frozen=True)
 class LogKey:
-    """``repo`` is ``<owner>/<repo>``; exactly one of ``pr`` and ``branch`` is set."""
     repo: str
     pr: int | None = None
     branch: str | None = None
@@ -82,9 +74,9 @@ class LogState:
     rounds: list[Round] = field(default_factory=list)
     pushed: int = 0
     decisions: list[Decision] = field(default_factory=list)
-    #: The rounds used when ``open-findings.md`` was last recorded; ``None`` when it never was.
     open_findings_after: int | None = None
     closed: bool = False
+    adopted: int = 0
 
     @property
     def limit(self) -> int:
@@ -92,7 +84,7 @@ class LogState:
 
     @property
     def rounds_used(self) -> int:
-        return len(self.rounds)
+        return self.adopted + len(self.rounds)
 
     @property
     def spent(self) -> bool:
@@ -121,7 +113,6 @@ class ReviewLog:
         return self.dir / _OPEN
 
     def state(self) -> LogState | None:
-        """The folded log, or ``None`` when it does not exist."""
         path = self.dir / _LOG
         try:
             with _errors(path), open(path, encoding="utf-8") as source:
@@ -133,16 +124,24 @@ class ReviewLog:
         return _fold(path, [line for line in lines if line.strip()])
 
     def init(self, limit: int) -> LogState:
-        """Create the log with ``min(limit, MAX_LIMIT)``. An existing log keeps its first limit."""
+        if self.key.pr is not None:
+            raise ReviewLogError(f"{self.key}: init creates a branch log; adopt the log of an open pull request")
+        return self._create("init", limit)
+
+    def adopt(self, limit: int = MAX_LIMIT) -> LogState:
+        if self.key.pr is None:
+            raise ReviewLogError(f"{self.key}: adopt creates the log of a pull request; init a branch log")
+        return self._create("adopt", limit)
+
+    def _create(self, event: str, limit: int) -> LogState:
         if limit < 1:
             raise ReviewLogError(f"limit {limit} is below 1")
         with self._locked():
             if self.state() is None:
-                self._append({"event": "init", "format": FORMAT, "limit": min(limit, MAX_LIMIT)})
+                self._append({"event": event, "format": FORMAT, "limit": min(limit, MAX_LIMIT)})
             return self._open()
 
     def record_round(self, job: str, base: str, through: str, reports: Mapping[str, Path]) -> int:
-        """Copy ``reports`` as ``r<k>-<agent>.md`` and append round ``k``. A repeat of the last round adds nothing."""
         _sha(base)
         _sha(through)
         for agent in reports:
@@ -164,7 +163,6 @@ class ReviewLog:
             return k
 
     def mark_pushed(self, through: str) -> None:
-        """Mark the latest round through ``through`` and every earlier round pushed."""
         _sha(through)
         with self._locked():
             state = self._writable()
@@ -175,7 +173,6 @@ class ReviewLog:
                 self._append({"event": "pushed", "through": through})
 
     def decide(self, context: str, decision: str, supersedes: str | None = None) -> str:
-        """Append a decision row and return its id ``D<n>``; an identical row returns the existing id."""
         for text in (context, decision):
             if not text.strip() or "\n" in text:
                 raise ReviewLogError("a decision row's context and decision are each one non-empty line")
@@ -190,7 +187,6 @@ class ReviewLog:
             return f"D{len(state.decisions) + 1}"
 
     def grant(self, rounds: int, source: str) -> bool:
-        """Raise the limit by ``rounds``. False when a grant with this ``source`` is already applied."""
         source = source.strip()
         if rounds < 1 or not source or "\n" in source:
             raise ReviewLogError("a grant adds at least 1 round and quotes its source on one line")
@@ -213,15 +209,14 @@ class ReviewLog:
             if not self._open().closed:
                 self._append({"event": "closed"})
 
-    def attach_pr(self, pr: int) -> "ReviewLog":
-        """Move this branch log to the key of pull request ``pr``. A log already moved stays where it is."""
+    def attach_pr(self, pr: int) -> "ReviewLog | None":
         if self.key.branch is None:
             raise ReviewLogError(f"{self.key}: only a branch log is attached to a pull request")
         target = ReviewLog(self._levels[0], LogKey(self.key.repo, pr=pr), self._clock)
         with self._locked():
             source_exists, target_exists = self.dir.exists(), target.dir.exists()
-            if target_exists and not source_exists:
-                return target
+            if not source_exists:
+                return target if target_exists else None
             if target_exists:
                 raise ReviewLogError(f"{target.key}: a log exists already; {self.dir} was not moved")
             self._writable()
@@ -232,7 +227,8 @@ class ReviewLog:
     def _open(self) -> LogState:
         state = self.state()
         if state is None:
-            raise ReviewLogError(f"{self.key}: no review log at {self.dir}; run init first")
+            raise ReviewLogError(f"{self.key}: no review log at {self.dir}; "
+                                 f"run {'adopt' if self.key.pr is not None else 'init'} first")
         return state
 
     def _writable(self) -> LogState:
@@ -243,7 +239,6 @@ class ReviewLog:
 
     @contextlib.contextmanager
     def _locked(self) -> Iterator[None]:
-        """An exclusive ``flock`` on the repository directory, which every log of the repository shares."""
         for level in self._levels:
             with _errors(level):
                 os.makedirs(level, _DIR_MODE, exist_ok=True)
@@ -288,25 +283,23 @@ def _sha(text: str) -> None:
 
 
 def _pushed_index(state: LogState, through: str) -> int | None:
-    """The number of rounds up to and including the latest one through ``through``."""
-    matches = [round_.k for round_ in state.rounds if round_.through == through]
+    matches = [index for index, round_ in enumerate(state.rounds, start=1) if round_.through == through]
     return matches[-1] if matches else None
 
 
 def _fold(path: Path, lines: list[str]) -> LogState:
-    """The state of the events in ``lines``. An event this format does not know is an error, never skipped:
-    skipping one could undercount the rounds."""
     state: LogState | None = None
     for number, line in enumerate(lines, start=1):
         try:
             event = json.loads(line)
             kind = event["event"]
             if state is None:
-                if kind != "init" or event["format"] != FORMAT:
-                    raise ValueError(f"expected an init event of format {FORMAT}")
+                if kind not in ("init", "adopt") or event["format"] != FORMAT:
+                    raise ValueError(f"expected an init or adopt event of format {FORMAT}")
                 state = LogState(base_limit=int(event["limit"]))
+                state.adopted = state.base_limit if kind == "adopt" else 0
             elif kind == "round":
-                state.rounds.append(Round(len(state.rounds) + 1, str(event["job"]), str(event["base"]),
+                state.rounds.append(Round(state.rounds_used + 1, str(event["job"]), str(event["base"]),
                                           str(event["through"]), tuple(event["reports"])))
             elif kind == "pushed":
                 state.pushed = max(state.pushed, _pushed_index(state, str(event["through"])) or 0)
@@ -324,7 +317,7 @@ def _fold(path: Path, lines: list[str]) -> LogState:
         except (ValueError, KeyError, TypeError) as e:
             raise StoreError(f"{path}:{number}: invalid review log event: {e}") from e
     if state is None:
-        raise StoreError(f"{path}: holds no init event")
+        raise StoreError(f"{path}: holds no init or adopt event")
     return state
 
 

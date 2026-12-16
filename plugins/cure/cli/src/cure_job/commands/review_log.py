@@ -1,4 +1,3 @@
-"""``cure-job review-log`` — read and append the review log of a pull request or a branch."""
 from __future__ import annotations
 
 import argparse
@@ -13,9 +12,14 @@ from .base import Command, job_id_arg, line_arg
 OPEN, SPENT, MISSING, CLOSED = 0, 3, 4, 5
 _KEY = "--repo OWNER/REPO (--pr N | --branch NAME)"
 _ACTIONS = {
-    "init": (f"{_KEY} --limit N", f"create the log with the round limit N, at most {MAX_LIMIT}; an existing log "
-                                  "keeps its first limit"),
-    "attach-pr": ("--repo OWNER/REPO --branch NAME --pr N", "move the log of a branch to its pull request"),
+    "init": ("--repo OWNER/REPO --branch NAME --limit N",
+             f"create the log of a branch with the round limit N, at most {MAX_LIMIT}; an existing log keeps its "
+             "first limit; a pull request log is created by attach-pr or adopt"),
+    "adopt": ("--repo OWNER/REPO --pr N [--limit N]",
+              f"create the log of an open pull request that has none, spent: the limit N (default {MAX_LIMIT}, at "
+              f"most {MAX_LIMIT}) counts as used, so only a grant opens a round; an existing log is left as it is"),
+    "attach-pr": ("--repo OWNER/REPO --branch NAME --pr N",
+                  "move the log of a branch to its pull request; nothing to do when neither log exists"),
     "close": (_KEY, "mark the log of a merged or closed pull request closed; it is not counted"),
     "round": (f"{_KEY} --job ID --base SHA --through SHA [--report AGENT=PATH]...",
               "append one round and copy each report as r<k>-<agent>.md; a repeat of the last round adds nothing"),
@@ -29,7 +33,7 @@ _ACTIONS = {
 _STATUS_EPILOG = f"""Exit codes:
   {OPEN}  open: rounds used are below the limit, or no log exists and --expect-existing is not given
   {SPENT}  spent: rounds used are at or above the limit; run the confirmation pass only
-  {MISSING}  missing: no log exists and --expect-existing is given; treat it as spent
+  {MISSING}  missing: no log exists and --expect-existing is given; treat it as spent, and adopt creates it spent
   {CLOSED}  closed: the pull request was merged or closed
   1  error"""
 
@@ -61,18 +65,19 @@ class ReviewLogCommand(Command):
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.set_defaults(config_mode="none")
         actions = parser.add_subparsers(dest="log_action", required=True)
-        adders = {"init": self._add_init, "round": self._add_round, "pushed": self._add_pushed,
-                  "decide": self._add_decide, "grant": self._add_grant, "open-findings": self._add_open_findings,
-                  "status": self._add_status}
+        adders = {"init": self._add_init, "adopt": self._add_adopt, "round": self._add_round,
+                  "pushed": self._add_pushed, "decide": self._add_decide, "grant": self._add_grant,
+                  "open-findings": self._add_open_findings, "status": self._add_status}
         for action, (usage, help_text) in _ACTIONS.items():
             sub = style(actions.add_parser(action, formatter_class=HelpFormatter, help=help_text,
                                            usage=f"cure-job review-log {action} {usage}", description=help_text,
                                            epilog=_STATUS_EPILOG if action == "status" else None))
             sub.add_argument("--repo", required=True, metavar="OWNER/REPO", help="the repository")
-            if action == "attach-pr":
+            if action in ("init", "attach-pr"):
                 sub.add_argument("--branch", required=True, metavar="NAME", help="the branch the log is kept under")
+            if action in ("adopt", "attach-pr"):
                 sub.add_argument("--pr", required=True, type=_positive, metavar="N", help="the pull request number")
-            else:
+            if action not in ("init", "adopt", "attach-pr"):
                 key = sub.add_mutually_exclusive_group(required=True)
                 key.add_argument("--pr", type=_positive, metavar="N", help="the pull request number")
                 key.add_argument("--branch", metavar="NAME", help="the branch, before its pull request exists")
@@ -80,6 +85,9 @@ class ReviewLogCommand(Command):
 
     def _add_init(self, sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--limit", required=True, type=_positive, metavar="N", help="the round limit")
+
+    def _add_adopt(self, sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--limit", type=_positive, default=MAX_LIMIT, metavar="N", help="the round limit")
 
     def _add_round(self, sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--job", required=True, type=job_id_arg, metavar="ID", help="the job that ran the round")
@@ -111,13 +119,17 @@ class ReviewLogCommand(Command):
         sub.add_argument("--json", action="store_true", help="print one JSON object")
 
     def run(self, args: argparse.Namespace, jobs: JobsProvider) -> int:
-        log = ReviewLog(jobs.store.root, LogKey(args.repo, pr=None if args.log_action == "attach-pr" else args.pr,
-                                                branch=args.branch), jobs.clock)
         action = args.log_action
+        pr = None if action == "attach-pr" else getattr(args, "pr", None)
+        log = ReviewLog(jobs.store.root, LogKey(args.repo, pr=pr, branch=getattr(args, "branch", None)), jobs.clock)
         if action == "init":
             self.cli.out(f"limit: {log.init(args.limit).base_limit}")
+        elif action == "adopt":
+            state = log.adopt(args.limit)
+            self.cli.out(f"limit: {state.limit}; rounds used: {state.rounds_used}")
         elif action == "attach-pr":
-            self.cli.out(str(log.attach_pr(args.pr).dir))
+            target = log.attach_pr(args.pr)
+            self.cli.out(str(target.dir) if target else f"{log.key}: no branch or pull request log; nothing attached")
         elif action == "close":
             log.close()
         elif action == "round":

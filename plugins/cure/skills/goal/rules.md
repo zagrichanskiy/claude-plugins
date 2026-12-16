@@ -22,7 +22,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
     fact and settle what it changes as "Asking" states. Briefs carry the re-checked value from the
     ledger in place of the line.
   - `Components:` and `Threat model:` state scope and are not checked as facts (`review-policy.md` "Boundary").
-  - the review budget: `review-log status` (`review-policy.md` "Review log"); a `Review rounds:` Decision is applied with `review-log grant`.
+  - the review budget: `review-log status` (`review-policy.md` "Review log"); a `Review rounds:` Decision is applied with `review-log grant` before `status`.
 - Work item 1 runs each done-when check on the base. It must fail there. A check marked "holds on the
   base" in the goal keeps the mark on its ledger line (Solo: the transcript). An unmarked check that
   passes on the base is a question before any change.
@@ -46,13 +46,14 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   operation.
 - Refetch: the job fetches again before each push and each PR step, not before builds or commits.
   The base moved when `git merge-base --is-ancestor origin/<base> HEAD` fails. Then the session rebases a
-  branch not yet pushed onto it and the rebase checks run; a pushed branch takes the `update-branch`
+  branch not yet pushed and with no logged round (`rounds_used` 0 in `review-log status --json`) onto it and the
+  rebase checks run; a pushed branch, or a branch with a logged round, takes the `update-branch`
   operation (`git.md`). The recorded base commit stays the commit the job started on;
   `update-branch` never changes it. When the predecessor PR
   merged, the rule above applies. When the predecessor PR closed without merging, the job's PR
   closed or merged, or another writer moved the job branch on origin, it is a question as "Asking"
   states.
-- Rebase checks: the session runs every rebase with the recorded fork point as `<upstream>` and
+- Rebase checks: the session never rebases a branch with a logged round. It runs every rebase with the recorded fork point as `<upstream>` and
   `--exec '<lint and test command>'`, so each rebased commit is checked. After the rebase the
   fork point is the new base tip and the recorded base commit is the commit the rebase made from
   it (the new base tip when the base commit equalled the fork point). When the `--exec` command
@@ -199,7 +200,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Pass agents paths and ids. Ask for findings only.
 - After every writing agent, count the changed lines per repository as `sizing.md` states,
   record each count in the ledger, and check the changed paths against `Components:` and report any
-  path outside it, leaving it out of the commit (`review-policy.md` "Boundary"). Each brief to a writing agent states its line budget: the work
+  path outside it, leaving it out of the commit and saving and restoring a tracked one (`review-policy.md` "Boundary"). Each brief to a writing agent states its line budget: the work
   item's share of the larger of the goal's estimate and the consult's. An agent that passes it
   finishes its item and reports its count; the orchestrator records it and continues. The
   test-author's budget is the test estimate of `sizing.md`.
@@ -210,7 +211,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   estimated or measured, takes the failure exit or the `needs-input` exit.
 - Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
   it. Read it again after a compaction before the item ends.
-- Review fixes: commit each round's fixes as a new commit after the round's `through` commit (the `commit` operation, explicit paths; `review-policy.md` "Review log"); never amend or squash a commit a log block names, never force-push a pushed branch (`git.md`). Every `MUST-FIX` and `SHOULD-CONSIDER` is still fixed.
+- Review fixes: commit each round's fixes as a new commit after the round's `through` commit (the `commit` operation, explicit paths; `review-policy.md` "Review log"); never amend or squash a commit a round names, never force-push a pushed branch (`git.md`). Every `MUST-FIX` and `SHOULD-CONSIDER` is still fixed.
 - Full: run `test-author` only for a behaviour change that has no test.
 - Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
 - Review round: one reviewer pass, the same unit for every tier. N is the review log's

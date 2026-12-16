@@ -11,7 +11,8 @@ Size never stops or fails a job.
   `git diff --numstat <segment start> <segment end>`: a segment runs from the base commit or a merge
   commit to the next merge's first parent, or to `HEAD`), plus the lines of untracked files
   (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`), excluding the paths of the
-  dirty-tree baseline. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
+  dirty-tree baseline. For each merge commit in the range, add the changed lines of
+  `git log --remerge-diff -1 <merge>`. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
 - In a Light or Full goal, record the cap in Settled at draft time: read
   `<plugin-root>/bin/cure-job config get split.limit` and write "Split cap: <limit> changed lines".
   The size check reads the cap from there.

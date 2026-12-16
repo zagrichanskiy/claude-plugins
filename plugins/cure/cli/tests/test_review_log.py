@@ -24,6 +24,11 @@ def h(root):
 
 @pytest.fixture
 def log(root):
+    return ReviewLog(root, LogKey(REPO, branch="feat/x"), FakeClock(NOW))
+
+
+@pytest.fixture
+def pr_log(root):
     return ReviewLog(root, LogKey(REPO, pr=7), FakeClock(NOW))
 
 
@@ -45,7 +50,7 @@ def status(h, *selector, flags=()):
 
 def test_init_creates_the_log_under_the_state_root_with_format_1(log, root):
     log.init(2)
-    assert log.dir == root / "reviews" / "acme" / "video-core" / "pr-7"
+    assert log.dir == root / "reviews" / "acme" / "video-core" / "branch-feat%2Fx"
     assert events(log)[0]["event"] == "init" and events(log)[0]["format"] == 1 and events(log)[0]["limit"] == 2
 
 
@@ -109,9 +114,14 @@ def test_a_round_with_a_malformed_commit_or_agent_is_refused(log, tmp_path):
         log.record_round(JOB, A, B, {"../x": report(tmp_path)})
 
 
-def test_a_write_without_init_is_refused(log):
+def test_a_write_on_a_missing_branch_log_says_to_run_init_first(log):
     with pytest.raises(ReviewLogError, match="run init first"):
         log.record_round(JOB, A, B, {})
+
+
+def test_a_write_on_a_missing_pull_request_log_says_to_run_adopt_first(pr_log):
+    with pytest.raises(ReviewLogError, match="run adopt first"):
+        pr_log.record_round(JOB, A, B, {})
 
 
 def test_pushed_marks_the_round_through_the_commit_and_every_earlier_round(log):
@@ -204,7 +214,7 @@ def test_a_repeated_attach_pr_is_a_no_op(root):
 def test_attach_pr_onto_an_existing_pull_request_log_is_refused(root):
     branch = ReviewLog(root, LogKey(REPO, branch="feat/x"))
     branch.init(2)
-    ReviewLog(root, LogKey(REPO, pr=9)).init(2)
+    ReviewLog(root, LogKey(REPO, pr=9)).adopt(2)
     with pytest.raises(ReviewLogError, match="exists already"):
         branch.attach_pr(9)
     assert branch.dir.exists()
@@ -252,29 +262,30 @@ def test_status_of_an_absent_log_is_open_unless_the_pull_request_is_expected_to_
 
 
 def test_status_exit_codes_follow_open_spent_and_closed(h, tmp_path):
-    assert h.run("review-log", "init", "--repo", REPO, "--pr", "7", "--limit", "1") == 0
-    assert status(h, "--pr", "7")[0] == 0
-    assert h.run("review-log", "round", "--repo", REPO, "--pr", "7", "--job", JOB, "--base", A, "--through", B) == 0
-    code, data = status(h, "--pr", "7")
+    assert h.run("review-log", "init", "--repo", REPO, "--branch", "b", "--limit", "1") == 0
+    assert status(h, "--branch", "b")[0] == 0
+    assert h.run("review-log", "round", "--repo", REPO, "--branch", "b", "--job", JOB, "--base", A,
+                 "--through", B) == 0
+    code, data = status(h, "--branch", "b")
     assert (code, data["state"], data["spent"]) == (3, "spent", True)
-    assert h.run("review-log", "close", "--repo", REPO, "--pr", "7") == 0
-    assert status(h, "--pr", "7")[0] == 5
+    assert h.run("review-log", "close", "--repo", REPO, "--branch", "b") == 0
+    assert status(h, "--branch", "b")[0] == 5
 
 
 def test_status_json_carries_every_key_and_the_decisions(h, tmp_path):
-    h.run("review-log", "init", "--repo", REPO, "--pr", "7", "--limit", "3")
-    h.run("review-log", "round", "--repo", REPO, "--pr", "7", "--job", JOB, "--base", A, "--through", B)
-    h.run("review-log", "pushed", "--repo", REPO, "--pr", "7", "--through", B)
+    h.run("review-log", "init", "--repo", REPO, "--branch", "b", "--limit", "3")
+    h.run("review-log", "round", "--repo", REPO, "--branch", "b", "--job", JOB, "--base", A, "--through", B)
+    h.run("review-log", "pushed", "--repo", REPO, "--branch", "b", "--through", B)
     h.lines.clear()
-    assert h.run("review-log", "decide", "--repo", REPO, "--pr", "7", "--context", "c", "--decision", "d") == 0
+    assert h.run("review-log", "decide", "--repo", REPO, "--branch", "b", "--context", "c", "--decision", "d") == 0
     assert h.lines == ["D1"]
-    h.run("review-log", "open-findings", "--repo", REPO, "--pr", "7", "--file", str(report(tmp_path)))
-    code, data = status(h, "--pr", "7")
+    h.run("review-log", "open-findings", "--repo", REPO, "--branch", "b", "--file", str(report(tmp_path)))
+    code, data = status(h, "--branch", "b")
     assert set(data) == {"key", "state", "limit", "rounds_used", "spent", "last_through", "last_pushed_through",
                          "open_findings", "open_findings_after_round", "dir", "decisions"}
     assert (data["last_through"], data["last_pushed_through"], data["open_findings_after_round"]) == (B, B, 1)
     assert data["decisions"] == [{"id": "D1", "context": "c", "decision": "d", "supersedes": None}]
-    assert data["open_findings"].endswith("open-findings.md") and data["dir"].endswith("pr-7")
+    assert data["open_findings"].endswith("open-findings.md") and data["dir"].endswith("branch-b")
 
 
 def test_a_refused_round_through_the_command_line_exits_one(h, capsys):
@@ -299,3 +310,136 @@ def test_the_log_file_is_append_only(log):
     log.record_round(JOB, A, B, {})
     assert (log.dir / "log.jsonl").read_bytes().startswith(before)
     assert os.stat(log.dir / "log.jsonl").st_size > len(before)
+
+
+def test_init_of_a_pull_request_key_is_refused(pr_log):
+    with pytest.raises(ReviewLogError, match="init creates a branch log; adopt the log of an open pull request"):
+        pr_log.init(2)
+    assert pr_log.state() is None
+
+
+def test_adopt_of_a_branch_key_is_refused(log):
+    with pytest.raises(ReviewLogError, match="adopt creates the log of a pull request"):
+        log.adopt(2)
+
+
+def test_adopt_creates_a_spent_log_whose_rounds_used_equal_its_limit(pr_log):
+    state = pr_log.adopt(2)
+    assert (state.limit, state.rounds_used, state.spent, state.rounds) == (2, 2, True, [])
+    assert pr_log.dir.name == "pr-7"
+
+
+def test_adopt_defaults_to_and_caps_the_limit_at_three(root):
+    assert ReviewLog(root, LogKey(REPO, pr=1)).adopt().limit == 3
+    assert ReviewLog(root, LogKey(REPO, pr=2)).adopt(9).limit == 3
+
+
+def test_adopt_writes_one_adopt_event_with_format_and_limit(pr_log):
+    pr_log.adopt(5)
+    first = events(pr_log)
+    assert len(first) == 1
+    assert (first[0]["event"], first[0]["format"], first[0]["limit"]) == ("adopt", 1, 3)
+
+
+def test_adopt_is_idempotent_and_keeps_the_first_limit(pr_log):
+    pr_log.adopt(2)
+    assert pr_log.adopt(3).limit == 2
+    assert len(events(pr_log)) == 1
+
+
+def test_adopt_below_one_is_refused(pr_log):
+    with pytest.raises(ReviewLogError, match="below 1"):
+        pr_log.adopt(0)
+
+
+def test_a_round_after_adopt_is_refused_until_a_grant(pr_log):
+    pr_log.adopt(3)
+    with pytest.raises(ReviewLogError, match="review budget spent: 3 of 3"):
+        pr_log.record_round(JOB, A, B, {})
+    assert pr_log.grant(1, "user: one more") is True
+    assert pr_log.state().spent is False
+
+
+def test_the_round_after_adopt_and_a_grant_is_numbered_after_the_adopted_rounds(pr_log, tmp_path):
+    pr_log.adopt(2)
+    pr_log.grant(1, "q")
+    assert pr_log.record_round(JOB, A, B, {"reviewer": report(tmp_path)}) == 3
+    assert (pr_log.dir / "r3-reviewer.md").exists()
+    state = pr_log.state()
+    assert [r.k for r in state.rounds] == [3] and state.rounds_used == 3 and state.spent is True
+
+
+def test_pushed_after_adopt_and_a_grant_works_by_position(pr_log):
+    pr_log.adopt(2)
+    pr_log.grant(2, "q")
+    pr_log.record_round(JOB, A, B, {})
+    pr_log.record_round(JOB, B, C, {})
+    pr_log.mark_pushed(B)
+    state = pr_log.state()
+    assert (state.pushed, state.last_pushed_through, state.last_through) == (1, B, C)
+    pr_log.mark_pushed(C)
+    assert pr_log.state().pushed == 2
+
+
+def test_open_findings_after_adopt_and_a_round_records_the_total_rounds_used(pr_log, tmp_path):
+    pr_log.adopt(2)
+    pr_log.grant(1, "q")
+    pr_log.record_round(JOB, A, B, {})
+    pr_log.record_open_findings(report(tmp_path))
+    assert pr_log.state().open_findings_after == 3
+
+
+def test_attach_pr_with_neither_log_returns_none_and_creates_nothing(root):
+    branch = ReviewLog(root, LogKey(REPO, branch="feat/x"))
+    assert branch.attach_pr(9) is None
+    assert not (root / "reviews" / "acme" / "video-core" / "pr-9").exists()
+
+
+def test_attach_pr_with_only_the_pull_request_log_returns_it(root):
+    adopted = ReviewLog(root, LogKey(REPO, pr=9))
+    adopted.adopt(2)
+    assert ReviewLog(root, LogKey(REPO, branch="feat/x")).attach_pr(9).dir == adopted.dir
+
+
+def test_init_of_a_pull_request_key_through_the_command_line_exits_two(h):
+    with pytest.raises(SystemExit) as raised:
+        h.run("review-log", "init", "--repo", REPO, "--pr", "7", "--limit", "2")
+    assert raised.value.code == 2
+    assert status(h, "--pr", "7")[1]["state"] == "absent"
+
+
+def test_adopt_through_the_command_line_uses_the_default_limit_three(h):
+    h.lines.clear()
+    assert h.run("review-log", "adopt", "--repo", REPO, "--pr", "7") == 0
+    assert h.lines == ["limit: 3; rounds used: 3"]
+    code, data = status(h, "--pr", "7")
+    assert (code, data["state"], data["limit"], data["rounds_used"]) == (3, "spent", 3, 3)
+
+
+def test_adopt_through_the_command_line_takes_an_explicit_limit_and_is_idempotent(h):
+    assert h.run("review-log", "adopt", "--repo", REPO, "--pr", "7", "--limit", "2") == 0
+    h.lines.clear()
+    assert h.run("review-log", "adopt", "--repo", REPO, "--pr", "7", "--limit", "3") == 0
+    assert h.lines == ["limit: 2; rounds used: 2"]
+
+
+def test_a_round_on_an_adopted_log_through_the_command_line_needs_a_grant(h, capsys):
+    h.run("review-log", "adopt", "--repo", REPO, "--pr", "7")
+    args = ("review-log", "round", "--repo", REPO, "--pr", "7", "--job", JOB, "--base", A, "--through", B)
+    assert h.run(*args) == 1
+    assert "review budget spent" in capsys.readouterr().err
+    assert h.run("review-log", "grant", "--repo", REPO, "--pr", "7", "--rounds", "1", "--source", "q") == 0
+    h.lines.clear()
+    assert h.run(*args) == 0
+    assert h.lines == ["round 4"]
+
+
+def test_a_write_on_a_missing_pull_request_log_through_the_command_line_says_adopt(h, capsys):
+    assert h.run("review-log", "close", "--repo", REPO, "--pr", "7") == 1
+    assert "run adopt first" in capsys.readouterr().err
+
+
+def test_attach_pr_with_neither_log_through_the_command_line_exits_zero_with_a_message(h):
+    h.lines.clear()
+    assert h.run("review-log", "attach-pr", "--repo", REPO, "--branch", "b", "--pr", "4") == 0
+    assert h.lines == [f"{REPO} branch-b: no branch or pull request log; nothing attached"]

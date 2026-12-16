@@ -88,7 +88,7 @@ Read `<plugin-root>/skills/split/build-publish.md` section "Publish" before step
 
 ## Report
 
-- the new ticket ids (none under `commit`)
+- the new ticket ids, each with its part number (none under `commit`)
 - per part its branch, items and changed lines, with the estimate and the cap
 - under `pr` the pull request URLs in chain order
 - `<orig>` with the link and rewrite results and the saved-body path

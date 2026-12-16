@@ -128,7 +128,7 @@ JOB_COMMANDS = (*(f"git {command}" for command in _GIT),
                 ". oe-init-build-env")
 _PUSH_DENIED = ("git push", "git -C * push")
 #: Push options that force-update, delete or mirror remote branches, or pass options to remote hooks, as the
-#: word prefixes git accepts for them. ``--force`` also covers ``--force-with-lease`` and ``--force-if-includes``.
+#: word prefixes git accepts for them.
 _PUSH_DENIED_LONG = ("--force", "--m", "--al", "--b", "--de", "--pru", "--pu")
 #: Short options to deny, each alone or grouped after up to two of the harmless ``-v``, ``-q`` and ``-u``.
 _PUSH_DENIED_SHORT = ("f", "d", "o")

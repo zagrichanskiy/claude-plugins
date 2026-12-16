@@ -27,10 +27,10 @@ def test_rules_hold_the_pointer_bullet(name):
     assert "- Review policy: at work item 1" in read(name)
 
 
-def test_git_holds_the_update_branch_row_and_no_restore_row():
+def test_git_holds_the_update_branch_and_restore_rows():
     git = read("skills/goal/git.md")
     assert "| `update-branch` |" in git and "merge --no-edit origin/<base>" in git
-    assert "| `restore` |" not in git
+    assert "| `restore` |" in git and ".notes/<slug>-outside.patch" in git
 
 
 def test_review_change_names_the_roster_line():

@@ -20,12 +20,15 @@ file falls in the first kind of this order that it matches.
 | code | every other file | none |
 
 The security-relevant check runs apart from the table and adds `security-expert` to the set of the first-match
-kind. It applies to the files of the kinds CI, tests, manifests and build, and code: such a file is
-security-relevant when its path or an added line (`git diff -U0`) matches this pattern (`grep -Ei`, ERE):
+kind. It applies to the files of every kind except documents: such a file is security-relevant when its
+path or an added line (`git diff -U0`) matches this pattern (`grep -Ei`, ERE; a case-insensitive substring
+match, no word boundaries):
 
 ```
-\b(auth\w*|secret\w*|token\w*|credential\w*|passw\w*|crypt\w*|tls|ssl|rbac|permission\w*|keys?|chmod|sudo|subprocess|exec|pickle|deserial\w*|jwt|oauth\w*|ssh|cors|csrf)\b
+auth|secret|token|credential|passw|crypt|tls|ssl|rbac|permission|key|chmod|sudo|subprocess|exec|pickle|deserial|jwt|oauth|ssh|cors|csrf
 ```
+
+A full review also adds `security-expert` whenever the goal's Settled states `Threat model:`.
 
 - A full review is the review of a PR's whole change, or of a later job's own new commits on the PR. It
   runs the set above and `reference-check` (`rules.md` "Proposal-blind review"), carries no `Round:` line and
@@ -46,12 +49,13 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 | Action | When |
 |---|---|
-| `init --limit <N>` | A new branch or PR whose log does not exist (`--branch` until the PR exists) |
-| `attach-pr --branch <branch> --pr <n>` | The session creates the PR |
+| `init --limit <N>` | A new branch whose log does not exist (`--branch` only; `--pr` is refused) |
+| `adopt` | An open PR with no log (gate exit 4): creates the log spent; `grant` can then raise it |
+| `attach-pr --branch <branch> --pr <n>` | The session creates the PR; a no-op when no log exists |
 | `round --job <id> --base <reviewed-base> --through <commit> --report <agent>=<path> ...` | The round's merged findings are written. `--report` carries each agent's report and `reference-check=<path>`; `through` is the commit that holds the reviewed change and none of its fixes. A repeat of the last round adds nothing |
 | `pushed --through <commit>` | After the push |
 | `decide --context <text> --decision <text> [--supersedes <id>]` | A row of a round; it prints its id |
-| `grant --rounds <k> --source <quote>` | A user `Review rounds:` Decision |
+| `grant --rounds <k> --source <quote>` | A `Review rounds:` Decision quoted verbatim from the handoff or the goal; never for a round the job wants itself |
 | `open-findings --file <path>` | The stop |
 | `close` | The PR is merged or closed |
 | `status [--expect-existing] [--json]` | Work item 1, the budget gate |
@@ -66,23 +70,25 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   hole or data loss) in a scenario the row did not consider; cite the row. A Decision of the goal has no
   such exception. Such a defect supersedes the row by a new row (`--supersedes`) that cites the old one. Any
   other finding that contradicts a row is dropped.
-- Budget gate. `review-log status --repo <owner/repo> --pr <n> --expect-existing` (an open PR) or `--branch
-  <branch>` returns the one definition of "budget spent":
+- Budget gate. First `review-log grant` for each `Review rounds:` Decision of the handoff or the goal
+  (once per source). Then `review-log status --repo <owner/repo> --pr <n> --expect-existing` (an open PR) or
+  `--branch <branch>` returns the one definition of "budget spent":
 
   | Exit | State | Meaning |
   |---|---|---|
   | 0 | open | Rounds used are below `limit`, or no log exists for a branch with no PR |
   | 3 | spent | Rounds used are at or above `limit` |
-  | 4 | missing | An open PR has no log: treated as spent; the gap goes to the ledger, a retrospective `Wn` row and the finish report |
+  | 4 | missing | An open PR has no log: run `review-log adopt --repo <owner/repo> --pr <n>`, then report it as spent; the gap goes to the ledger, a retrospective `Wn` row and the finish report |
   | 5 | closed | The PR is merged or closed; the log is not counted |
+  | 1 | error | Take the failure exit |
 
-  A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job whose
-  work is fixes of logged findings is refused on a spent budget; a job whose work is new gets a full
-  review of its own commits, then the confirmation pass. A `delivery: commit` job keys its log by branch.
+  A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job on a
+  spent budget is refused, whether its work is fixes of logged findings or new work; only a user
+  `Review rounds:` Decision raises the budget. A `delivery: commit` job keys its log by branch.
   The refusal is a report with the open findings (`open_findings` of `status --json`), never a question. Only a user Decision `Review rounds: <k> more, fix-only. Scope:
-  PR #<n>. Source: «…»` adds rounds (`grant`, once per source, run before `status`); those rounds are fix-only.
-- `cure:split` `apply` creates, for each part's PR, a log with `init`, the parent's `round` entries and
-  `decide` rows, and moves the log of the branch to part 1's PR with `attach-pr`.
+  PR #<n>. Source: «…»` adds rounds (`grant`); those rounds are fix-only.
+- `cure:split` `apply` creates each part's log on its branch key with `init`, replays the parent's `grant`
+  entries, then its `round` entries and `decide` rows, then runs `attach-pr` for the part's PR.
 
 ## Rounds across jobs
 
@@ -91,7 +97,8 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   applies.
 - Range: the change under review. For a PR's whole change it is `git log -p --first-parent --no-merges
   <base-ref>..HEAD`; for a later round or a later job's own commits it is the same with
-  `<reviewed-through>..HEAD` (`last_through` of `status --json`). Then `git diff HEAD` of the working tree
+  `<reviewed-through>..HEAD` (`last_through` of `status --json`). Then `git log --remerge-diff -1 <merge>` for
+  each merge commit in the range, then `git diff HEAD` of the working tree
   and `git diff --no-index /dev/null <file>` for each untracked file. The orchestrator writes it to the
   round's diff file and passes the file as `Diff:` beside `Target: <range>`. Work item 1 runs
   `git merge-base --is-ancestor <reviewed-through> origin/<branch>`; on failure the rounds still count and the
@@ -115,8 +122,10 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 - After each writing agent the session lists `git diff --name-only HEAD` plus
   `git ls-files --others --exclude-standard` (the agent's uncommitted output only) and checks the paths
   against `Components:`. A path outside it, tracked or untracked, is reported and left out of the staged
-  paths of the `commit` operation; nothing is discarded or deleted. It goes to the ledger and the finish
-  report.
+  paths of the `commit` operation; an untracked path is not deleted. A tracked path is saved with
+  `git diff -- <paths>` to `.notes/<slug>-outside.patch`, then restored with the `restore` operation of
+  `git.md`, only for paths not in the dirty-tree baseline. It goes to the ledger and the finish report, which
+  name the patch.
 - A committed path outside `Components:` (listed by `git log --first-parent --no-merges --name-only
   --format= <base commit>..HEAD`) is reported only.
 - A finding beyond the boundary is marked `beyond boundary` and ranked `NITPICK` (`security-expert`
