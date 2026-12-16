@@ -13,12 +13,12 @@ source. Do not override a row. A signal recorded as `unknown` counts as present.
 | `cg-concurrency` | The change shows threads, atomics, mutexes or coroutines. | `concurrency` is `yes`. |
 | `cg-generic` | The change shows templates or concepts. | `templates` is `yes`. |
 | `reviewer` | Always. | None. |
-| `architect` | The change touches a public header, an IPC surface, a build dependency, config or schema, or a design document; or the user passed `--with architect`. | Any of `public_header`, `ipc_surface`, `build_dependency`, `config_schema`, `design_document` is `yes`; or the flag from step 1. |
+| `architect` (wave 2) | The change touches a public header, an IPC surface, a build dependency, config or schema, or a design document; or the user passed `--with architect`. | Any of `public_header`, `ipc_surface`, `build_dependency`, `config_schema`, `design_document` is `yes`; or the flag from step 1. |
 | `security-expert`, `ui-reviewer`, `ux-reviewer` | As in step 3's table. | None. |
 | The prose reviewer | As in step 3's table, in wave 1. | None. |
-| `designer` | Always, in wave 2. | None. |
+| `designer` | Always, in wave 2, in one message with `architect`. | None. |
 
-**Wave 1.** Dispatch every gated-in agent except `designer` in one message, each with step 3's brief
+**Wave 1.** Dispatch every gated-in agent except `designer` and `architect` in one message, each with step 3's brief
 and its own report path. `reviewer` gets one more line:
 
 ```
@@ -27,13 +27,13 @@ Core Guidelines: <the report paths of the cg-* agents in this wave, one per line
 
 Wait for all of them.
 
-**Wave 2.** Dispatch `designer` with step 3's brief and one more line. Pass paths, never findings:
+**Wave 2.** Dispatch `designer` and, when gated in, `architect` in one message, each with step 3's brief and one more line. Pass paths, never findings:
 
 ```
 Already reported: <the wave 1 report paths, one per line> — already reported, do not repeat; input for cause analysis, not scope. The cg-* deviation findings in these reports are yours to decide.
 ```
 
-The `cg-*` agents do not rank. `designer` decides each `deviation` finding: fix, accept here, propose
+`architect` takes the `Already reported:` line as input for cause analysis only. The `cg-*` agents do not rank. `designer` decides each `deviation` finding: fix, accept here, propose
 a project-wide entry, or reclassify as defect.
 
 **Record every skip**, one line per agent left out, for the report:

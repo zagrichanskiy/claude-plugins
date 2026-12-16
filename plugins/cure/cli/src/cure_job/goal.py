@@ -13,8 +13,10 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Sequence
 
 from .config import TIERS
+from .handoff import Change, Handoff
 
 #: <root>/cli/src/cure_job/goal.py: plugins/cure/ in a checkout, the version
 #: directory in the plugin cache.
@@ -25,7 +27,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 RULES = Path("skills", "goal", "rules.md")
 
 # Starts at "/" or "~", so a leading "@" or quote stays in place.
-_CACHED_ROOT = re.compile(r"[/~][^\s\"'`<>()\[\]]*?/plugins/cache/[^/\s]+/cure/[^/\s]+/")
+_CACHED_ROOT = re.compile(r"[/~][^\s\"'`<>()\[\]]*?/plugins/cache/[^/\s]+/cure/([^/\s]+)/")
 
 _RULES_HEADING = re.compile(r"^## Rules[ \t]*$", re.MULTILINE)
 _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
@@ -71,17 +73,26 @@ class LaunchCheck:
     def failures(self, agent: str) -> int:
         return dict(self.failed).get(agent, 0)
 
-    def rerun(self) -> tuple[str, ...]:
+    def rerun(self, agents: Sequence[str] = LAUNCH_AGENTS) -> tuple[str, ...]:
         """The agents to run once more: not complete, with fewer than :data:`LAUNCH_RUNS` failed runs."""
-        return tuple(agent for agent in LAUNCH_AGENTS
+        return tuple(agent for agent in agents
                      if agent not in self.complete and 0 < self.failures(agent) < LAUNCH_RUNS)
 
-    def spent(self) -> tuple[str, ...]:
-        return tuple(agent for agent in LAUNCH_AGENTS
+    def spent(self, agents: Sequence[str] = LAUNCH_AGENTS) -> tuple[str, ...]:
+        return tuple(agent for agent in agents
                      if agent not in self.complete and self.failures(agent) >= LAUNCH_RUNS)
 
-    def missing(self) -> tuple[str, ...]:
-        return tuple(agent for agent in LAUNCH_AGENTS if agent not in self.complete and not self.failures(agent))
+    def missing(self, agents: Sequence[str] = LAUNCH_AGENTS) -> tuple[str, ...]:
+        return tuple(agent for agent in agents if agent not in self.complete and not self.failures(agent))
+
+    def pending(self, agents: Sequence[str]) -> tuple[str, ...]:
+        """The agents of ``agents`` with no complete line and fewer than :data:`LAUNCH_RUNS` failed runs."""
+        return tuple(agent for agent in agents if agent not in self.complete and self.failures(agent) < LAUNCH_RUNS)
+
+
+def launch_agents(handoff: Handoff) -> tuple[str, ...]:
+    """The agents of the launch check of a job of ``handoff``: none for a wiring change."""
+    return () if handoff.change is Change.WIRING else LAUNCH_AGENTS
 
 
 def launch_check(text: str) -> LaunchCheck:
@@ -93,6 +104,19 @@ def launch_check(text: str) -> LaunchCheck:
         else:
             complete.add(agent)
     return LaunchCheck(frozenset(complete), tuple((agent, failed[agent]) for agent in LAUNCH_AGENTS if failed[agent]))
+
+
+def writer_version(text: str) -> str | None:
+    """The newest cure version among the cached plugin roots ``text`` names, or ``None`` when it names no root of a
+    version that reads as dotted numbers."""
+    found = [match.group(1) for match in _CACHED_ROOT.finditer(text) if version_key(match.group(1)) is not None]
+    return max(found, key=version_key, default=None)
+
+
+def version_key(version: str | None) -> tuple[int, ...] | None:
+    """``version`` as a tuple of its dotted numbers, or ``None`` when it does not read as one."""
+    parts = (version or "").split(".")
+    return tuple(int(part) for part in parts) if all(part.isascii() and part.isdigit() for part in parts) else None
 
 
 def retarget(text: str, plugin_root: Path) -> str:

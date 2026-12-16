@@ -13,7 +13,7 @@ from cure_job.errors import ClaudeError, ClaudeOutcomeUnknown
 from cure_job.cli import Cli
 from cure_job.events import SessionStarted
 from cure_job.state import LAUNCH_GRACE, State, derive
-from tests.builders import NOW, listed, make_record
+from tests.builders import CHECKED_GOAL, NOW, listed, make_record
 from tests.fakes import FakeClaude
 from tests.test_cli import Harness, _next
 
@@ -234,7 +234,7 @@ def routes(h):
 def test_a_reachable_owner_gets_route_origin_for_ask_approval(h, tmp_path):
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
-    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     h.claude.statuses[OWNER_SESSION] = SessionStatus.BUSY
     h.claude.pids[OWNER_SESSION] = ORIGIN_PID
     assert routes(h) == {"ask-approval": "origin"}
@@ -243,7 +243,7 @@ def test_a_reachable_owner_gets_route_origin_for_ask_approval(h, tmp_path):
 def test_an_unreachable_owner_gets_route_dispatcher_for_ask_approval(h, tmp_path):
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
-    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     assert routes(h) == {"ask-approval": "dispatcher"}
 
 
@@ -361,7 +361,7 @@ def actions_of(h):
 def test_requested_appends_a_requested_event_for_the_run(h, tmp_path):
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
-    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     assert h.run("requested", job_id, "--action", "ask-approval") == 0
     [event] = events(h, job_id, "requested")
     assert (event["run"], event["action"], event["at"]) == (0, "ask-approval", format_local(h.clock.now))
@@ -378,12 +378,12 @@ def test_next_omits_a_requested_ask_approval_of_a_reachable_owner_until_the_goal
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
     goal = h.root / "jobs" / job_id / "goal.md"
-    goal.write_text("goal", encoding="utf-8")
+    goal.write_text(CHECKED_GOAL, encoding="utf-8")
     reachable_owner(h)
     assert actions_of(h) == ["ask-approval"]
     assert h.run("requested", job_id, "--action", "ask-approval") == 0
     assert actions_of(h) == []
-    goal.write_text("goal, revised", encoding="utf-8")
+    goal.write_text(CHECKED_GOAL + "revised\n", encoding="utf-8")
     assert actions_of(h) == ["ask-approval"]
 
 
@@ -405,7 +405,7 @@ def test_next_omits_a_requested_ask_timeout(h, tmp_path, monkeypatch):
 def test_next_never_suppresses_a_dispatcher_route_action(h, tmp_path):
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
-    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     reachable_owner(h)
     assert h.run("requested", job_id, "--action", "ask-approval") == 0
     h.claude.statuses[OWNER_SESSION] = SessionStatus.STOPPED
@@ -440,7 +440,7 @@ BROKEN = [ClaudeError("claude agents: exit 1"), ClaudeOutcomeUnknown("claude age
 def test_a_failing_session_list_routes_ask_approval_to_the_dispatcher(h, tmp_path, error):
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
-    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     reachable_owner(h)
     h.claude.fail_sessions = error
     assert routes(h) == {"ask-approval": "dispatcher"}
@@ -492,6 +492,6 @@ def test_new_does_not_warn_about_a_pid_socket_origin(h, tmp_path, monkeypatch, c
 def test_an_owner_is_reachable_by_a_pid_of_any_of_its_live_entries(h, tmp_path):
     job_id = h.new(tmp_path)
     assert h.run("origin", job_id, ORIGIN) == 0
-    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     reachable_owner(h, (1, ORIGIN_PID))
     assert routes(h) == {"ask-approval": "origin"}

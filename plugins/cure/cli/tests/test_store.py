@@ -277,7 +277,7 @@ def test_read_goal_without_a_goal_file_raises_unknown_job(store):
     ("Brief review: 2026-12-15; designer; not completed: x\n" * 2, ()),
     ("", ()),
 ])
-def test_load_reads_the_launch_check_agents_to_run_once_more_from_the_goal(store, goal, rerun):
+def test_load_reads_the_launch_check_lines_from_the_goal(store, goal, rerun):
     store.create(BASE, render)
     store.goal_path(BASE).write_text(goal, encoding="utf-8")
-    assert store.load(BASE).launch_rerun == rerun
+    assert store.load(BASE).launch.rerun() == rerun

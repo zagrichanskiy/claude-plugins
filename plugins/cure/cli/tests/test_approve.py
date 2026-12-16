@@ -13,7 +13,7 @@ from cure_job.claude import SessionStatus
 from cure_job.goal import digest
 from cure_job.store import JobStore
 from cure_job.state import LAUNCH_GRACE, State, derive
-from tests.builders import NOW, make_record, listed
+from tests.builders import CHECKED_GOAL, NOW, make_record, listed
 from tests.test_cli import Harness
 from tests.test_jobs import Harness as ProviderHarness, new_job
 from tests.test_state import A, B, states
@@ -248,7 +248,7 @@ def test_done_when_10_next_json_reports_the_actions_through_the_command(h, tmp_p
     h.approve(first)
     second = h.new(tmp_path)
     third = h.new(tmp_path, repos=("/work/other",))
-    goal_file(h, third).write_text("goal", encoding="utf-8")
+    goal_file(h, third).write_text(CHECKED_GOAL, encoding="utf-8")
     h.lines.clear()
     assert h.run("next", "--json") == 0
     by_id = {entry["id"]: entry["actions"] for entry in json.loads(h.lines[0])}

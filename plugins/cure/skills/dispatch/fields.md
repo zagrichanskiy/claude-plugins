@@ -10,6 +10,10 @@ Omit the key from the draft. With a `ticket`, read its title once now:
 
 Pass the title to `cure-job new` as `--ticket-summary`, in the form of "Writing the handoff" in `SKILL.md`. `cure-job new` writes the key. When the read fails, pass no title.
 
+## change
+
+Write `change: wiring` only when the job creates, clones or wires a repository, edits a manifest or a config value, or bumps a version, and adds or changes no API, CLI, schema, config key, hook, agent or skill prompt, permission or design document. The dispatcher then starts no brief review. Otherwise omit the key: it means `design`. The user's decision: "skip the brief review for jobs that neither design nor change a system, a tool or an interface" (2026-12-16).
+
 ## base and delivery
 
 Set them only when the user stated them. Set `base` also when the job is stacked on a predecessor's branch without `after`. Otherwise omit the key. `cure:goal` resolves an omitted `base` from the branch checked out in the user's checkout under branch `current`, else from the default branch of each repository. `delivery` is `commit` or `pr`; an omitted `delivery` comes from `handoff.delivery`.

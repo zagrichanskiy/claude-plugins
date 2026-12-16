@@ -300,11 +300,8 @@ Write these files with `Bash` heredocs, only at these paths:
   the change as requirements, and the Proposals as the plan, labelled. A reviewer judges by its own view of
   quality and standard practice; a brief never tells it what form to accept. A reviewer never raises a
   Decision or a Settled fact. A block the goal lacks is omitted.
-- Launch check not completed: when Settled holds only `not completed` lines for `designer` or
-  `architect` (`Brief review: <date>; <agent>; not completed: …`), work item 1 starts
-  `cure:<agent>` with `Target: <goal file>` and `Task: BRIEF REVIEW. Return the findings in your
-  reply.` Each `brief:` finding becomes a step of the design step or of the work item it names,
-  never an edit of the goal file.
+- A launch check agent whose only lines under Settled say `not completed` runs nowhere in the job:
+  the final message names it, `launch check not completed: <agents>`.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the

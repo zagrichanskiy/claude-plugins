@@ -62,7 +62,7 @@ A Solo goal differs from the template:
   except a behaviour defect (a bug, a security hole or data loss), which the job fixes. The orchestrator commits each round's fixes with
   explicit paths, new files included, before the re-check. A pushed branch gets new commits only (`git.md`). The PR's rounds count across jobs
   (`review-policy.md`).
-- Consultation: `designer` answers class-level questions, `architect` component-level ones. Record
+- Consultation: `designer` answers class-level questions, `architect` component-level ones. A step that consults both starts them in one message. Record
   the answer before the implementer starts. A class flagged in 2 consecutive review rounds gets a
   `designer` consult before an implementer touches it again; round-1 triage and the PR's first
   review round count as consecutive. A fix or design in a risky area gets a consult before its

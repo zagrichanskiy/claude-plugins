@@ -2,6 +2,7 @@
 repos:
   - /absolute/path/to/git/toplevel
 device: none
+change: design
 outcome: One sentence naming the result the job delivers.
 ticket: ABC-123
 ticket-summary: <written by cure-job new --ticket-summary; omit>

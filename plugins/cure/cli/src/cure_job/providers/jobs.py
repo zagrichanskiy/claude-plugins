@@ -26,11 +26,11 @@ from typing import Callable, Mapping, NamedTuple, NoReturn, Sequence
 from .. import ledger, slot, worktree
 from ..claude import Claude, Session
 from ..clock import Clock, format_local
-from ..config import Config
+from ..config import Config, plugin_version
 from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
                       UnknownJob)
 from ..events import Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested
-from ..goal import PLUGIN_ROOT, launch_check, tier
+from ..goal import PLUGIN_ROOT, launch_agents, launch_check, tier, version_key, writer_version
 from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
 from ..result import Report, render_result
@@ -70,6 +70,8 @@ class JobsProvider:
         self.config = config
         self.claude = claude
         self.clock = clock
+        self.plugin_root = plugin_root
+        self.version = plugin_version(plugin_root)
         # The wait of ``claim --wait``; a test passes a fake pair so that it never waits.
         self.sleep = sleep
         self.monotonic = monotonic
@@ -131,6 +133,7 @@ class JobsProvider:
         view = self._find(listing, job_id)
         record = view.record
         check(Op.START, self._check(listing, view, "launch", functools.cache(self.claude.sessions), WORK_KIND))
+        self._check_writer(job_id, self.store.read_goal(job_id))
         return self.runner.start(record, WORK_KIND, "launch", claude_args)
 
     def resume(self, job_id: str, claude_args: Sequence[str] = (), caller_job: str | None = None) -> str:
@@ -147,6 +150,7 @@ class JobsProvider:
         view = self._find(listing, job_id)
         record = view.record
         check(Op.CONTINUE, self._check(listing, view, "resume", lambda: sessions, WORK_KIND, caller_job=caller_job))
+        self._check_writer(job_id, self.store.read_goal(job_id))
         name = record.session
         return self.runner.start(record, WORK_KIND, "resume", claude_args,
                                  continuation=Continuation(name, sessions[name]))
@@ -182,18 +186,29 @@ class JobsProvider:
         if record.approved:
             return
         text = self.store.read_goal(job_id)
+        self._check_writer(job_id, text)
         if tier(text) == "Solo" and (record.handoff.delivery or self.config["handoff.delivery"]) == "pr":
             raise JobStateError(f"job {job_id}: goal.md is tier Solo with delivery pr; a job that opens a pull "
                                 "request is Light or Full, so rewrite the goal")
         if by == "auto":
-            launch = launch_check(text)
-            if launch.missing():
+            launch, agents = launch_check(text), launch_agents(record.handoff)
+            if launch.missing(agents):
                 raise JobStateError(f"job {job_id}: goal.md has no launch check line for "
-                                    f"{', '.join(launch.missing())}; run the launch check first")
-            if launch.rerun():
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(launch.rerun())} did not "
+                                    f"{', '.join(launch.missing(agents))}; run the launch check first")
+            if launch.rerun(agents):
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(launch.rerun(agents))} did not "
                                     "complete; run it once more (rerun-check)")
         self.store.append_event(job_id, Approved(record.goal_digest, by, self.clock()))
+
+    def _check_writer(self, job_id: str, text: str) -> None:
+        """Refuse a goal that a newer cure wrote than the one this CLI belongs to."""
+        own, writer = version_key(self.version), writer_version(text)
+        if own is None or writer is None or version_key(writer) <= own:
+            return
+        binary = self.plugin_root.parent / writer / "bin" / "cure-job"
+        named = str(binary) if binary.is_file() else f"the cure-job of cure {writer}"
+        raise JobStateError(f"job {job_id}: goal.md was written by cure {writer}; this cure-job is {self.version}; "
+                            f"run {named} and restart the dispatcher")
 
     def claim(self, job_id: str, names: Sequence[str], wait: float = 0) -> None:
         """Add ``names`` to the resources ``job_id`` names. Returns when the job holds every one.

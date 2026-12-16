@@ -9,8 +9,8 @@ from pathlib import Path
 from cure_job.claude import Session, SessionStatus
 from cure_job.events import Approved, Event
 from cure_job.goal import digest
-from cure_job.goal import PLUGIN_ROOT
-from cure_job.handoff import Device, Handoff
+from cure_job.goal import LAUNCH_AGENTS, PLUGIN_ROOT, LaunchCheck
+from cure_job.handoff import Change, Device, Handoff
 from cure_job.job import JobRecord
 from cure_job.kinds import JobDirectories, job_rules
 from cure_job.result import Result, ResultStatus
@@ -18,6 +18,7 @@ from cure_job.result import Result, ResultStatus
 NOW = datetime(2026, 10, 13, 18, 0, 0, tzinfo=timezone.utc)
 REPO = "/work/video-core"
 GOAL_DIGEST = digest(b"goal")
+CHECKED_GOAL = "goal\nBrief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0\n"
 
 
 def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT, branch: str | None = None,
@@ -47,24 +48,30 @@ def listed(statuses: dict[str, SessionStatus]) -> dict[str, Session]:
     return {name: Session(status) for name, status in statuses.items()}
 
 
-def handoff_text(repos=(REPO,), device="none", after: str | None = None, branch: str | None = None) -> str:
+def handoff_text(repos=(REPO,), device="none", after: str | None = None, branch: str | None = None,
+                 change: str | None = None) -> str:
     lines = ["---", "repos:"] + [f"  - {repo}" for repo in repos] + [f"device: {device}"]
     if after is not None:
         lines.append(f"after: {after}")
     if branch is not None:
         lines.append(f"branch: {branch}")
+    if change is not None:
+        lines.append(f"change: {change}")
     lines += ["---", "", "# Outcome", ""]
     return "\n".join(lines)
 
 
 def make_record(job_id: str, *, repos=(REPO,), device: Device = Device.NONE, goal: bool = False,
                 approved: bool = False, events: tuple[Event, ...] = (), result: Result | None = None,
-                result_mtime: datetime | None = None, events_mtime: datetime | None = None) -> JobRecord:
-    """``approved`` implies ``goal`` and puts an approval of the goal before ``events``."""
+                result_mtime: datetime | None = None, events_mtime: datetime | None = None,
+                change: Change = Change.DESIGN, launch: LaunchCheck | None = None) -> JobRecord:
+    """``approved`` implies ``goal`` and puts an approval of the goal before ``events``. A record without ``launch``
+    carries a complete launch check line for each agent."""
     if approved:
         events = (Approved(GOAL_DIGEST, "user", NOW),) + tuple(events)
     return JobRecord(
-        id=job_id, dir=Path("/state/jobs") / job_id, handoff=Handoff(tuple(repos), device),
+        id=job_id, dir=Path("/state/jobs") / job_id, handoff=Handoff(tuple(repos), device, change=change),
+        launch=launch if launch is not None else LaunchCheck(frozenset(LAUNCH_AGENTS)),
         goal_digest=GOAL_DIGEST if goal or approved else None, events=tuple(events), result=result,
         result_mtime=result_mtime if result is not None else None, events_mtime=events_mtime,
     )

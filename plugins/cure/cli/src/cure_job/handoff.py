@@ -7,7 +7,8 @@ submitted handoff that names it is refused. ``after``, optional, names the
 job this one is stacked on. ``ticket``, ``ticket-summary`` and ``branch``,
 optional, are read for ``cure-job list``. ``branch`` and ``base``, optional,
 scope the push rules of a job. ``delivery``, optional, is read by
-``cure-job approve``. ``created``, which ``cure-job new``
+``cure-job approve``. ``change``, optional, decides whether the launch check runs: absent is
+``design``. ``created``, which ``cure-job new``
 writes, orders the jobs; a value that does not read leaves it ``None``. Only
 ``cure-job new`` checks the body, with :func:`check_body`; a stored handoff stays readable in the old form.
 """
@@ -44,6 +45,11 @@ class Device(enum.Enum):
     NONE = "none"
 
 
+class Change(enum.Enum):
+    DESIGN = "design"
+    WIRING = "wiring"
+
+
 @dataclass(frozen=True)
 class Handoff:
     repos: tuple[str, ...]
@@ -56,6 +62,7 @@ class Handoff:
     base: str | None = None
     delivery: str | None = None
     created: datetime | None = None
+    change: Change = Change.DESIGN
 
     @property
     def launch_dir(self) -> str:
@@ -141,16 +148,27 @@ def _handoff(entries: dict[str, Value]) -> Handoff:
         raise HandoffError(f"after is {after!r}; expected a job id")
     ticket, ticket_summary, branch, base, delivery = (_scalar(entries, key) for key in
                                                       ("ticket", TICKET_SUMMARY, "branch", "base", "delivery"))
+    change = _change(entries.get("change"))
     device = entries.get("device")
     try:
         return Handoff(repos=tuple(repos), device=Device(device), origin=origin or None, after=after,
                        ticket=ticket, ticket_summary=ticket_summary, branch=branch, base=base,
-                       delivery=delivery, created=_created(entries.get("created")))
+                       delivery=delivery, created=_created(entries.get("created")), change=change)
     except ValueError:
         choices = " or ".join(member.value for member in Device)
         if device is None:
             raise HandoffError(f"device is missing; expected {choices}") from None
         raise HandoffError(f"device is {device!r}; expected {choices}") from None
+
+
+def _change(value: Value | None) -> Change:
+    if value is None:
+        return Change.DESIGN
+    try:
+        return Change(value)
+    except ValueError:
+        choices = " or ".join(member.value for member in Change)
+        raise HandoffError(f"change is {value!r}; expected {choices}") from None
 
 
 def _scalar(entries: dict[str, Value], key: str) -> str | None:

@@ -9,7 +9,8 @@ import pytest
 from cure_job.actions import STALLED_CONFIRM_SECONDS, Action, actions
 from cure_job.claude import SessionStatus
 from cure_job.events import Closed, Reported, SessionsRemoved
-from cure_job.handoff import Device, Handoff
+from cure_job.goal import LaunchCheck
+from cure_job.handoff import Change, Device, Handoff
 from cure_job.result import Result, ResultStatus
 from cure_job.state import State, derive
 from tests.builders import NOW, make_record, result_of, listed
@@ -156,7 +157,7 @@ def test_held_job_with_an_unapproved_goal_after_an_invalid_predecessor_gets_no_a
 
 
 def test_held_job_with_a_failed_check_run_after_an_invalid_predecessor_gets_no_rerun_check_and_no_ask_approval():
-    record = replace(successor(goal=True), launch_rerun=("designer",))
+    record = replace(successor(goal=True), launch=FAILED_ONCE)
     assert successor_names(record, invalid=frozenset({A})) == []
 
 
@@ -167,8 +168,14 @@ def test_held_job_after_an_invalid_predecessor_gets_no_draft():
 RERUN_GOAL = {"agents": ["designer"]}
 
 
-def with_rerun(record, agents=("designer",)):
-    return replace(record, launch_rerun=agents)
+FAILED_ONCE = LaunchCheck(frozenset({"architect"}), (("designer", 1),))
+
+
+SPENT = LaunchCheck(frozenset(), (("designer", 2), ("architect", 2)))
+
+
+def with_rerun(record, launch=FAILED_ONCE):
+    return replace(record, launch=launch)
 
 
 def test_awaiting_approval_job_with_one_failed_check_run_gets_rerun_check_and_no_ask_approval():
@@ -183,4 +190,4 @@ def test_held_job_with_an_unapproved_goal_and_one_failed_check_run_gets_rerun_ch
 
 
 def test_awaiting_approval_job_whose_check_is_spent_gets_ask_approval():
-    assert names(with_rerun(make_record(A, goal=True), ())) == ["ask-approval"]
+    assert names(with_rerun(make_record(A, goal=True), SPENT)) == ["ask-approval"]

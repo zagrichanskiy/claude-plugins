@@ -6,7 +6,7 @@ in this mode.
 ## Input
 
 - The job directory is the handoff's directory. The job id is that directory's name.
-- Read the handoff file as the conversation. The launch check is the brief review by `designer` and `architect`. The caller passes its two reports (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. When `goal.md` exists (`rerun-check`), edit it: apply the report as "Questions" states and add its
+- Read the handoff file as the conversation. The launch check is the brief review by `designer` and `architect`. The caller passes the reports of the agents that ran (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. When the caller passes no report, write no `Brief review:` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. When `goal.md` exists, edit it: apply every report passed in one edit, as "Questions" states, and add each
   line under Settled beside the earlier `not completed` line. A `brief:` fix whose quoted text is no
   longer in `goal.md` becomes a step of the design step.
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines

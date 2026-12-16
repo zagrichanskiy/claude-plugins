@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -28,6 +29,10 @@ def payload(agent_type, tool="Bash", session=SESSION, **extra):
     return {"session_id": session, "agent_type": agent_type, "tool_name": tool, **extra}
 
 
+DENIED = ["Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "Agent", "SendMessage", "Skill", "mcp__x__y"]
+ALLOWED = ["Read", "Grep", "Glob", "SubagentHandback"]
+
+
 @pytest.fixture
 def marked(tmp_path):
     result = run_hook(tmp_path, payload("cure:dispatcher"))
@@ -37,16 +42,19 @@ def marked(tmp_path):
 
 
 @pytest.mark.parametrize("agent", ["cure:designer", "cure:architect"])
-@pytest.mark.parametrize("tool", ["Bash", "Write", "Edit", "WebFetch"])
+@pytest.mark.parametrize("tool", DENIED)
 def test_a_brief_reviewer_in_the_dispatcher_session_is_denied_every_tool_but_the_reading_ones(marked, agent, tool):
     output = json.loads(run_hook(marked, payload(agent, tool)).stdout)["hookSpecificOutput"]
     assert output["hookEventName"] == "PreToolUse"
-    assert output["permissionDecision"] == "deny" and output["permissionDecisionReason"]
+    assert output["permissionDecision"] == "deny"
+    assert output["permissionDecisionReason"] == ("a brief review in the dispatcher reads with Read, Grep and Glob "
+                                                  "and reports with SubagentHandback only")
 
 
-@pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])
-def test_the_reading_tools_are_not_denied(marked, tool):
-    assert run_hook(marked, payload("cure:designer", tool)).stdout == ""
+@pytest.mark.parametrize("agent", ["cure:designer", "cure:architect"])
+@pytest.mark.parametrize("tool", ALLOWED)
+def test_the_reading_and_reporting_tools_are_not_denied(marked, agent, tool):
+    assert run_hook(marked, payload(agent, tool)).stdout == ""
 
 
 @pytest.mark.parametrize("agent, session", [("cure:reviewer", SESSION), ("cure:designer", "other")])
@@ -74,11 +82,18 @@ def test_malformed_or_empty_input_prints_nothing(marked, text):
     assert result.returncode == 0 and result.stdout == ""
 
 
-def test_hooks_json_runs_the_hook_for_every_tool_but_the_reading_ones():
+def hook_matcher():
     entries = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
-    commands = [hook["command"] for entry in entries if entry.get("matcher") == "^(?!(Read|Grep|Glob)$)"
-                for hook in entry["hooks"]]
-    assert commands == ['"${CLAUDE_PLUGIN_ROOT}/hooks/brief-review-read-only.sh"']
+    matchers = [entry["matcher"] for entry in entries
+                if any(hook["command"].endswith("/hooks/brief-review-read-only.sh\"") for hook in entry["hooks"])]
+    assert len(matchers) == 1
+    return matchers[0]
+
+
+@pytest.mark.parametrize("tool", DENIED + ALLOWED)
+def test_hooks_json_runs_the_hook_exactly_for_the_tools_the_script_denies(marked, tool):
+    denied = run_hook(marked, payload("cure:designer", tool)).stdout != ""
+    assert (re.search(hook_matcher(), tool) is not None) is denied
 
 
 def test_the_hook_is_executable():
