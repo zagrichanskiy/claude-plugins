@@ -1,6 +1,6 @@
 ---
 name: reference-check
-description: Compares a plan or a diff with the standard way to do the same thing, from primary sources it opens, and reports each departure. Started with the Agent tool. Runs as the launch check before a job starts (task "plan check") and as the proposal-blind reviewer in round 1 of a review (task "REVIEW"). It never receives the session's proposals.
+description: Compares a plan or a diff with the standard way to do the same thing, from primary sources it opens, and reports each departure. Started with the Agent tool. Runs as the launch check before a job starts (task "plan check") and as the proposal-blind reviewer in a full review (task "REVIEW"). It never receives the session's proposals.
 tools: Read, Grep, Glob, WebFetch, WebSearch
 model: opus
 effort: high

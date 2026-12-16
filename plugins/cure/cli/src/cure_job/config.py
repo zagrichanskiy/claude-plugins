@@ -199,16 +199,6 @@ def _int_range(low: int, high: int) -> Callable[[object], str | None]:
     return check
 
 
-def _int_at_least(low: int) -> Callable[[object], str | None]:
-    def check(value: object) -> str | None:
-        if type(value) is not int:
-            return f"expected an integer, got {json.dumps(value)}"
-        if value < low:
-            return f"{value} is below {low}"
-        return None
-    return check
-
-
 def _number_range(low: float, high: float) -> Callable[[object], str | None]:
     def check(value: object) -> str | None:
         if type(value) not in (int, float):
@@ -273,8 +263,8 @@ _CHECKS: dict[str, Callable[[object], str | None]] = {
     "handoff.resource-risk": _risks,
     "dispatcher.stalled-confirm-seconds": _int_range(10, 600),
     "reviews.Solo": _int_range(0, 0),
-    "reviews.Light": _int_at_least(1),
-    "reviews.Full": _int_at_least(2),
+    "reviews.Light": _int_range(1, 3),
+    "reviews.Full": _int_range(2, 3),
     "split.limit": _int_range(100, 5000),
     "split.factor": _number_range(1.0, 1.9),
     "split.tracker": _tracker,

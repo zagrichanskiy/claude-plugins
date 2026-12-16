@@ -23,6 +23,8 @@ Before writing a test:
 
 ## Write tests that assert intent
 
+Test only the code the change writes; for a deployed third-party service write no test of vendor or platform behaviour (`review-policy.md` "Tests").
+
 - Test the behavior the code is supposed to have, not the accidents of the current
   implementation.
 - Name each test for the behavior it pins. Add a docstring only where the
