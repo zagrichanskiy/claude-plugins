@@ -26,6 +26,7 @@ FILE = "config.json"
 OLD_FILE = "defaults.md"
 
 TIERS = ("Solo", "Light", "Full")
+DELIVERIES = ("commit", "pr")
 
 DEFAULTS: dict[str, object] = {
     "handoff.delivery": "commit",
@@ -222,7 +223,7 @@ def _directory(value: object) -> str | None:
 
 
 def _delivery(value: object) -> str | None:
-    return None if value in ("commit", "pr") else f"expected \"commit\" or \"pr\", got {json.dumps(value)}"
+    return None if value in DELIVERIES else f"expected \"commit\" or \"pr\", got {json.dumps(value)}"
 
 
 def _tracker(value: object) -> str | None:

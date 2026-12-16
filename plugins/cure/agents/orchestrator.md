@@ -26,7 +26,7 @@ short-hold protocol. The exit protocol is in the goal file.
 | `Skill` | Run `review-change` and `cure:split` at the size check. Run the PR skill a work item names, without its tracker steps. |
 | `Bash` | `git` and `gh`: reads, and the job's git writes and pull requests as `skills/goal/git.md` states; `cure-job`, the review log through `cure-job review-log` only; and the file writes below, the round's diff file included. |
 | `Read`, `Grep`, `Glob` | Read the goal file, reports, the ledger, the plugin directory's `installed_plugins.json` and the `SKILL.md` files a work item names. Not source. |
-| `SendMessage` | Send the `notify:` line that `cure-job finish` prints, at an exit. |
+| `SendMessage` | Send the `notify:` line that `cure-job finish` prints, at an exit. Resume a review agent for the coverage check of `review-change` step 4. |
 
 You have no `Edit` or `Write` tool and no tracker tool. Dispatch `tracker` for every tracker step,
 including each tracker step of the PR skill. Before the `pr` operation, dispatch `tracker` `read`
@@ -274,10 +274,8 @@ Write these files with `Bash` heredocs, only at these paths:
 - Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
 - Review round: one reviewer pass, the same unit for every tier. N is the review log's
   `limit` (`review-policy.md`); round numbers continue from `rounds_used`. The first round of a PR is a
-  full review of its whole change (`review-policy.md` "Roster"). Every round dispatches `designer` and
-  `architect` beside the tier's reviewer: round 1 over every file of the round's change, tests, CI
-  workflows, manifests, scripts and documents included; later rounds as the `Round:` line limits. The
-  orchestrator runs `review-change` with `--with designer --with architect` and the `Roster:` line of
+  full review of its whole change; each round dispatches the agents `review-policy.md` "Roster" states. The
+  orchestrator runs `review-change` with the `Roster:` line of
   `review-policy.md`; in a round with a `Round:` line the orchestrator also passes the agents of "Roster"
   rounds 2..N as the list. A reviewer is satisfied when none of its `MUST-FIX` or
   `SHOULD-CONSIDER` findings is open; `NITPICK` and `enhancement` never hold a round open. `SHOULD-CONSIDER` is a defect with a bounded cost, fixed like `MUST-FIX`; its name does not make it optional. Rounds 2..N, the fresh reader included, re-check

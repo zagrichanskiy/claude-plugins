@@ -128,7 +128,7 @@ The criteria name sections of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`;
 |---|---|
 | `form` | a line breaks `fields.md` "Form" |
 | `decision scope` | a decision breaks `fields.md` "Decisions and proposals", its `Scope:` does not cover this job's outcome, or its `Scope:` is wider than the work its `Source:` quote, or a local document it names, speaks of (a ticket you cannot open is not raised) |
-| `side effects` | the Work reads from a system and states no side effect of reading it (`fields.md` "Side effects"); presence only |
+| `side effects` | a Work step reads from or writes to a system and has a side effect it does not state (`fields.md` "Side effects") |
 | `live fact` | a statement about live state breaks `fields.md` "Live facts" |
 | `done when` | a `## Done when` item names no command, observable result or threshold (`skills/dispatch/SKILL.md`: numbered checks the job can run and show; spec-kit: requirements testable, success criteria measurable) |
 | `clarification` | the brief leaves open a choice the repository's own files settle |
@@ -221,13 +221,16 @@ it — otherwise `NOT SATISFIED — N MUST-FIX or SHOULD-CONSIDER findings above
 
 #### Job review rounds
 
-Applies when the brief is a job's review round (it carries a `Diff:` file and a Decision log). Every changed file is in your boundary. Read each file's change in the `Diff:` file; open the full file by judgement. The files are the `diff --git` header paths of that file.
+Applies when the brief's `Task:` line is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` (a full review under `Roster:`). Every changed file is in your boundary. Read each file's change in the `Diff:` file; open the full file by judgement. The files are the `diff --git` header paths of that file.
 
 After the checklist coverage tables, add one row per file of the round's change, in a table apart from them:
 
-`| File | Read (C | NA: <reason>) | Verdict (sound | finding n) |`
+```
+| File | Read | Verdict |
+|---|---|---|
+```
 
-`C` means you read the file's change in the `Diff:` file. `NA` carries its reason, such as a regenerated lock file. The verdict is `sound` or the number of your finding on the file. The coverage check of `review-change` reads only the `Read` column.
+`Read` is `read` (you read the file's change in the `Diff:` file) or `NA: <reason>`, such as a regenerated lock file. `Verdict` is `sound` or the number of your finding on the file. The coverage check of `review-change` reads only the `Read` column.
 
 A `Round:` re-check line limits you to your previous findings and the lines their fixes changed. A row of the brief's Decision log is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
 

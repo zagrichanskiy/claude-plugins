@@ -6,7 +6,8 @@ names the session the job reports back to; ``cure-job new`` writes it, and a
 submitted handoff that names it is refused. ``after``, optional, names the
 job this one is stacked on. ``ticket``, ``ticket-summary`` and ``branch``,
 optional, are read for ``cure-job list``. ``branch`` and ``base``, optional,
-scope the push rules of a job. ``created``, which ``cure-job new``
+scope the push rules of a job. ``delivery``, optional, is read by
+``cure-job approve``. ``created``, which ``cure-job new``
 writes, orders the jobs; a value that does not read leaves it ``None``. Only
 ``cure-job new`` checks the body, with :func:`check_body`; a stored handoff stays readable in the old form.
 """
@@ -20,6 +21,7 @@ from datetime import datetime
 
 from . import job_id as ids
 from .clock import format_local, parse_local
+from .config import DELIVERIES
 from .errors import HandoffError
 from .frontmatter import FrontmatterError, Value, as_list, is_writable, parse, render_value, set_scalars
 
@@ -52,6 +54,7 @@ class Handoff:
     ticket_summary: str | None = None
     branch: str | None = None
     base: str | None = None
+    delivery: str | None = None
     created: datetime | None = None
 
     @property
@@ -64,10 +67,13 @@ def parse_handoff(text: str) -> Handoff:
 
 
 def parse_submitted(text: str) -> Handoff:
-    """The handoff ``cure-job new`` receives. It must not name the origin, which ``new`` binds."""
+    """The handoff ``cure-job new`` receives. It must not name the origin, which ``new`` binds, and a ``delivery``
+    it names is one of :data:`~cure_job.config.DELIVERIES`."""
     entries = _entries(text)
     if ORIGIN in entries:
         raise HandoffError(f"{ORIGIN} is set; cure-job new binds the origin itself, so remove the entry")
+    if "delivery" in entries and entries["delivery"] not in DELIVERIES:
+        raise HandoffError(f"delivery is {entries['delivery']!r}; expected {' or '.join(DELIVERIES)}")
     return _handoff(entries)
 
 
@@ -134,13 +140,13 @@ def _handoff(entries: dict[str, Value]) -> Handoff:
         raise HandoffError("after is a list; expected one job id")
     if after is not None and not ids.is_valid(after):
         raise HandoffError(f"after is {after!r}; expected a job id")
-    ticket, ticket_summary, branch, base = (_scalar(entries, key)
-                                            for key in ("ticket", TICKET_SUMMARY, "branch", "base"))
+    ticket, ticket_summary, branch, base, delivery = (_scalar(entries, key) for key in
+                                                      ("ticket", TICKET_SUMMARY, "branch", "base", "delivery"))
     device = entries.get("device")
     try:
         return Handoff(repos=tuple(repos), device=Device(device), origin=origin or None, after=after,
                        ticket=ticket, ticket_summary=ticket_summary, branch=branch, base=base,
-                       created=_created(entries.get("created")))
+                       delivery=delivery, created=_created(entries.get("created")))
     except ValueError:
         choices = " or ".join(member.value for member in Device)
         if device is None:

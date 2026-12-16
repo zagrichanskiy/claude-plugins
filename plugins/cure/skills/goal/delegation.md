@@ -10,7 +10,7 @@ ticket is Light or Full.
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
 | Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, retrospective. |
-| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md`, `designer` and `architect` in every round, `verifier`, retrospective. |
+| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md`, `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
 - A job whose `delivery` is `pr` is Light or Full.

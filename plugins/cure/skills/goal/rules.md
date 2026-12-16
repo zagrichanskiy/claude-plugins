@@ -203,10 +203,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
 - Review round: one reviewer pass, the same unit for every tier. N is the review log's
   `limit` (`review-policy.md`); round numbers continue from `rounds_used`. The first round of a PR is a
-  full review of its whole change (`review-policy.md` "Roster"). Every round dispatches `designer` and
-  `architect` beside the tier's reviewer: round 1 over every file of the round's change, tests, CI
-  workflows, manifests, scripts and documents included; later rounds as the `Round:` line limits. The
-  orchestrator runs `review-change` with `--with designer --with architect` and the `Roster:` line of
+  full review of its whole change; each round dispatches the agents `review-policy.md` "Roster" states. The
+  orchestrator runs `review-change` with the `Roster:` line of
   `review-policy.md`; in a round with a `Round:` line the orchestrator also passes the agents of "Roster"
   rounds 2..N as the list. A reviewer is satisfied when none of its `MUST-FIX` or
   `SHOULD-CONSIDER` findings is open; `NITPICK` and `enhancement` never hold a round open. `SHOULD-CONSIDER` is a defect with a bounded cost, fixed like `MUST-FIX`; its name does not make it optional. Rounds 2..N, the fresh reader included, re-check

@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from cure_job.cli import Cli
 from cure_job.goal import LAUNCH_AGENTS, LAUNCH_RUNS, launch_check
-from cure_job.handoff import RUN_LINES, check_body, HandoffError
+from cure_job.handoff import RUN_LINES, check_body, HandoffError, parse_handoff
 from cure_job.ledger import est_lines
 from tests.test_cli import Harness
 
@@ -189,22 +190,79 @@ def test_approve_ignores_a_leftover_line_of_the_removed_check(h, tmp_path, by):
     assert approve_by_auto(h, tmp_path, OLD_CHECK + "standard\n" + REVIEWED, by)[1] == 0
 
 
-def solo_pr_goal(tier="Solo", delivery="pr"):
-    return f"## Rules\n\n- Tier: {tier}\n\n## Settled\n\n- Delivery: {delivery}\n" + REVIEWED
+def tier_goal(tier):
+    return f"## Rules\n\n- Tier: {tier}\n\n## Settled\n\n- Delivery: commit\n" + REVIEWED
+
+
+def approve_with_delivery(h, tmp_path, tier, by, handoff_delivery=None, config_delivery=None):
+    if config_delivery is not None:
+        h.root.mkdir(parents=True, exist_ok=True)
+        (h.root / "config.json").write_text(json.dumps({"handoff": {"delivery": config_delivery}}), encoding="utf-8")
+        h.cli = Cli(root=h.root, config_path=h.root / "config.json", claude=h.claude, clock=h.clock, out=h.lines.append)
+    job_id = h.new(tmp_path)
+    if handoff_delivery is not None:
+        path = h.root / "jobs" / job_id / "handoff.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("device: none\n", f"device: none\ndelivery: {handoff_delivery}\n"),
+                        encoding="utf-8")
+    goal_file(h, job_id).write_text(tier_goal(tier), encoding="utf-8")
+    return job_id, h.run("approve", job_id, "--by", by)
+
+
+SOLO_PR_ERROR = "goal.md is tier Solo with delivery pr; a job that opens a pull request is Light or Full, so rewrite the goal"
 
 
 @pytest.mark.parametrize("by", ["auto", "user"])
-def test_approve_refuses_a_solo_goal_with_delivery_pr(h, tmp_path, capsys, by):
-    job_id, code = approve_by_auto(h, tmp_path, solo_pr_goal(), by)
+@pytest.mark.parametrize("handoff_delivery, config_delivery", [("pr", None), (None, "pr"), ("pr", "commit")])
+def test_approve_refuses_a_solo_goal_when_the_delivery_is_pr(h, tmp_path, capsys, by, handoff_delivery, config_delivery):
+    job_id, code = approve_with_delivery(h, tmp_path, "Solo", by, handoff_delivery, config_delivery)
     assert code == 1
-    assert "tier Solo with delivery pr" in capsys.readouterr().err
+    assert f"job {job_id}: {SOLO_PR_ERROR}" in capsys.readouterr().err
     assert rows_state(h, job_id) != "approved"
 
 
-@pytest.mark.parametrize("tier, delivery", [("Solo", "commit"), ("Light", "pr"), ("Full", "pr")])
 @pytest.mark.parametrize("by", ["auto", "user"])
-def test_approve_accepts_solo_with_commit_and_light_or_full_with_pr(h, tmp_path, tier, delivery, by):
-    assert approve_by_auto(h, tmp_path, solo_pr_goal(tier, delivery), by)[1] == 0
+@pytest.mark.parametrize("handoff_delivery, config_delivery", [("commit", "pr"), (None, None), (None, "commit")])
+def test_approve_accepts_a_solo_goal_when_the_delivery_is_commit(h, tmp_path, by, handoff_delivery, config_delivery):
+    job_id, code = approve_with_delivery(h, tmp_path, "Solo", by, handoff_delivery, config_delivery)
+    assert code == 0
+    assert rows_state(h, job_id) == "approved"
+
+
+@pytest.mark.parametrize("tier", ["Light", "Full"])
+@pytest.mark.parametrize("by", ["auto", "user"])
+@pytest.mark.parametrize("handoff_delivery, config_delivery", [("pr", None), (None, "pr")])
+def test_approve_accepts_light_and_full_goals_with_delivery_pr(h, tmp_path, tier, by, handoff_delivery, config_delivery):
+    assert approve_with_delivery(h, tmp_path, tier, by, handoff_delivery, config_delivery)[1] == 0
+
+
+@pytest.mark.parametrize("delivery", ["commit", "pr"])
+def test_new_accepts_a_delivery_of_commit_or_pr(h, tmp_path, delivery):
+    assert submit(h, tmp_path, HEAD.replace("device: none\n", f"device: none\ndelivery: {delivery}\n")) == 0
+
+
+@pytest.mark.parametrize("delivery", ["Pr", "PR", "Commit", "push"])
+def test_new_refuses_a_delivery_that_is_not_exactly_commit_or_pr(h, tmp_path, capsys, delivery):
+    assert submit(h, tmp_path, HEAD.replace("device: none\n", f"device: none\ndelivery: {delivery}\n")) == 1
+    err = capsys.readouterr().err
+    assert f"delivery is {delivery!r}; expected commit or pr" in err
+    assert not (h.root / "jobs").exists() or not list((h.root / "jobs").iterdir())
+
+
+def test_new_refuses_an_empty_delivery_value_with_its_message(h, tmp_path, capsys):
+    assert submit(h, tmp_path, HEAD.replace("device: none\n", "device: none\ndelivery:\n")) == 1
+    assert "delivery is ''; expected commit or pr" in capsys.readouterr().err
+
+
+def test_new_accepts_a_handoff_without_a_delivery_entry(h, tmp_path):
+    assert submit(h, tmp_path, HEAD) == 0
+
+
+def test_a_stored_handoff_with_an_invalid_delivery_still_loads(h, tmp_path):
+    job_id = h.new(tmp_path)
+    path = h.root / "jobs" / job_id / "handoff.md"
+    path.write_text(HEAD.replace("device: none\n", "device: none\ndelivery: Pr\n"), encoding="utf-8")
+    assert parse_handoff(path.read_text(encoding="utf-8")).delivery == "Pr"
+    assert rows_state(h, job_id) != "invalid"
 
 
 def rows_state(h, job_id):
@@ -286,7 +344,7 @@ def test_a_checked_line_without_its_command_and_time_is_refused():
 
 
 @pytest.mark.parametrize("goal, agents", [("", "designer, architect"),
-                                          ("" + NOT_COMPLETED.format(agent="designer")
+                                          (NOT_COMPLETED.format(agent="designer")
                                            + brief("architect", "findings: 0"), "designer")])
 def test_the_approve_refusals_read_as_cli_md_documents_them(h, tmp_path, capsys, goal, agents):
     cli = " ".join((Path(__file__).parents[2] / "knowledge/dispatcher/cli.md").read_text(encoding="utf-8").split())
@@ -295,3 +353,11 @@ def test_the_approve_refusals_read_as_cli_md_documents_them(h, tmp_path, capsys,
     error = capsys.readouterr().err.strip().removeprefix("error: ")
     documented = error.replace(job_id, "<id>").replace(agents, "<agents>")
     assert f"`{documented}`" in cli
+
+
+def test_the_solo_pr_refusal_reads_as_cli_md_documents_it(h, tmp_path, capsys):
+    cli = " ".join((Path(__file__).parents[2] / "knowledge/dispatcher/cli.md").read_text(encoding="utf-8").split())
+    job_id, code = approve_with_delivery(h, tmp_path, "Solo", "auto", handoff_delivery="pr")
+    assert code == 1
+    error = capsys.readouterr().err.strip().removeprefix("error: ")
+    assert f"`{error.replace(job_id, '<id>')}`" in cli

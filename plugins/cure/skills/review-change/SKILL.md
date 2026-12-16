@@ -45,7 +45,7 @@ stale. Skip it for a handful of files in one repository, never for a C++ change.
 
 ## 3. Judge in parallel
 
-For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in a full review, `designer` and `architect` always among them, each over every file of the round's change and reporting one row per file; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. The table gates `architect` only for a direct `/cure:review-change` with no `Roster:`. Otherwise dispatch the agents the
+For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in a full review; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. The table gates `architect` only for a direct `/cure:review-change` with no `Roster:`. Otherwise dispatch the agents the
 change warrants, in one message so they run concurrently:
 
 | Agent | Dispatch it when |
@@ -68,7 +68,7 @@ Digest: <path> — read it first; it is a map, not evidence. Cite the source for
 Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yourself; do not return it in full to the caller.
 Token budget: <the figure from step 1>
 Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the caller states none>
-Proposals: <the caller's Proposals, the author's plan; raise one that departs from your checklist or standard practice. Omit when none>
+Proposals: <the caller's Proposals, the author's plan; the agent raises one as `core.md` "Judge by your checklist, not by the brief" states. Omit when none>
 Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
 Decision log: <the caller's decision rows file; a row is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row. Omit when none>
 Threat model: <the caller's Settled line; a finding beyond it is marked `beyond boundary` and ranked NITPICK. Omit when none>
@@ -97,7 +97,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/merge-rules.md` before merging.
 the assembly to a `general-purpose` agent, which holds `Read` on the source; brief it as
 `merge-rules.md` §Delegating the merge states.
 
-With `Roster:` in a full review, run the coverage check before merging or delegating the merge. The files are the `diff --git` header paths of the caller's `Diff:` file. For each file missing from the per-file table of `designer` or `architect`, or marked `NA` without a reason, resume that agent once with `SendMessage`, naming the files. A file still missing goes to a fresh agent of the same type with only those files as `Target:`. A file left after that is a non-blocking line `coverage gap: <agent>: <files>`.
+With `Roster:` in a full review, run the coverage check before merging or delegating the merge. The files are the deduplicated set of `diff --git` header paths of the caller's `Diff:` file; a renamed file counts by its new (`b/`) path. For each file missing from the per-file table of `designer` or `architect`, resume that agent once with `SendMessage`, naming the files. A file counts as missing when its row is absent, blank, or has a `Read` value other than `read` or `NA: <reason>`. A file still missing goes to a fresh agent of the same type. Its brief is the step 3 brief with `Target`, `Diff`, its own report path `.notes/<slug>-<agent>-r<N>-coverage-report.md`, and the missing files listed as its scope. Its rows join that agent's per-file table when you merge. A file left after that is a non-blocking line `coverage gap: <agent>: <files>`.
 
 Check the assembled report against the rules before closing the round. Resume an agent that stopped
 on a usage or rate limit with `SendMessage` once the limit resets; do not dispatch a new one.

@@ -31,18 +31,38 @@ def test_dispatcher_may_start_only_the_two_brief_reviewers():
     assert not re.search(r"\bAgent\b(?!\()", line)
 
 
-RETIRED = ["reference" + "-check", "reference" + "-brief", "reference" + "-review", "launch" + "-check",
-           "## " + "Reference", "Pat" + "tern:", "depar" + "ture:", "Proposal" + "-blind"]
+RETIRED_NAMES = ["reference" + "-check", "reference" + "-brief", "reference" + "-review", "launch" + "-check"]
+RETIRED_FORMS = [re.compile(r"\b" + re.escape(name) + r"\b") for name in RETIRED_NAMES] + [
+    re.compile("^## " + "Reference" + r"\s*$", re.MULTILINE),
+    re.compile(r"^\s*-?\s*" + "Pat" + "tern:", re.MULTILINE),
+    re.compile(r"^\s*-?\s*" + "depar" + "ture:", re.MULTILINE),
+    re.compile("Proposal" + "-blind"),
+]
 RETIRED_FILES = ["agents/" + "reference" + "-check.md", "hooks/" + "reference" + "-check-web-allow.sh"]
 
 
+@pytest.mark.parametrize("text, retired", [
+    ("see reference" + "-check now\n", True),
+    ("## " + "Reference" + "\n", True),
+    ("## " + "Reference" + "s\n", False),
+    ("- " + "Pat" + "tern: standard\n", True),
+    ("    compiled: re.Pat" "tern\n", False),
+    ("  depar" + "ture: x\n", True),
+    ("the departure: x\n", False),
+])
+def test_the_sweep_matches_only_the_exact_retired_forms(text, retired):
+    assert any(form.search(text) for form in RETIRED_FORMS) is retired
+
+
 def test_the_plugin_holds_none_of_the_removed_names():
-    pattern = re.compile("|".join(re.escape(name) for name in RETIRED), re.IGNORECASE)
+    def found(text):
+        return any(form.search(text) for form in RETIRED_FORMS)
+
     for path in PLUGIN_ROOT.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts and ".pytest_cache" not in path.parts:
-            assert not pattern.search(path.read_text(encoding="utf-8", errors="ignore")), path
+            assert not found(path.read_text(encoding="utf-8", errors="ignore")), path
     for path in [REPO_ROOT / "README.md", REPO_ROOT / "AGENTS.md", *(REPO_ROOT / "docs").rglob("*.md")]:
-        assert not pattern.search(path.read_text(encoding="utf-8")), path
+        assert not found(path.read_text(encoding="utf-8")), path
     for name in RETIRED_FILES:
         assert not (PLUGIN_ROOT / name).exists(), name
 

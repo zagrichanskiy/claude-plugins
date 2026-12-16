@@ -10,7 +10,7 @@ in this mode.
   line under Settled beside the earlier `not completed` line. A `brief:` fix whose quoted text is no
   longer in `goal.md` becomes a step of the design step.
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
-  (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, run lines of `## Settled` Settled. A handoff section this file does not name is not copied into the goal. A `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
+  (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, run lines of `## Settled` Settled. The sections `## Decisions`, `## Proposals`, `## Settled`, `## Work`, `## Done when`, `## Tools` and `## Open` are used as this file states; a section not among them is not copied into the goal. A `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
   Resource risk, Checked) goes under Proposals with `Reason: as written; handoff in the old form`.
 - Read the `CLAUDE.md` files and the `.claude/` of each repository in `repos`. The `CLAUDE.md` files
   are the repository's own and each ancestor directory's up to `$HOME`.

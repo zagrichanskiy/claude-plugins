@@ -79,8 +79,8 @@ a tag and does not gate the round.
   table: each earlier finding is *re-raised* (with its new ID), *resolved* (with the commit), or
   *not raised*. Re-check every must-fix that was not raised against the source yourself before you
   drop it. If it still holds, keep it in its altitude's section, marked as carried by the merging
-  session. An open finding of an earlier log with no agent in this round, such as one from a retired
-  check, goes to the design section, marked carried.
+  session. An open finding of an earlier log with no agent in this round goes to the design section,
+  marked carried. A carried finding of a retired check is closed as retired.
 - **Drop new non-defects in re-check rounds.** Only when the caller's brief carries a `Round:` line:
   drop a new finding (neither a finding of the previous round nor on a line that round's fixes
   changed) that is not a behaviour defect (a bug, a security hole or data loss). It is not carried and not backlogged.
