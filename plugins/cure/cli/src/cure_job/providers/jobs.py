@@ -213,9 +213,13 @@ class JobsProvider:
             if view.state not in (State.QUEUED, State.HELD, State.AWAITING_APPROVAL):
                 raise JobStateError(f"job {job_id} is {view.state.value}; check-started needs "
                                     f"{State.QUEUED.value}, {State.HELD.value} or {State.AWAITING_APPROVAL.value}")
-            agents = tuple(dict.fromkeys(agents))
-            self.store.append_event(job_id, CheckStarted(agents, self.clock(),
-                                                         tuple(view.record.launch.failures(agent) for agent in agents)))
+            agents, now, launch = tuple(dict.fromkeys(agents)), self.clock(), view.record.launch
+            unwritten = launch.unwritten(agents, now)
+            if unwritten:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(unwritten)} has a run with no "
+                                    "line; write its `not completed` line before starting it again")
+            failures = tuple(launch.failures(agent) for agent in agents)
+            self.store.append_event(job_id, CheckStarted(agents, now, failures))
 
     def checks_lost(self) -> list[str]:
         with self.store.locked():

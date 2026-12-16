@@ -154,3 +154,10 @@ def test_flows_pin_the_two_line_expiry_the_drop_rule_and_the_running_skip():
     assert ("Drop a report for a job that is not `queued`, `held` or `awaiting-approval`, a report of an agent whose "
             "line in `goal.md` is complete, and a report of a run whose `not completed` line is already written") in text
     assert "On exit 1 with `is running`, skip the job for this wake" in text
+
+
+def test_the_check_started_refusal_for_a_run_with_no_line_is_documented_in_cli_md_and_the_dispatcher():
+    assert ("Exit 1, recording nothing, for an agent that has a run with no line (`has a run with no line; write its "
+            "`not completed` line before starting it again`)") in read("knowledge/dispatcher/cli.md")
+    assert ("Before `check-started` for an agent whose earlier start is lost or older than 15 minutes, write that "
+            "run's `not completed` line (`flows.md` step 1c)") in read("agents/dispatcher.md")
