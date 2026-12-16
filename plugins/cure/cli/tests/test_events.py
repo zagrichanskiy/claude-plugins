@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from cure_job.events import Claim, Closed, SessionsRemoved, SessionStarted, decode, encode
+from cure_job.events import CheckStarted, Claim, Closed, SessionsRemoved, SessionStarted, decode, encode
 
 AT = datetime(2026, 10, 13, 17, 42, 5, tzinfo=timezone.utc)
 
@@ -63,3 +63,9 @@ def test_decode_ignores_unknown_keys():
 def test_decode_rejects_bad_lines_with_value_error(line):
     with pytest.raises(ValueError):
         decode(line)
+
+
+def test_check_started_line_shape_and_round_trip():
+    event = CheckStarted(("designer", "architect"), AT)
+    assert encode(event) == '{"event":"check-started","agents":["designer","architect"],"at":"2026-10-13T17:42:05+00:00"}'
+    assert decode(encode(event)) == event

@@ -157,6 +157,8 @@ class JobView:
     ended_at: datetime | None
     #: A live listed session has the pid of the origin's socket.
     origin_reachable: bool = False
+    launch_pending: tuple[str, ...] = ()
+    launch_running: tuple[str, ...] = ()
 
     @property
     def state(self) -> State:
@@ -233,7 +235,8 @@ def derive(records: Sequence[JobRecord], sessions: Mapping[str, Session], now: d
         states[record.id] = project(phase, held, work.liveness if work is not None else None,
                                     record.question is not None)
     return [JobView(record, *parts[record.id], _after(record, by_id, states, invalid_ids),
-                    _ended_at(record, states[record.id]), origin_reachable(record.origin, sessions))
+                    _ended_at(record, states[record.id]), origin_reachable(record.origin, sessions),
+                    record.launch_pending(now), record.launch_running(now))
             for record in ordered]
 
 

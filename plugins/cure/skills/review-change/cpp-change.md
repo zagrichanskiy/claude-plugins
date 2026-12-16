@@ -27,13 +27,19 @@ Core Guidelines: <the report paths of the cg-* agents in this wave, one per line
 
 Wait for all of them.
 
-**Wave 2.** Dispatch `designer` and, when gated in, `architect` in one message, each with step 3's brief and one more line. Pass paths, never findings:
+**Wave 2.** Dispatch `designer` and, when gated in, `architect` in one message, each with step 3's brief and one more line. Pass paths, never findings. `designer` gets:
 
 ```
 Already reported: <the wave 1 report paths, one per line> — already reported, do not repeat; input for cause analysis, not scope. The cg-* deviation findings in these reports are yours to decide.
 ```
 
-`architect` takes the `Already reported:` line as input for cause analysis only. The `cg-*` agents do not rank. `designer` decides each `deviation` finding: fix, accept here, propose
+`architect` gets the same line without its last sentence:
+
+```
+Already reported: <the wave 1 report paths, one per line> — already reported, do not repeat; input for cause analysis, not scope.
+```
+
+The `cg-*` agents do not rank. `designer` decides each `deviation` finding: fix, accept here, propose
 a project-wide entry, or reclassify as defect.
 
 **Record every skip**, one line per agent left out, for the report:

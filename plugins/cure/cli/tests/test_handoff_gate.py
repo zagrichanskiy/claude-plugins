@@ -8,6 +8,7 @@ import pytest
 
 from cure_job.cli import Cli
 from cure_job.goal import LAUNCH_AGENTS, LAUNCH_RUNS, launch_check
+from tests.builders import NOW
 from cure_job.handoff import RUN_LINES, check_body, HandoffError, parse_handoff
 from cure_job.ledger import est_lines
 from tests.test_cli import Harness
@@ -148,15 +149,16 @@ def approve_by_auto(h, tmp_path, goal, by="auto"):
     return job_id, h.run("approve", job_id, "--by", by)
 
 
+SETTLED = "## Settled\n"
 NOT_COMPLETED = "Brief review: 2026-12-15; {agent}; not completed: timeout\n"
-REVIEWED = "Brief review: 2026-12-15; designer; findings: 0\nBrief review: 2026-12-15; architect; findings: 1\n"
+REVIEWED = SETTLED + "Brief review: 2026-12-15; designer; findings: 0\nBrief review: 2026-12-15; architect; findings: 1\n"
 
 
 @pytest.mark.parametrize("goal, message", [
     ("goal without the line\n", "no launch check line for designer, architect"),
-    ("Brief review: 2026-12-15; architect; findings: 0\n", "no launch check line for designer"),
-    ("Brief review: 2026-12-15; designer; findings: 0\n", "no launch check line for architect"),
-    ("Brief review: 2026-12-15; designer; not completed: timeout\n"
+    (SETTLED + "Brief review: 2026-12-15; architect; findings: 0\n", "no launch check line for designer"),
+    (SETTLED + "Brief review: 2026-12-15; designer; findings: 0\n", "no launch check line for architect"),
+    (SETTLED + "Brief review: 2026-12-15; designer; not completed: timeout\n"
      "- Brief review: 2026-12-15; architect; not completed: no report\n", "did not complete; run it once more (rerun-check)"),
 ])
 def test_approve_by_auto_is_refused_and_by_user_accepted(h, tmp_path, capsys, goal, message):
@@ -168,7 +170,8 @@ def test_approve_by_auto_is_refused_and_by_user_accepted(h, tmp_path, capsys, go
 
 @pytest.mark.parametrize("goal", [
     REVIEWED,
-    NOT_COMPLETED.format(agent="designer") * LAUNCH_RUNS + "- " + NOT_COMPLETED.format(agent="architect") * LAUNCH_RUNS,
+    SETTLED + NOT_COMPLETED.format(agent="designer") * LAUNCH_RUNS
+    + "- " + NOT_COMPLETED.format(agent="architect") * LAUNCH_RUNS,
 ])
 def test_approve_by_auto_accepts_a_goal_with_a_brief_review_line_for_each_agent(h, tmp_path, goal):
     assert approve_by_auto(h, tmp_path, goal)[1] == 0
@@ -180,14 +183,15 @@ OLD_CHECK = "Reference" + " check: "
 @pytest.mark.parametrize("old", [OLD_CHECK + "standard\n", OLD_CHECK + "2026-12-14; not completed: x\n",
                                  "- " + OLD_CHECK + "2026-12-14; not run: no web tool\n"])
 def test_launch_check_ignores_a_leftover_line_of_the_removed_check(old):
-    check = launch_check(old)
-    assert check.missing() == ("designer", "architect") and check.rerun() == () and check.spent() == ()
-    assert launch_check(old + REVIEWED).missing() == ()
+    check = launch_check(SETTLED + old)
+    assert check.missing(LAUNCH_AGENTS) == LAUNCH_AGENTS and check.rerun(LAUNCH_AGENTS, NOW) == ()
+    assert check.spent(LAUNCH_AGENTS, NOW) == ()
+    assert launch_check(SETTLED + old + REVIEWED).missing(LAUNCH_AGENTS) == ()
 
 
 @pytest.mark.parametrize("by", ["auto", "user"])
 def test_approve_ignores_a_leftover_line_of_the_removed_check(h, tmp_path, by):
-    assert approve_by_auto(h, tmp_path, OLD_CHECK + "standard\n" + REVIEWED, by)[1] == 0
+    assert approve_by_auto(h, tmp_path, REVIEWED + OLD_CHECK + "standard\n", by)[1] == 0
 
 
 def tier_goal(tier):
@@ -282,9 +286,9 @@ def brief(agent, rest="findings: 2", prefix=""):
     ("* " + brief("designer"), "designer"),
 ])
 def test_launch_check_counts_a_line_as_a_complete_run(text, agent):
-    check = launch_check(text)
+    check = launch_check(SETTLED + text)
     assert agent in check.complete and check.failures(agent) == 0
-    assert agent not in check.rerun() + check.spent() + check.missing()
+    assert agent not in check.rerun(LAUNCH_AGENTS, NOW) + check.spent(LAUNCH_AGENTS, NOW) + check.missing(LAUNCH_AGENTS)
 
 
 @pytest.mark.parametrize("text", [
@@ -292,21 +296,23 @@ def test_launch_check_counts_a_line_as_a_complete_run(text, agent):
     brief("reviewer"), "",
 ])
 def test_launch_check_ignores_a_line_in_prose_or_of_another_agent(text):
-    assert launch_check(text).complete == frozenset()
-    assert launch_check(text).missing() == LAUNCH_AGENTS
+    assert launch_check(SETTLED + text).complete == frozenset()
+    assert launch_check(SETTLED + text).missing(LAUNCH_AGENTS) == LAUNCH_AGENTS
 
 
 def test_launch_check_asks_for_one_rerun_after_one_failed_run_and_none_after_two():
-    one = launch_check(brief("designer", "not completed: x") + brief("architect", "findings: 0"))
-    assert one.rerun() == ("designer",) and one.spent() == () and one.missing() == ()
-    two = launch_check(brief("designer", "not completed: x") * 2 + brief("designer", "not completed: y", "cure:"))
-    assert two.rerun() == () and two.spent() == ("designer",) and two.failures("designer") == 3
+    one = launch_check(SETTLED + brief("designer", "not completed: x") + brief("architect", "findings: 0"))
+    assert one.rerun(LAUNCH_AGENTS, NOW) == ("designer",) and one.spent(LAUNCH_AGENTS, NOW) == ()
+    assert one.missing(LAUNCH_AGENTS) == ()
+    two = launch_check(SETTLED + brief("designer", "not completed: x") * 2 + brief("designer", "not completed: y", "cure:"))
+    assert two.rerun(LAUNCH_AGENTS, NOW) == () and two.spent(LAUNCH_AGENTS, NOW) == ("designer",)
+    assert two.failures("designer") == 3
 
 
 def test_launch_check_complete_line_after_a_failed_run_settles_the_agent():
-    check = launch_check(brief("designer", "not completed: x") + brief("designer"))
+    check = launch_check(SETTLED + brief("designer", "not completed: x") + brief("designer"))
     assert "designer" in check.complete
-    assert not check.rerun() and not check.spent()
+    assert not check.rerun(LAUNCH_AGENTS, NOW) and not check.spent(LAUNCH_AGENTS, NOW)
 
 
 def test_launch_check_runs_are_two_per_agent():
@@ -343,8 +349,8 @@ def test_a_checked_line_without_its_command_and_time_is_refused():
         check_body("## Settled\n- Checked: the folder is empty\n")
 
 
-@pytest.mark.parametrize("goal, agents", [("", "designer, architect"),
-                                          (NOT_COMPLETED.format(agent="designer")
+@pytest.mark.parametrize("goal, agents", [(SETTLED, "designer, architect"),
+                                          (SETTLED + NOT_COMPLETED.format(agent="designer")
                                            + brief("architect", "findings: 0"), "designer")])
 def test_the_approve_refusals_read_as_cli_md_documents_them(h, tmp_path, capsys, goal, agents):
     cli = " ".join((Path(__file__).parents[2] / "knowledge/dispatcher/cli.md").read_text(encoding="utf-8").split())

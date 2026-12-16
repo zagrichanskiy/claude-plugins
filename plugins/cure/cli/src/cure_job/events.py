@@ -110,6 +110,12 @@ class Requested:
 
 
 @dataclass(frozen=True)
+class CheckStarted:
+    agents: tuple[str, ...]
+    at: datetime
+
+
+@dataclass(frozen=True)
 class SessionStopped:
     """``cure-job stop`` ran for session ``n`` of kind ``kind``. The launch grace no longer applies to it."""
     kind: str
@@ -151,7 +157,7 @@ class CheckoutStarted:
 
 
 Event = Union[SessionStarted, Claim, Release, Approved, Closed, Origin, Reported, Asked, Answered, Requested,
-              SessionStopped, SessionEnded, SessionsRemoved, WorktreeOpened, CheckoutStarted]
+              SessionStopped, SessionEnded, SessionsRemoved, WorktreeOpened, CheckoutStarted, CheckStarted]
 
 _LAUNCHED = "launched"
 _CLAIM = "claim"
@@ -163,6 +169,7 @@ _REPORTED = "reported"
 _ASKED = "asked"
 _ANSWERED = "answered"
 _REQUESTED = "requested"
+_CHECK_STARTED = "check-started"
 _STOPPED = "stopped"
 _SESSIONS_REMOVED = "sessions-removed"
 _WORKTREE_OPENED = "worktree-opened"
@@ -207,6 +214,8 @@ def encode(event: Event) -> str:
         fields = {"event": _REQUESTED, "run": event.run, "action": event.action, "at": format_local(event.at)}
         if event.goal is not None:
             fields["goal"] = event.goal
+    elif isinstance(event, CheckStarted):
+        fields = {"event": _CHECK_STARTED, "agents": list(event.agents), "at": format_local(event.at)}
     elif isinstance(event, SessionsRemoved):
         fields = {"event": _SESSIONS_REMOVED, "at": format_local(event.at)}
     elif isinstance(event, WorktreeOpened):
@@ -241,6 +250,8 @@ def decode(line: str) -> Event | None:
     if kind == _REQUESTED:
         return Requested(_int(fields, "run"), _text(fields, "action"), parse_local(_text(fields, "at")),
                          _text(fields, "goal") if "goal" in fields else None)
+    if kind == _CHECK_STARTED:
+        return CheckStarted(_texts(fields, "agents"), parse_local(_text(fields, "at")))
     if kind == _STOPPED:
         return SessionStopped(WORK, _int(fields, "run"), parse_local(_text(fields, "at")))
     if kind == _SESSIONS_REMOVED:

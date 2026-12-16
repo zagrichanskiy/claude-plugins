@@ -17,12 +17,14 @@ class ApproveCommand(Command):
     description = ("Approve the current goal.md of a job that has no launched run and no result. A goal.md "
                    "with items under ## Open is refused. An edit of goal.md revokes the approval. A second call "
                    "for the same goal does nothing. A goal.md of tier Solo is refused when the delivery of the job is "
-                   "pr: the delivery entry of handoff.md, else handoff.delivery of config.json. A goal.md that "
-                   "names the plugin path of a newer cure version than this cure-job is refused. --by auto exits 1 "
-                   "while config.json has an error, while goal.md lacks a Brief review: line for designer or for "
-                   "architect, or while one of them has one not completed line and no complete one; two not "
-                   "completed lines count as checked; a goal whose check was never started is not approved "
-                   "automatically. A handoff with change: wiring needs no Brief review: line")
+                   "pr: the delivery entry of handoff.md, else handoff.delivery of config.json. A goal.md whose "
+                   "read-first rules.md line names the plugin path of a newer cure version than this cure-job is "
+                   "refused. --by auto exits 1 while config.json has an error, while the launch check of designer or "
+                   "architect runs (check-started within the last 15 minutes and no line since), or while one of them "
+                   "has no complete Brief review: line under Settled and fewer than two runs (starts or not completed "
+                   "lines), or while one of them has more runs than not completed lines and no complete line; a goal "
+                   "whose check was never started is not approved automatically. A handoff with "
+                   "change: wiring needs no Brief review: line")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", metavar="ID", type=job_id_arg, help="job id")

@@ -17,6 +17,7 @@ import re
 import shutil
 import stat
 import tempfile
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator, NamedTuple, Sequence
@@ -24,7 +25,7 @@ from typing import Callable, Iterator, NamedTuple, Sequence
 from . import job_id as ids
 from . import ledger
 from .errors import HandoffError, StoreError, UnknownJob
-from .events import Event, decode, encode
+from .events import CheckStarted, Event, decode, encode
 from .goal import LaunchCheck, digest, launch_check, open_items
 from .handoff import Handoff, parse_handoff
 from .job import JobRecord
@@ -404,7 +405,8 @@ class JobStore:
             events_mtime=events_mtime,
             archived_runs=_archived_runs(directory),
             open_items=goal_open_items,
-            launch=launch)
+            launch=replace(launch, started=tuple((agent, event.at) for event in events
+                                                 if isinstance(event, CheckStarted) for agent in event.agents)))
 
     def _read_events(self, path: Path) -> tuple[tuple[Event, ...], datetime | None]:
         text, mtime = _read_text(path)

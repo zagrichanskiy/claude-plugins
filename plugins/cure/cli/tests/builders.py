@@ -1,4 +1,3 @@
-"""Builders for hand-made job records and job directories, shared by the state and provider tests."""
 from __future__ import annotations
 
 import json
@@ -15,16 +14,15 @@ from cure_job.job import JobRecord
 from cure_job.kinds import JobDirectories, job_rules
 from cure_job.result import Result, ResultStatus
 
+NEEDS_INPUT_RESULT = "---\nstatus: needs-input\nquestion: which branch?\n---\n"
 NOW = datetime(2026, 10, 13, 18, 0, 0, tzinfo=timezone.utc)
 REPO = "/work/video-core"
 GOAL_DIGEST = digest(b"goal")
-CHECKED_GOAL = "goal\nBrief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0\n"
+CHECKED_GOAL = "goal\n## Settled\nBrief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0\n"
 
 
 def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT, branch: str | None = None,
                   allow_rules: tuple[str, ...] = (), directories: JobDirectories | None = None) -> tuple[str, ...]:
-    """The ``--settings`` pair ``launch`` and ``resume`` add: allow rules for the worker's job and the read commands,
-    the job rules of ``kinds.job_rules``, ``CURE_JOB_ID`` and the acceptance of messages from other sessions."""
     cure_job = f"{plugin_root}/bin/cure-job"
     allow = [f"Bash({cure_job} {command} {job_id} *)" for command in ("finish", "claim", "release", "ask", "answered")]
     allow.append(f"Bash({cure_job} await-answer {job_id})")
@@ -38,13 +36,11 @@ def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT, branch: str | No
 
 
 def worktree_directories(home: Path, job_id: str, repos=(REPO,)) -> JobDirectories:
-    """The directories of a worktree job whose worktree root is ``home/dev/worktrees``."""
     checkouts = tuple(str(home / "dev" / "worktrees" / os.path.basename(repo) / job_id) for repo in repos)
     return JobDirectories(checkouts[0], checkouts, tuple(repos))
 
 
 def listed(statuses: dict[str, SessionStatus]) -> dict[str, Session]:
-    """A session listing that lists each name with its status."""
     return {name: Session(status) for name, status in statuses.items()}
 
 
@@ -82,6 +78,19 @@ def result_of(status: ResultStatus, unproven: tuple[str, ...] = (), problem: str
 
 
 def set_age(path: Path, now: datetime, age: timedelta) -> None:
-    """Back-date ``path`` so that its mtime is ``age`` before ``now``."""
     stamp = (now - age).timestamp()
     os.utime(path, (stamp, stamp))
+
+
+def goal_path(h, job_id: str) -> Path:
+    return h.root / "jobs" / job_id / "goal.md"
+
+
+def needs_input_job(h, tmp_path) -> tuple[str, str]:
+    job_id = h.new(tmp_path)
+    h.approve(job_id)
+    assert h.run("launch", job_id) == 0
+    session = h.lines[-1]
+    goal_path(h, job_id).write_text("goal, answered", encoding="utf-8")
+    (h.root / "jobs" / job_id / "result.md").write_text(NEEDS_INPUT_RESULT, encoding="utf-8")
+    return job_id, session

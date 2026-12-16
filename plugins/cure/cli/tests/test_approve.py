@@ -3,23 +3,27 @@
 Each test names the "Done when" item of the issue it pins."""
 from __future__ import annotations
 
+import collections
 import json
 from datetime import timedelta
 
 import pytest
 
 from cure_job.actions import Action, actions
+from cure_job.clock import format_local
 from cure_job.claude import SessionStatus
-from cure_job.goal import digest
+from cure_job.config import plugin_version
+from cure_job.events import Approved
+from cure_job.goal import PLUGIN_ROOT, digest
 from cure_job.store import JobStore
 from cure_job.state import LAUNCH_GRACE, State, derive
-from tests.builders import CHECKED_GOAL, NOW, make_record, listed
+from tests.builders import (CHECKED_GOAL, NEEDS_INPUT_RESULT, NOW, handoff_text, make_record, listed,
+                            needs_input_job)
 from tests.test_cli import Harness
 from tests.test_jobs import Harness as ProviderHarness, new_job
 from tests.test_state import A, B, states
 from tests.fakes import FakeClaude, FakeClock
 
-NEEDS_INPUT_RESULT = "---\nstatus: needs-input\nquestion: which branch?\n---\n"
 DONE_RESULT = "---\nstatus: done\n---\n"
 
 
@@ -160,18 +164,8 @@ def test_done_when_4_held_unapproved_job_lists_awaiting_approval_after_the_block
 
 # --- Done when 5 ---------------------------------------------------------------------------------------
 
-def _needs_input_job(h, tmp_path):
-    job_id = h.new(tmp_path)
-    h.approve(job_id)
-    assert h.run("launch", job_id) == 0
-    session = h.lines[-1]
-    goal_file(h, job_id).write_text("goal, answered", encoding="utf-8")
-    (h.root / "jobs" / job_id / "result.md").write_text(NEEDS_INPUT_RESULT, encoding="utf-8")
-    return job_id, session
-
-
 def test_done_when_5_launch_of_a_needs_input_job_needs_no_approval(h, tmp_path):
-    job_id, session = _needs_input_job(h, tmp_path)
+    job_id, session = needs_input_job(h, tmp_path)
     del h.claude.statuses[session]
     assert rows(h)[job_id]["approved"] is False
     assert h.run("launch", job_id) == 0
@@ -179,7 +173,7 @@ def test_done_when_5_launch_of_a_needs_input_job_needs_no_approval(h, tmp_path):
 
 
 def test_done_when_5_resume_of_a_needs_input_job_needs_no_approval(h, tmp_path):
-    job_id, session = _needs_input_job(h, tmp_path)
+    job_id, session = needs_input_job(h, tmp_path)
     h.claude.statuses[session] = SessionStatus.IDLE
     assert rows(h)[job_id]["approved"] is False
     assert h.run("resume", job_id) == 0
@@ -295,7 +289,7 @@ def test_done_when_12_a_changed_goal_gets_a_new_approved_event(h, tmp_path):
 def test_done_when_12_by_auto_is_recorded(h, tmp_path):
     job_id = h.new(tmp_path)
     goal_file(h, job_id).write_text(
-        "Brief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0",
+        CHECKED_GOAL,
         encoding="utf-8")
     assert h.run("approve", job_id, "--by", "auto") == 0
     assert json.loads(event_lines(h, job_id)[0])["by"] == "auto"
@@ -339,3 +333,151 @@ def test_done_when_12_list_json_shows_goal_and_approved_for_each_stage(h, tmp_pa
     data = rows(h)
     assert [(data[j]["goal"], data[j]["approved"]) for j in (queued, awaiting, approved)] == [
         (False, False), (True, False), (True, True)]
+
+
+CACHE = "/home/u/.claude/plugins/cache/zagrichanskiy/cure"
+OWN = plugin_version(PLUGIN_ROOT)
+RUNNING = "is running; apply its report first"
+UNWRITTEN = "has a run with no line; write its `not completed: no report within 15 minutes` line"
+
+
+def written_by(version):
+    return f"Before work item 1, read {CACHE}/{version}/skills/goal/rules.md in full.\n"
+
+
+def queue_job(h, tmp_path, change=None):
+    h.clock.advance(timedelta(minutes=1))
+    source = tmp_path / "handoff.md"
+    source.write_text(handoff_text(change=change), encoding="utf-8")
+    h.lines.clear()
+    assert h.run("new", "--slug", "x", str(source)) == 0
+    return h.lines[0]
+
+
+def next_actions(h):
+    h.lines.clear()
+    assert h.run("next", "--json") == 0
+    return collections.defaultdict(list, {entry["id"]: entry["actions"] for entry in json.loads(h.lines[0])})
+
+
+def error_of(capsys):
+    return capsys.readouterr().err
+
+
+def test_check_started_appends_the_agents_once_and_the_time(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    assert h.run("check-started", job_id, "designer", "designer", "architect") == 0
+    event = json.loads(event_lines(h, job_id)[0])
+    assert (event["event"], event["agents"], event["at"]) == ("check-started", ["designer", "architect"],
+                                                             format_local(h.clock()))
+
+
+def test_check_started_refuses_a_job_that_is_not_waiting_for_its_approval(h, tmp_path, capsys):
+    job_id = queue_job(h, tmp_path)
+    h.approve(job_id)
+    assert h.run("check-started", job_id, "designer") == 1
+    assert "check-started needs queued, held or awaiting-approval" in error_of(capsys)
+    assert event_lines(h, job_id)[0].startswith('{"event":"approved"')
+
+
+def test_check_started_refuses_an_agent_outside_the_launch_check(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    with pytest.raises(SystemExit):
+        h.run("check-started", job_id, "reviewer")
+    assert event_lines(h, job_id) == []
+
+
+def test_next_offers_rerun_check_before_a_start_and_not_for_an_agent_inside_its_lease(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text("goal", encoding="utf-8")
+    assert next_actions(h)[job_id] == ["rerun-check"]
+    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert next_actions(h)[job_id] == []
+    h.clock.advance(timedelta(minutes=16))
+    assert next_actions(h)[job_id] == ["rerun-check"]
+
+
+def test_next_offers_ask_approval_once_both_agents_have_a_line(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    assert h.run("check-started", job_id, "designer", "architect") == 0
+    goal_file(h, job_id).write_text(CHECKED_GOAL, encoding="utf-8")
+    assert next_actions(h)[job_id] == ["ask-approval"]
+
+
+def test_a_job_with_no_start_events_and_a_not_completed_line_is_still_offered_one_rerun(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text("## Settled\nBrief review: d; designer; not completed: x\n"
+                                    + "Brief review: d; architect; findings: 0\n", encoding="utf-8")
+    assert next_actions(h)[job_id] == ["rerun-check"]
+
+
+def test_approve_by_auto_waits_for_a_running_check_before_any_other_refusal(h, tmp_path, capsys):
+    job_id = queue_job(h, tmp_path)
+    assert h.run("check-started", job_id, "architect") == 0
+    h.clock.advance(timedelta(minutes=16))
+    assert h.run("check-started", job_id, "designer") == 0
+    goal_file(h, job_id).write_text("goal", encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "auto") == 1
+    assert f"the launch check of designer {RUNNING}" in error_of(capsys)
+
+
+def test_approve_by_auto_asks_for_the_line_of_a_run_that_has_none_before_the_missing_check(h, tmp_path, capsys):
+    job_id = queue_job(h, tmp_path)
+    assert h.run("check-started", job_id, "designer") == 0
+    h.clock.advance(timedelta(minutes=16))
+    goal_file(h, job_id).write_text("goal", encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "auto") == 1
+    assert f"the launch check of designer {UNWRITTEN}" in error_of(capsys)
+
+
+def test_approve_by_auto_passes_once_the_unwritten_runs_have_their_lines(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    assert h.run("check-started", job_id, "designer", "architect") == 0
+    h.clock.advance(timedelta(minutes=16))
+    goal_file(h, job_id).write_text(CHECKED_GOAL, encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "auto") == 0
+
+
+def test_approve_by_auto_passes_a_wiring_goal_without_check_lines_and_refuses_a_design_goal(h, tmp_path, capsys):
+    wiring, design = queue_job(h, tmp_path, "wiring"), queue_job(h, tmp_path)
+    for job_id in (wiring, design):
+        goal_file(h, job_id).write_text("goal", encoding="utf-8")
+    assert next_actions(h)[wiring] == ["ask-approval"]
+    assert h.run("approve", wiring, "--by", "auto") == 0
+    assert h.run("approve", design, "--by", "auto") == 1
+    assert "no launch check line for designer, architect" in error_of(capsys)
+
+
+@pytest.mark.parametrize("version, code", [("9999.0.0", 1), (OWN, 0), ("0.0.1", 0), ("main", 0)])
+def test_approve_refuses_a_goal_written_by_a_newer_cure(h, tmp_path, capsys, version, code):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text(written_by(version), encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "user") == code
+    if code:
+        assert error_of(capsys).strip() == (f"error: job {job_id}: goal.md was written by cure {version}; "
+                                           f"this cure-job is {OWN}; restart the dispatcher")
+
+
+def test_approve_ignores_a_newer_path_quoted_outside_the_rules_line(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text(f"goal\n{CACHE}/9999.0.0/skills/goal/rules.md\n", encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "user") == 0
+
+
+def test_launch_refuses_an_approved_goal_that_names_a_newer_cure_before_any_start(h, tmp_path, capsys):
+    job_id = queue_job(h, tmp_path)
+    text = written_by("9999.0.0")
+    goal_file(h, job_id).write_text(text, encoding="utf-8")
+    JobStore(h.root).append_event(job_id, Approved(digest(text.encode()), "user", h.clock()))
+    assert h.run("launch", job_id) == 1
+    assert "was written by cure 9999.0.0" in error_of(capsys)
+    assert h.claude.started == []
+
+
+def test_resume_refuses_a_goal_that_names_a_newer_cure_before_any_resume(h, tmp_path, capsys):
+    job_id, session = needs_input_job(h, tmp_path)
+    h.claude.statuses[session] = SessionStatus.IDLE
+    goal_file(h, job_id).write_text(written_by("9999.0.0"), encoding="utf-8")
+    assert h.run("resume", job_id) == 1
+    assert "was written by cure 9999.0.0" in error_of(capsys)
+    assert h.claude.resumed == []

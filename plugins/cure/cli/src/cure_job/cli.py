@@ -26,6 +26,7 @@ from .commands.answered import AnsweredCommand
 from .commands.approve import ApproveCommand
 from .commands.ask import AskCommand
 from .commands.await_answer import AwaitAnswerCommand
+from .commands.check_started import CheckStartedCommand
 from .commands.claim import ClaimCommand
 from .commands.close import CloseCommand
 from .commands.config import ConfigCommand
@@ -76,12 +77,13 @@ class Cli:
         self.version = config.plugin_version(plugin_root)
         self.config = config.load(config_path, root, self.version)
         self.jobs = JobsProvider(JobStore(root), claude, clock, plugin_root, sleep, monotonic, self.config, kinds,
-                                projects_root)
+                                projects_root, self.version)
         self._commands = [NewCommand(self), ListCommand(self), NextCommand(self), ApproveCommand(self),
                           LaunchCommand(self), ResumeCommand(self), StartCommand(self), ClaimCommand(self),
                           ReleaseCommand(self), StopCommand(self), CloseCommand(self), OriginCommand(self),
                           FinishCommand(self), EndCommand(self), AskCommand(self), AnsweredCommand(self),
                           AwaitAnswerCommand(self), ReportedCommand(self), RequestedCommand(self),
+                          CheckStartedCommand(self),
                           RemoveSessionsCommand(self), PruneCommand(self), StatsCommand(self), ConfigCommand(self),
                           ReviewLogCommand(self)]
         self._parser = self._build_parser()

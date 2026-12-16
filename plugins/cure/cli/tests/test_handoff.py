@@ -7,7 +7,8 @@ import pytest
 
 from cure_job.errors import CureJobError, HandoffError
 from cure_job.frontmatter import parse
-from cure_job.handoff import Device, parse_handoff, stamp
+from cure_job.handoff import Change, Device, parse_handoff, parse_submitted, stamp
+from tests.builders import handoff_text
 
 
 def test_parses_repos_and_device():
@@ -77,3 +78,24 @@ def test_origin_given_as_a_flow_list_is_refused():
 def test_origin_scalar_is_kept_and_absent_origin_is_none():
     assert parse_handoff("---\nrepos: [/work/a]\ndevice: none\norigin: main-session\n---\n").origin == "main-session"
     assert parse_handoff("---\nrepos: [/work/a]\ndevice: none\n---\n").origin is None
+
+
+@pytest.mark.parametrize("change, expected", [(None, Change.DESIGN), ("design", Change.DESIGN),
+                                              ("wiring", Change.WIRING)])
+def test_handoff_change_defaults_to_design(change, expected):
+    assert parse_handoff(handoff_text(change=change)).change is expected
+
+
+def test_handoff_change_outside_design_and_wiring_is_refused():
+    with pytest.raises(HandoffError, match="change is 'other'; expected design or wiring"):
+        parse_handoff(handoff_text(change="other"))
+
+
+@pytest.mark.parametrize("line", ["Brief review: d; designer; findings: 0", "- Brief review: d; cure:architect; not completed: x"])
+def test_a_submitted_handoff_with_a_launch_check_line_is_refused(line):
+    with pytest.raises(HandoffError, match="only the dispatcher writes it"):
+        parse_submitted(handoff_text() + line + "\n")
+
+
+def test_a_submitted_handoff_may_name_a_brief_review_in_prose():
+    parse_submitted(handoff_text() + "Run a Brief review: of the plan before launch.\n")

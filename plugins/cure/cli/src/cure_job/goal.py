@@ -12,11 +12,12 @@ import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Sequence
 
 from .config import TIERS
-from .handoff import Change, Handoff
+from .handoff import LAUNCH_LINE, Change, Handoff
 
 #: <root>/cli/src/cure_job/goal.py: plugins/cure/ in a checkout, the version
 #: directory in the plugin cache.
@@ -28,18 +29,21 @@ RULES = Path("skills", "goal", "rules.md")
 
 # Starts at "/" or "~", so a leading "@" or quote stays in place.
 _CACHED_ROOT = re.compile(r"[/~][^\s\"'`<>()\[\]]*?/plugins/cache/[^/\s]+/cure/([^/\s]+)/")
+_RULES_LINE = re.compile(r"^[ \t]*Before work item 1, read [`@\"']*(" + _CACHED_ROOT.pattern
+                         + r")skills/goal/rules\.md", re.MULTILINE)
 
 _RULES_HEADING = re.compile(r"^## Rules[ \t]*$", re.MULTILINE)
 _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
 _OPEN_ITEM = re.compile(r"^[ \t]*\S", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
-_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
-                          re.MULTILINE)
+_SETTLED_START = re.compile(r"^(?:Settled:|##[ \t]+Settled\b.*)[ \t]*$", re.MULTILINE)
+_SETTLED_END = re.compile(r"^(?:#{1,2}[ \t]|(?:Decisions|Proposals|Settled):[ \t]*$)", re.MULTILINE)
 
 LAUNCH_AGENTS = ("designer", "architect")
-#: The failed runs after which an agent of the launch check is spent: approval no longer waits for it.
+#: The runs after which an agent of the launch check is spent: approval no longer waits for it.
 LAUNCH_RUNS = 2
+LAUNCH_LEASE = timedelta(minutes=15)
 
 
 def tier(text: str) -> str | None:
@@ -65,56 +69,69 @@ def open_items(text: str) -> int:
 
 @dataclass(frozen=True)
 class LaunchCheck:
-    """The launch check lines of a goal file: the agents with a complete line, and the ``not completed`` lines of
-    each agent, one per failed run."""
     complete: frozenset[str] = frozenset()
     failed: tuple[tuple[str, int], ...] = ()
+    started: tuple[tuple[str, datetime], ...] = ()
 
     def failures(self, agent: str) -> int:
         return dict(self.failed).get(agent, 0)
 
-    def rerun(self, agents: Sequence[str] = LAUNCH_AGENTS) -> tuple[str, ...]:
-        """The agents to run once more: not complete, with fewer than :data:`LAUNCH_RUNS` failed runs."""
-        return tuple(agent for agent in agents
-                     if agent not in self.complete and 0 < self.failures(agent) < LAUNCH_RUNS)
+    def starts(self, agent: str) -> tuple[datetime, ...]:
+        return tuple(at for name, at in self.started if name == agent)
 
-    def spent(self, agents: Sequence[str] = LAUNCH_AGENTS) -> tuple[str, ...]:
-        return tuple(agent for agent in agents
-                     if agent not in self.complete and self.failures(agent) >= LAUNCH_RUNS)
+    def runs(self, agent: str) -> int:
+        return max(len(self.starts(agent)), self.failures(agent))
 
-    def missing(self, agents: Sequence[str] = LAUNCH_AGENTS) -> tuple[str, ...]:
-        return tuple(agent for agent in agents if agent not in self.complete and not self.failures(agent))
+    def running(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        return tuple(agent for agent in agents if agent not in self.complete
+                     and len(self.starts(agent)) > self.failures(agent)
+                     and now - self.starts(agent)[-1] < LAUNCH_LEASE)
 
-    def pending(self, agents: Sequence[str]) -> tuple[str, ...]:
-        """The agents of ``agents`` with no complete line and fewer than :data:`LAUNCH_RUNS` failed runs."""
-        return tuple(agent for agent in agents if agent not in self.complete and self.failures(agent) < LAUNCH_RUNS)
+    def pending(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        running = self.running(agents, now)
+        return tuple(agent for agent in agents if agent not in self.complete and agent not in running
+                     and self.runs(agent) < LAUNCH_RUNS)
+
+    def spent(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        running = self.running(agents, now)
+        return tuple(agent for agent in agents if agent not in self.complete and agent not in running
+                     and self.runs(agent) >= LAUNCH_RUNS)
+
+    def missing(self, agents: Sequence[str]) -> tuple[str, ...]:
+        return tuple(agent for agent in agents if agent not in self.complete and not self.runs(agent))
+
+    def rerun(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        return tuple(agent for agent in self.pending(agents, now) if self.runs(agent))
 
 
 def launch_agents(handoff: Handoff) -> tuple[str, ...]:
-    """The agents of the launch check of a job of ``handoff``: none for a wiring change."""
     return () if handoff.change is Change.WIRING else LAUNCH_AGENTS
 
 
 def launch_check(text: str) -> LaunchCheck:
     complete, failed = set(), Counter()
-    for match in _LAUNCH_LINE.finditer(text):
-        agent = match.group(1)
-        if "not completed" in match.group(2):
-            failed[agent] += 1
-        else:
-            complete.add(agent)
+    for start in _SETTLED_START.finditer(text):
+        following = _SETTLED_END.search(text, start.end())
+        for match in LAUNCH_LINE.finditer(text, start.end(), following.start() if following else len(text)):
+            agent = match.group(1)
+            if "not completed" in match.group(2):
+                failed[agent] += 1
+            else:
+                complete.add(agent)
     return LaunchCheck(frozenset(complete), tuple((agent, failed[agent]) for agent in LAUNCH_AGENTS if failed[agent]))
 
 
 def writer_version(text: str) -> str | None:
-    """The newest cure version among the cached plugin roots ``text`` names, or ``None`` when it names no root of a
-    version that reads as dotted numbers."""
-    found = [match.group(1) for match in _CACHED_ROOT.finditer(text) if version_key(match.group(1)) is not None]
-    return max(found, key=version_key, default=None)
+    match = _RULES_LINE.search(text)
+    return match.group(2) if match and version_key(match.group(2)) is not None else None
+
+
+def newer_writer(text: str, own_version: str | None) -> str | None:
+    own, writer = version_key(own_version), writer_version(text)
+    return writer if own is not None and writer is not None and version_key(writer) > own else None
 
 
 def version_key(version: str | None) -> tuple[int, ...] | None:
-    """``version`` as a tuple of its dotted numbers, or ``None`` when it does not read as one."""
     parts = (version or "").split(".")
     return tuple(int(part) for part in parts) if all(part.isascii() and part.isdigit() for part in parts) else None
 

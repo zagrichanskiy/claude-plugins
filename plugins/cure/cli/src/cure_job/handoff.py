@@ -36,6 +36,8 @@ _CHECKED = re.compile(r"Checked: .+; command: `[^`]+`; at \S+")
 _SETTLED_HEADING = re.compile(r"^##[ \t]+settled(?:[ \t]+\(.*\))?[ \t]*$", re.MULTILINE | re.IGNORECASE)
 _NEXT_HEADING = re.compile(r"^#{1,2}[ \t]", re.MULTILINE)
 _BULLET = re.compile(r"^[-*][ \t]+")
+LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
+                         re.MULTILINE)
 _SOURCE = re.compile(r"\bSource:[ \t]*\S")
 _SCOPE = re.compile(r"\bScope:[ \t]*\S")
 
@@ -80,6 +82,10 @@ def parse_submitted(text: str) -> Handoff:
         raise HandoffError(f"{ORIGIN} is set; cure-job new binds the origin itself, so remove the entry")
     if "delivery" in entries and entries["delivery"] not in DELIVERIES:
         raise HandoffError(f"delivery is {entries['delivery']!r}; expected {' or '.join(DELIVERIES)}")
+    launch_line = LAUNCH_LINE.search(text)
+    if launch_line:
+        raise HandoffError(f'handoff holds the launch check line "{launch_line.group(0).strip()[:60]}"; only the '
+                           "dispatcher writes it, into goal.md, so remove it")
     return _handoff(entries)
 
 

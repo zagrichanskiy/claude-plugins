@@ -4,7 +4,7 @@ Every operation except ``new``, ``approve``, ``finish``, ``end``, ``reported``, 
 ``await_answer`` and ``requested`` reads one snapshot of the state root, derives the job states from it and makes its
 writes. ``approve``, ``finish``, ``end``, ``reported``, ``release``, ``ask``, ``answered``, ``await_answer`` and
 ``requested`` read only their own job; ``ask`` also reads the session list.
-``claim`` runs its check and its write under :meth:`JobStore.locked` and reads
+``claim`` and ``check_started`` run their check and their write under :meth:`JobStore.locked` and read
 no session list. No other operation holds the lock, so their check and write
 are not atomic across processes.
 
@@ -26,21 +26,21 @@ from typing import Callable, Mapping, NamedTuple, NoReturn, Sequence
 from .. import ledger, slot, worktree
 from ..claude import Claude, Session
 from ..clock import Clock, format_local
-from ..config import Config, plugin_version
+from ..config import Config
 from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
                       UnknownJob)
-from ..events import Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested
-from ..goal import PLUGIN_ROOT, launch_agents, launch_check, tier, version_key, writer_version
+from ..events import Answered, Approved, Asked, CheckStarted, Claim, Closed, Origin, Release, Reported, Requested
+from ..goal import PLUGIN_ROOT, tier
 from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
 from ..result import Report, render_result
 from ..job import JobRecord
 from ..events import WORK
-from ..kinds import KINDS, SessionKind
+from ..kinds import KINDS, SessionKind, refuse_newer_writer
 from ..kinds import WORK as WORK_KIND
 from ..rules import Check, Op, check
 from ..runner import Continuation, SessionRunner, Stopped
-from ..state import (HALF_CREATED_AGE, JobView, derive, expired, holders, needs_liveness, needs_sessions,
+from ..state import (HALF_CREATED_AGE, JobView, State, derive, expired, holders, needs_liveness, needs_sessions,
                      retention)
 from ..store import InvalidJob, JobStore, Snapshot
 
@@ -62,7 +62,7 @@ class JobsProvider:
     def __init__(self, store: JobStore, claude: Claude, clock: Clock, plugin_root: Path = PLUGIN_ROOT,
                  sleep: Callable[[float], None] = time.sleep, monotonic: Callable[[], float] = time.monotonic,
                  config: Config = Config(), kinds: Mapping[str, SessionKind] = KINDS,
-                 projects_root: Path | None = None):
+                 projects_root: Path | None = None, version: str | None = None):
         self.store = store
         # The Claude Code projects directory that holds the session transcripts; without it no tokens are read.
         self.projects_root = projects_root
@@ -70,13 +70,12 @@ class JobsProvider:
         self.config = config
         self.claude = claude
         self.clock = clock
-        self.plugin_root = plugin_root
-        self.version = plugin_version(plugin_root)
+        self.version = version
         # The wait of ``claim --wait``; a test passes a fake pair so that it never waits.
         self.sleep = sleep
         self.monotonic = monotonic
         self.runner = SessionRunner(store, claude, clock, plugin_root, sleep, monotonic, kinds, config["worktree.root"],
-                                    config["slots.root"], config["slots.count"], config["launch.allow-rules"])
+                                    config["slots.root"], config["slots.count"], config["launch.allow-rules"], version)
 
     def new(self, text: str, slug: str, origin: str | None = None, ticket_summary: str | None = None) -> str:
         """Queue the handoff ``text`` as a new job reporting back to ``origin`` and return the job id.
@@ -133,7 +132,6 @@ class JobsProvider:
         view = self._find(listing, job_id)
         record = view.record
         check(Op.START, self._check(listing, view, "launch", functools.cache(self.claude.sessions), WORK_KIND))
-        self._check_writer(job_id, self.store.read_goal(job_id))
         return self.runner.start(record, WORK_KIND, "launch", claude_args)
 
     def resume(self, job_id: str, claude_args: Sequence[str] = (), caller_job: str | None = None) -> str:
@@ -150,7 +148,6 @@ class JobsProvider:
         view = self._find(listing, job_id)
         record = view.record
         check(Op.CONTINUE, self._check(listing, view, "resume", lambda: sessions, WORK_KIND, caller_job=caller_job))
-        self._check_writer(job_id, self.store.read_goal(job_id))
         name = record.session
         return self.runner.start(record, WORK_KIND, "resume", claude_args,
                                  continuation=Continuation(name, sessions[name]))
@@ -186,29 +183,37 @@ class JobsProvider:
         if record.approved:
             return
         text = self.store.read_goal(job_id)
-        self._check_writer(job_id, text)
+        refuse_newer_writer(job_id, text, self.version)
         if tier(text) == "Solo" and (record.handoff.delivery or self.config["handoff.delivery"]) == "pr":
             raise JobStateError(f"job {job_id}: goal.md is tier Solo with delivery pr; a job that opens a pull "
                                 "request is Light or Full, so rewrite the goal")
         if by == "auto":
-            launch, agents = launch_check(text), launch_agents(record.handoff)
-            if launch.missing(agents):
+            now, agents = self.clock(), record.launch_agents
+            running, missing = record.launch_running(now), record.launch.missing(agents)
+            rerun = record.launch.rerun(agents, now)
+            if running:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(running)} is running; apply its "
+                                    "report first")
+            unwritten = [agent for agent in (*rerun, *record.launch.spent(agents, now))
+                         if record.launch.failures(agent) < record.launch.runs(agent)]
+            if unwritten:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(unwritten)} has a run with no "
+                                    "line; write its `not completed: no report within 15 minutes` line")
+            if missing:
                 raise JobStateError(f"job {job_id}: goal.md has no launch check line for "
-                                    f"{', '.join(launch.missing(agents))}; run the launch check first")
-            if launch.rerun(agents):
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(launch.rerun(agents))} did not "
+                                    f"{', '.join(missing)}; run the launch check first")
+            if rerun:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(rerun)} did not "
                                     "complete; run it once more (rerun-check)")
         self.store.append_event(job_id, Approved(record.goal_digest, by, self.clock()))
 
-    def _check_writer(self, job_id: str, text: str) -> None:
-        """Refuse a goal that a newer cure wrote than the one this CLI belongs to."""
-        own, writer = version_key(self.version), writer_version(text)
-        if own is None or writer is None or version_key(writer) <= own:
-            return
-        binary = self.plugin_root.parent / writer / "bin" / "cure-job"
-        named = str(binary) if binary.is_file() else f"the cure-job of cure {writer}"
-        raise JobStateError(f"job {job_id}: goal.md was written by cure {writer}; this cure-job is {self.version}; "
-                            f"run {named} and restart the dispatcher")
+    def check_started(self, job_id: str, agents: Sequence[str]) -> None:
+        with self.store.locked():
+            view = self._find(self._listing(self.store.snapshot(), {}), job_id)
+            if view.state not in (State.QUEUED, State.HELD, State.AWAITING_APPROVAL):
+                raise JobStateError(f"job {job_id} is {view.state.value}; check-started needs "
+                                    f"{State.QUEUED.value}, {State.HELD.value} or {State.AWAITING_APPROVAL.value}")
+            self.store.append_event(job_id, CheckStarted(tuple(dict.fromkeys(agents)), self.clock()))
 
     def claim(self, job_id: str, names: Sequence[str], wait: float = 0) -> None:
         """Add ``names`` to the resources ``job_id`` names. Returns when the job holds every one.

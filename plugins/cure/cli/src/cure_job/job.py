@@ -30,7 +30,6 @@ class JobRecord:
     archived_runs: frozenset[int] = frozenset()
     #: The ``## Open`` items of ``goal.md`` as read with ``goal_digest``; 0 without a goal.
     open_items: int = 0
-    #: The launch check lines of ``goal.md`` as read with ``goal_digest``.
     launch: LaunchCheck = LaunchCheck()
 
     @property
@@ -38,10 +37,14 @@ class JobRecord:
         return self.goal_digest is not None
 
     @property
-    def launch_pending(self) -> tuple[str, ...]:
-        """The launch check agents of the job (:func:`~cure_job.goal.launch_agents`) that ``goal.md`` holds no complete
-        line for and that have runs left; none without a goal."""
-        return self.launch.pending(launch_agents(self.handoff)) if self.has_goal else ()
+    def launch_agents(self) -> tuple[str, ...]:
+        return launch_agents(self.handoff)
+
+    def launch_running(self, now: datetime) -> tuple[str, ...]:
+        return self.launch.running(self.launch_agents, now)
+
+    def launch_pending(self, now: datetime) -> tuple[str, ...]:
+        return self.launch.pending(self.launch_agents, now)
 
     @property
     def approved(self) -> bool:

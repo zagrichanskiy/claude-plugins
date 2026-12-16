@@ -1,9 +1,13 @@
 """``goal.tier``: the tier named in the Rules section of a goal file."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
-from cure_job.goal import missing_paths, open_items, tier
+from cure_job.goal import (LAUNCH_AGENTS, LAUNCH_LEASE, LaunchCheck, launch_check, missing_paths, newer_writer, open_items,
+                           tier, version_key, writer_version)
+from tests.builders import NOW
 
 
 def goal(*rules: str, before: str = "") -> str:
@@ -54,3 +58,82 @@ def test_missing_paths_ignores_a_trailing_glob_star_on_an_existing_file(tmp_path
 
 def test_open_items_counts_a_non_empty_open_section_after_an_empty_openapi_section():
     assert open_items("# Goal\n\n## OpenAPI\n\n## Open questions\n\n- one\n") == 1
+
+
+CACHE = "/home/u/.claude/plugins/cache/zagrichanskiy/cure"
+RULES_LINE = "Before work item 1, read {root}/{version}/skills/goal/rules.md in full."
+BRIEF = "Brief review: d; {agent}; {rest}\n"
+
+
+def agents(check, name, at=NOW):
+    return getattr(check, name)(LAUNCH_AGENTS, at)
+
+
+@pytest.mark.parametrize("text, complete", [
+    ("## Settled\n" + BRIEF.format(agent="designer", rest="findings: 0"), {"designer"}),
+    ("Settled:\n- " + BRIEF.format(agent="architect", rest="findings: 0"), {"architect"}),
+    ("## Open\n" + BRIEF.format(agent="designer", rest="findings: 0"), set()),
+    ("## Done when\n" + BRIEF.format(agent="designer", rest="findings: 0"), set()),
+    ("Before the section\n" + BRIEF.format(agent="designer", rest="findings: 0") + "## Settled\n", set()),
+    ("## Settled\n## Open\n" + BRIEF.format(agent="designer", rest="findings: 0"), set()),
+    ("Settled:\nDecisions:\n" + BRIEF.format(agent="designer", rest="findings: 0"), set()),
+])
+def test_launch_check_counts_only_lines_in_the_settled_block(text, complete):
+    assert launch_check(text).complete == frozenset(complete)
+
+
+def started(*pairs):
+    return LaunchCheck(frozenset(), (), tuple(pairs))
+
+
+@pytest.mark.parametrize("check, now, running, pending, spent", [
+    (LaunchCheck(), NOW, (), LAUNCH_AGENTS, ()),
+    (started(("designer", NOW - timedelta(minutes=1))), NOW, ("designer",), ("architect",), ()),
+    (started(("designer", NOW - LAUNCH_LEASE)), NOW, (), LAUNCH_AGENTS, ()),
+    (started(("designer", NOW - LAUNCH_LEASE + timedelta(seconds=1))), NOW, ("designer",), ("architect",), ()),
+    (LaunchCheck(frozenset(), (("designer", 1),), (("designer", NOW),)), NOW, (), LAUNCH_AGENTS, ()),
+    (started(("designer", NOW - timedelta(hours=1)), ("designer", NOW - timedelta(hours=2))), NOW, (),
+     ("architect",), ("designer",)),
+    (started(("designer", NOW - timedelta(hours=1)), ("designer", NOW)), NOW, ("designer",), ("architect",), ()),
+    (LaunchCheck(frozenset({"designer"}), (), (("designer", NOW),)), NOW, (), ("architect",), ()),
+    (LaunchCheck(frozenset(), (("designer", 2),)), NOW, (), ("architect",), ("designer",)),
+])
+def test_an_agent_is_running_inside_its_lease_pending_with_runs_left_and_spent_after_two_runs(
+        check, now, running, pending, spent):
+    assert (agents(check, "running", now), check.pending(LAUNCH_AGENTS, now), check.spent(LAUNCH_AGENTS, now)) == (
+        running, pending, spent)
+
+
+def test_a_started_agent_has_a_run_so_it_is_not_missing_and_a_rerun_waits_for_its_lease():
+    check = started(("designer", NOW - timedelta(hours=1)))
+    assert check.missing(LAUNCH_AGENTS) == ("architect",)
+    assert check.rerun(LAUNCH_AGENTS, NOW) == ("designer",)
+    assert started(("designer", NOW)).rerun(LAUNCH_AGENTS, NOW) == ()
+
+
+@pytest.mark.parametrize("text, expected", [
+    (RULES_LINE.format(root=CACHE, version="1.10.0"), "1.10.0"),
+    ("  " + RULES_LINE.format(root="`" + CACHE, version="2.0.1"), "2.0.1"),
+    (RULES_LINE.format(root=CACHE, version="latest"), None),
+    ("no root", None),
+    (f"{CACHE}/9999.0.0/skills/goal/rules.md quoted elsewhere", None),
+    (f"see {CACHE}/9999.0.0/x\n" + RULES_LINE.format(root=CACHE, version="1.2.3"), "1.2.3"),
+])
+def test_writer_version_is_read_only_from_the_read_first_rules_line(text, expected):
+    assert writer_version(text) == expected
+
+
+@pytest.mark.parametrize("text, own, newer", [
+    (RULES_LINE.format(root=CACHE, version="9999.0.0"), "1.2.3", "9999.0.0"),
+    (RULES_LINE.format(root=CACHE, version="1.2.3"), "1.2.3", None),
+    (RULES_LINE.format(root=CACHE, version="1.2.2"), "1.2.3", None),
+    (RULES_LINE.format(root=CACHE, version="9999.0.0"), None, None),
+    (RULES_LINE.format(root=CACHE, version="9999.0.0"), "main", None),
+    (f"{CACHE}/9999.0.0/skills/goal/rules.md", "1.2.3", None),
+])
+def test_newer_writer_names_a_newer_version_only_when_both_versions_read(text, own, newer):
+    assert newer_writer(text, own) == newer
+
+
+def test_version_key_reads_only_dotted_numbers():
+    assert version_key("1.10.2") == (1, 10, 2) and version_key("1.a") is None and version_key(None) is None

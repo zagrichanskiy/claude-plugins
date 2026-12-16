@@ -1,6 +1,8 @@
 """The brief rules and the autonomous settling are wired into the prompts that hold them."""
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from cure_job.goal import PLUGIN_ROOT
@@ -93,3 +95,47 @@ def test_solo_runs_the_pr_skill_whole():
     git = read("skills/goal/git.md")
     assert "In Solo run the skill whole." in git
     assert "in Solo, run it whole" in git
+
+
+def test_brief_review_task_appears_only_in_the_core_and_the_flows():
+    holders = sorted(str(path.relative_to(PLUGIN_ROOT)) for path in PLUGIN_ROOT.rglob("*")
+                     if path.is_file() and "cli" not in path.relative_to(PLUGIN_ROOT).parts[:1]
+                     and "BRIEF REVIEW" in path.read_text(encoding="utf-8", errors="ignore"))
+    assert holders == ["knowledge/design-advisor/core.md", "knowledge/dispatcher/flows.md"]
+
+
+@pytest.mark.parametrize("name", RULES)
+def test_goal_rules_hold_no_launch_check_not_completed_bullet(name):
+    text = (PLUGIN_ROOT / name).read_text(encoding="utf-8")
+    assert not re.search(r"^\s*- .*Launch check not completed", text, re.MULTILINE)
+
+
+def test_the_dispatcher_starts_agents_through_check_started_and_never_runs_an_absolute_cure_job():
+    text = read("agents/dispatcher.md")
+    assert "`cure-job check-started <id> <agents>` for each surviving element, then every Agent call" in text
+    assert "`args.agents` absent (an older `cure-job`) means `designer` and `architect`" in text
+    assert ("print `restart the dispatcher: goal.md of <id> was written by cure <v>`. "
+            "Never run a `cure-job` by absolute path.") in text
+
+
+def test_cli_md_documents_check_started_and_the_newer_writer_refusal():
+    text = read("knowledge/dispatcher/cli.md")
+    assert "| `cure-job check-started <id> <agent>...` |" in text
+    assert "`job <id>: goal.md was written by cure <v>; this cure-job is <own>; restart the dispatcher`" in text
+    assert "write its `not completed: no report within 15 minutes` line first" in text
+
+
+def test_flows_split_the_launch_check_into_start_job_mode_and_one_edit_for_the_reports():
+    text = read("knowledge/dispatcher/flows.md")
+    assert all(marker in text for marker in ("1a. Gate and start", "1b. Run `cure:goal` in job mode", "1c. When every agent"))
+    assert "Deliver the findings with SubagentHandback." in text
+
+
+def test_the_wave_2_brief_gives_the_deviation_sentence_to_the_designer_only():
+    text = read("skills/review-change/cpp-change.md")
+    assert text.count("The cg-* deviation findings in these reports are yours to decide.") == 1
+
+
+def test_the_handoff_template_and_the_dispatch_skill_state_change_the_same_way():
+    assert "change: <wiring; omit for design>" in read("skills/dispatch/template.md")
+    assert "`design` or `wiring`; omit for `design`" in read("skills/dispatch/SKILL.md")

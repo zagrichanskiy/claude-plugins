@@ -143,6 +143,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   in auto mode. Take the `needs-input:` exit with the question `auto-mode denied: <command>; allow
   rule: Bash(<rule>)`, naming the narrowest rule that passes it, so the resumed run loads the rule
   the user adds. Never route the work through a copy, a patch or a shell write.
+- A launch check agent whose only lines under Settled say `not completed` runs nowhere in the job:
+  the final message names it, `launch check not completed: <agents>`.
 ## Light and Full
 
 - The main session orchestrates: it dispatches agents, keeps the ledger, checks completeness. It reads
@@ -229,8 +231,6 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   the change as requirements, and the Proposals as the plan, labelled. A reviewer judges by its own view of
   quality and standard practice; a brief never tells it what form to accept. A reviewer never raises a
   Decision or a Settled fact. A block the goal lacks is omitted.
-- A launch check agent whose only lines under Settled say `not completed` runs nowhere in the job:
-  the final message names it, `launch check not completed: <agents>`.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the
