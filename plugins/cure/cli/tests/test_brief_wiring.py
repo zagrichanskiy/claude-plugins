@@ -21,15 +21,10 @@ def test_the_delivery_agent_is_gone_and_no_prompt_starts_it():
         assert "dispatch `delivery`" not in text and "`delivery` runs" not in text, path
 
 
-def test_no_prompt_keeps_the_leave_auto_mode_question_or_sends_a_departure_to_the_user():
+def test_no_prompt_keeps_the_leave_auto_mode_question():
     for path in PLUGIN_ROOT.rglob("*.md"):
         text = " ".join(path.read_text(encoding="utf-8").split())
         assert "leave-auto-mode" not in text and "auto-mode no verdict:" not in text, path
-        assert "`departure:` goes to the user" not in text, path
-
-
-def test_reference_check_treats_a_none_line_that_a_source_answers_as_a_departure():
-    assert "a `None: <kind>:` line that a source you open answers" in read("agents/reference-check.md")
 
 
 def test_the_dispatcher_starts_the_brief_review_by_the_task_line_core_md_selects():
@@ -41,7 +36,7 @@ def test_the_dispatcher_starts_the_brief_review_by_the_task_line_core_md_selects
 
 def test_the_dispatcher_completes_a_report_by_its_terminator_and_asks_route_origin_blockers_as_questions():
     flows = read("knowledge/dispatcher/flows.md")
-    assert "`Brief review: <date>; <designer|architect>;` for `cure:designer` and `cure:architect`" in flows
+    assert "`Brief review: <date>; <designer|architect>;`" in flows
     assert "kind `question`" in read("knowledge/dispatcher/actions.md")
 
 
@@ -50,7 +45,7 @@ def test_review_change_takes_the_designer_flag_as_it_takes_the_architect_flag():
     assert "[--with architect] [--with designer]" in text and "`--with designer`" in text
 
 
-@pytest.mark.parametrize("marker", ["## Reference per artifact kind", "## Form", "## Method", "## Live facts",
+@pytest.mark.parametrize("marker", ["## Form", "## Side effects", "## Live facts",
                                     "`Scope:` and `Source:`", "`Checked: <fact>; command:"])
 def test_the_dispatch_fields_hold_the_brief_rule_sections(marker):
     assert marker in read("skills/dispatch/fields.md")
@@ -83,12 +78,6 @@ def test_the_git_operation_files_exist(name):
     assert (PLUGIN_ROOT / name).is_file()
 
 
-def test_a_departure_settled_by_option_one_is_recorded_as_applied_to_the_work():
-    job = read("skills/goal/job.md")
-    assert "Settled: option <n> (recommended); applied.`" in job
-    assert "apply its change as a `brief:` fix is applied, to the Work or Proposal text it names" in job
-
-
 @pytest.mark.parametrize("name", RULES)
 def test_asking_settles_a_destructive_option_against_the_recommendation_and_takes_the_exit_on_an_auto_mode_denial(name):
     text = read(name)
@@ -104,7 +93,3 @@ def test_solo_runs_the_pr_skill_whole():
     git = read("skills/goal/git.md")
     assert "In Solo run the skill whole." in git
     assert "in Solo, run it whole" in git
-
-
-def test_the_dispatch_template_has_a_method_line():
-    assert "- Method: <the tool, rule or effect>; <source URL>." in read("skills/dispatch/template.md")

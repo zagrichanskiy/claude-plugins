@@ -295,7 +295,7 @@ def test_done_when_12_a_changed_goal_gets_a_new_approved_event(h, tmp_path):
 def test_done_when_12_by_auto_is_recorded(h, tmp_path):
     job_id = h.new(tmp_path)
     goal_file(h, job_id).write_text(
-        "Reference check: clean\nBrief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0",
+        "Brief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0",
         encoding="utf-8")
     assert h.run("approve", job_id, "--by", "auto") == 0
     assert json.loads(event_lines(h, job_id)[0])["by"] == "auto"

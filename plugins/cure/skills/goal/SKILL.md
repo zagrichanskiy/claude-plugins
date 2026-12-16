@@ -38,13 +38,6 @@ Ask every open question before writing the file, in one round, as the mode file 
 - Check each wording, example and name that Settled prescribes against the target document's
   definitions and the repository's conventions. A conflict is a question of this round in a direct
   run and a fork settled as `job.md` "Questions" states in a job run.
-- Launch check (subagent `cure:reference-check`, started with the `Agent` tool): it gets the
-  outcome, the user's decisions and the reference, never the session's proposals. In a job run the
-  dispatcher runs it and passes its report: run it no second time. A report whose `Reference check:`
-  line says `not run: no web tool` is complete: never start the check again for it, and it forms no
-  question and no `departure:` item. A direct run runs it itself (`direct.md`). Each of its
-  `departure:` lines is settled by its recommended option and recorded under Proposals
-  (`job.md` "Questions"; `direct.md`).
 - When the change makes a document or a caller in a repository outside the goal's repositories
   stale: in a job run the repository is a fork settled as `job.md` "Questions" states (including it
   needs the handoff's `repos` to list it); in a direct run it is a question of this round.
@@ -72,7 +65,7 @@ Then write the file where the mode file says.
   outright the decisions taken in conversation and the reasoning that would be re-litigated.
 - Keep the file short: it is the condition, not a design document.
 - Record what and why, never the form of code, tests or CI (`skills/dispatch/fields.md` "Form"). The
-  design step decides form; `designer` judges it.
+  design step decides form; `designer` and `architect` judge it.
 - Measure the file with `wc -c <file>` after writing and report the count.
 - Carry every work item inline, by id and text; never point at a note by `file:line`.
 - Keep rejected options out of the file.
@@ -83,10 +76,9 @@ Then write the file where the mode file says.
   states it out of scope explicitly.
 - When the goal creates a ticket, put the values of the fields the project requires at creation in
   Settled.
-- Write `## Context` with four labelled blocks: `Decisions` (the user's, each with its `Scope:`;
+- Write `## Context` with three labelled blocks: `Decisions` (the user's, each with its `Scope:`;
   requirements; no reviewer raises one), `Proposals` (the session's plan; a reviewer raises one that departs from standard
-  practice), `Reference` (the handoff's lines, verbatim) and `Settled` (facts and run lines, and
-  the `Reference check:` line; Settled also holds `Components:` and `Threat model:`, `review-policy.md`
+  practice) and `Settled` (facts and run lines; Settled also holds `Components:` and `Threat model:`, `review-policy.md`
   "Boundary"). State each earlier decision that binds the change under
   Decisions. The orchestrator copies them into author, fix and review briefs
   (`rules.md` "Brief constraints").
@@ -98,7 +90,7 @@ Then write the file where the mode file says.
 
 ## Context
 
-<Where the work happens. Then the blocks `Decisions:`, `Proposals:`, `Reference:`, `Settled:` (facts and run lines).>
+<Where the work happens. Then the blocks `Decisions:`, `Proposals:`, `Settled:` (facts and run lines).>
 
 <Job mode only, after Settled: `## Open`, one `- ` item per blocker (see `job.md` "Questions").>
 

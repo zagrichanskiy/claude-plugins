@@ -16,11 +16,12 @@ class ApproveCommand(Command):
     help = "approve the goal of a job before its first launch"
     description = ("Approve the current goal.md of a job that has no launched run and no result. A goal.md "
                    "with items under ## Open is refused. An edit of goal.md revokes the approval. A second call "
-                   "for the same goal does nothing. --by auto exits 1 while config.json has an error, while goal.md "
-                   "lacks a Reference check: line or a Brief review: line for designer or for architect, or while "
-                   "one of them has one not completed line and no complete one; two not completed lines count as "
-                   "checked. A Reference check: line that says not run: no web tool counts; a goal whose check "
-                   "was never started is not approved automatically")
+                   "for the same goal does nothing. A goal.md of tier Solo is refused when the delivery of the job is "
+                   "pr: the delivery entry of handoff.md, else handoff.delivery of config.json. --by auto exits 1 "
+                   "while config.json has an error, while goal.md lacks a Brief review: line for designer or for "
+                   "architect, or while one of them has one not completed line and no complete one; two not "
+                   "completed lines count as checked; a goal whose check was never started is not approved "
+                   "automatically")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", metavar="ID", type=job_id_arg, help="job id")

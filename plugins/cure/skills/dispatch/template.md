@@ -19,14 +19,6 @@ after: <job id of the predecessor; omit when the job has none; part k of a split
 
 - A choice the session made. Reason: <why>. Omit the section when there are none.
 
-## Reference
-
-- Pattern: <kind>: <the reference implementation or documented pattern>, <URL>
-- Unchanged: <kind>: <what the change takes from it as it is>
-- Differs: <kind>: <what differs>. Reason: <why>
-- Method: <the tool, rule or effect>; <source URL>. One per tool, selection rule or side effect; omit when the job reads from no system.
-- One group per artifact kind the job changes (configuration, code, tests, CI, documents). For a kind with no reference: `None: <kind>: <where it was looked for>`. A small change: `Not applicable: <reason>`, once.
-
 ## Settled
 
 - Resource risk: <resource>: <the user's words>. Omit when the user said nothing.

@@ -48,7 +48,7 @@ Git is read-only (for example `status`, `diff`, `log`, `show`, `rev-parse`, `bla
 
 ## Job review rounds
 
-When the brief is a job's review round, every changed file, tests and CI workflow files included, is inside your boundary: give each a coverage row with the §1–§15 columns of `checklist-design.md` (`C`, `NA`, or `NC` with its reason). Open by judgement as `core.md` states; a row marked `C` is a file you opened. A `Round:` re-check line limits you to your previous findings and the lines their fixes changed. In a full review refuse a test of vendor or platform behaviour and a test plan that departs from the Reference pattern for tests (`review-policy.md` "Tests"). A row of the brief's Decision log is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
+In a job's review round, `core.md` *Job review rounds* sets the boundary and the per-file table. In a full review refuse a test of vendor or platform behaviour (`review-policy.md` "Tests").
 
 ## Core Guidelines deviations
 

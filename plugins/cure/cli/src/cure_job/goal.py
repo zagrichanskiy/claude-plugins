@@ -32,10 +32,10 @@ _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
 _OPEN_ITEM = re.compile(r"^[ \t]*\S", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
-_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?(?:Reference check:"
-                          r"|Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;)(.*)$", re.MULTILINE)
+_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
+                          re.MULTILINE)
 
-LAUNCH_AGENTS = ("reference-check", "designer", "architect")
+LAUNCH_AGENTS = ("designer", "architect")
 #: The failed runs after which an agent of the launch check is spent: approval no longer waits for it.
 LAUNCH_RUNS = 2
 
@@ -87,7 +87,7 @@ class LaunchCheck:
 def launch_check(text: str) -> LaunchCheck:
     complete, failed = set(), Counter()
     for match in _LAUNCH_LINE.finditer(text):
-        agent = match.group(1) or "reference-check"
+        agent = match.group(1)
         if "not completed" in match.group(2):
             failed[agent] += 1
         else:

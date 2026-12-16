@@ -376,8 +376,7 @@ def test_a_worktree_job_gets_work_rules_for_its_worktrees_and_read_rules_for_the
 
 def test_a_handoff_base_is_denied_as_a_push_target(h, tmp_path):
     source = tmp_path / "handoff.md"
-    source.write_text(f"---\nrepos:\n  - /work/video-core\ndevice: none\nbranch: {BRANCH}\nbase: release\n---\n"
-                      "## Reference\n- Not applicable: small change\n", encoding="utf-8")
+    source.write_text(f"---\nrepos:\n  - /work/video-core\ndevice: none\nbranch: {BRANCH}\nbase: release\n---\n", encoding="utf-8")
     assert h.run("new", "--slug", "x", str(source)) == 0
     job_id = h.lines[0]
     h.approve(job_id)

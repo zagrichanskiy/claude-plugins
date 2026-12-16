@@ -4,7 +4,7 @@
 
 The report has one section per altitude, not one global ranking: correctness (`reviewer`), system
 (`architect`), design (`designer`), Core Guidelines (the `cg-*` agents, one subsection per agent),
-standard practice (`reference-check`), and any other agent dispatched. Each section keeps its own `MUST-FIX` and `SHOULD-CONSIDER` order,
+and any other agent dispatched. Each section keeps its own `MUST-FIX` and `SHOULD-CONSIDER` order,
 by that agent's severity definitions. `NITPICK` findings do not stay in a section body.
 
 ## Placing `cg-*` findings
@@ -57,8 +57,8 @@ a tag and does not gate the round.
   architect's component and boundary assessment and pattern assessment, go into their sections
   verbatim or as tables.
 - **Carry every coverage table through.** Each `cg-*` agent's, the designer's and the architect's
-  coverage table goes into its section verbatim, or as a link to the agent's report path with its
-  per-status counts. A section without one is incomplete.
+  coverage table and per-file table go into its section verbatim, or as a link to the agent's report path with its
+  per-status counts. A section without one is incomplete. Carry each `coverage gap` line from step 4 into the agent's section and the close-out.
 - **List every skipped agent.** For a C++ change, add a *Skipped agents* table with the lines from
   step 3a: the agent, the sections left unchecked, and the §10 row with its value, or, for
   `security-expert`, `ui-reviewer` and `ux-reviewer`, the step 3 condition that did not hold. An
@@ -79,7 +79,8 @@ a tag and does not gate the round.
   table: each earlier finding is *re-raised* (with its new ID), *resolved* (with the commit), or
   *not raised*. Re-check every must-fix that was not raised against the source yourself before you
   drop it. If it still holds, keep it in its altitude's section, marked as carried by the merging
-  session.
+  session. An open finding of an earlier log with no agent in this round goes to the design section,
+  marked carried. A carried finding of a retired check is closed as retired.
 - **Drop new non-defects in re-check rounds.** Only when the caller's brief carries a `Round:` line:
   drop a new finding (neither a finding of the previous round nor on a line that round's fixes
   changed) that is not a behaviour defect (a bug, a security hole or data loss). It is not carried and not backlogged.

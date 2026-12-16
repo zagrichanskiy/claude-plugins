@@ -62,6 +62,9 @@ cause was not the agents; it was that each ran its own collection pass over the 
 - **Areas are deliberately not divided between reviewers.** Each agent chooses what to open. An
   assigned-area split would cost less again and would miss exactly the defects that cross a
   boundary, which are the ones worth the review.
+- **Job review rounds are the exception.** `designer` and `architect` each read every file of the
+  round's change in the `Diff:` file and open the full file by judgement, so each reports one row
+  per file (`core.md` "Job review rounds").
 
 The reading footer each agent ends with (`Read: N files in full, M sampled; digest: used | absent.`)
 is the only measurement of whether this keeps working. Do not remove it from `core.md` or the agent
@@ -134,7 +137,6 @@ goal for this repository names `AGENTS.md`.
 | How a job is launched or resumed | The goal names `agents/dispatcher.md` and `knowledge/dispatcher/flows.md` in the work item that makes the change. |
 | A format a run session follows | The goal names `skills/goal/rules.md` or `skills/goal/short-holds.md`, and its copy in `agents/orchestrator.md`, in the work item that makes the change. |
 | A step added to the dispatcher | A statement under Decisions or Settled in the goal names each `cure-job next` action (a row of the Actions table in `agents/dispatcher.md`) whose procedure runs the step. |
-| A review brief for `reference-check` | It carries `Target:`, `Diff:`, `Outcome:`, `Decisions:`, `Round:`, `Previous:` and `Task:` only, never Proposals, Reference or Settled: the agent is worth something only as an answer independent of the session's plan. It is started with the Agent tool as subagent `cure:reference-check`, never as a forked skill: other subagents that Claude starts with the Agent tool can still call `WebFetch` themselves (sub-agents page); observed on cure 0.94.0, 2026-12-13, the check run as a forked skill held only Read, Grep and Glob. Its web permission comes from a plugin `PreToolUse` hook scoped to that agent, never from web rules in the launch set: rules passed at launch reach the orchestrator and every subagent, which also hold push and `gh api` rights. |
 | A rule, step or term moved, deleted or reassigned | The work item lists every file that holds it, found by a grep over the whole repository, README files included. |
 
 ## Git writes run in the job's main session

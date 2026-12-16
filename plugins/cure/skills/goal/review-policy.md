@@ -5,16 +5,18 @@ jobs follow it. Solo has no review.
 
 ## Roster
 
-A full review dispatches `reviewer`, `designer`, the prose reviewer the goal's Tools section names (it
-reviews the commit message and the PR text each round) and the agents the table adds for each kind
-present. A kind is present when a changed file (`git diff --name-only <base-ref>...HEAD`) falls in it. A
-file falls in the first kind of this order that it matches.
+A full review always dispatches `reviewer`, `designer` and `architect`, the prose reviewer the goal's Tools
+section names (it reviews the commit message and the PR text each round) and the agents the table adds for
+each kind present. `designer` and `architect` each review every file of the round's change (Range), tests,
+CI workflows, manifests, scripts and documents included, and report one row per file (`core.md` "Job review
+rounds"); no kind gates either of them. A kind is present when a path of the round's Diff file falls in it.
+A file falls in the first kind of this order that it matches.
 
 | Kind | A changed file matches | Adds |
 |---|---|---|
-| CI | `.github/workflows/**`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/**`, `azure-pipelines.yml` | `architect` |
+| CI | `.github/workflows/**`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/**`, `azure-pipelines.yml` | none |
 | tests | a path part `test`, `tests`, `__tests__`; a name `test_*`, `*_test.*`, `*.spec.*`, `*.test.*` | none |
-| manifests and build | `*.yaml`, `*.yml`, `*.toml`, `*.json`, `*.tf`, `*.lock`, `Dockerfile*`, `requirements*.txt`, `kustomization.*`, `CMakeLists.txt`, `*.cmake`, `meson.build`, `Makefile`, `*.bb`, `*.bbappend`, `*.bbclass`, `*.inc`, `*.conf` | `architect` |
+| manifests and build | `*.yaml`, `*.yml`, `*.toml`, `*.json`, `*.tf`, `*.lock`, `Dockerfile*`, `requirements*.txt`, `kustomization.*`, `CMakeLists.txt`, `*.cmake`, `meson.build`, `Makefile`, `*.bb`, `*.bbappend`, `*.bbclass`, `*.inc`, `*.conf` | none |
 | documents | `*.md`, `*.rst`, `*.adoc`, `docs/**` | none |
 | UI | `*.tsx`, `*.jsx`, `*.vue`, `*.svelte`, `*.css`, `*.scss`, `*.html`, `templates/**` | `ui-reviewer`, `ux-reviewer` |
 | code | every other file | none |
@@ -31,10 +33,10 @@ auth|secret|token|credential|passw|crypt|tls|ssl|rbac|permission|key|chmod|sudo|
 A full review also adds `security-expert` whenever the goal's Settled states `Threat model:`.
 
 - A full review is the review of a PR's whole change, or of a later job's own new commits on the PR. It
-  runs the set above and `reference-check` (`rules.md` "Proposal-blind review"), carries no `Round:` line and
-  counts as one round.
-- A round with a `Round:` line dispatches `reviewer`, `designer`, the prose reviewer, and each other roster
-  agent with an open finding. The model adds no agent and drops none.
+  runs the set above, carries no `Round:` line and counts as one round.
+- A round with a `Round:` line dispatches `reviewer`, `designer`, `architect`, the prose reviewer, and each
+  other roster agent with an open finding. The model adds no agent and drops none. These agents re-check only
+  the previous round's fixes and findings.
 - Before each round the orchestrator writes the rows of `review-log status --json` (`decisions`) as lines
   `<id> | <context> | <decision>` to `.notes/<slug>-decisions.md`. It runs `review-change` with the lines
   `Roster: <plugin-root>/skills/goal/review-policy.md`, `Decision log: <that file>` and `Report dir:` (the `dir` of
@@ -52,7 +54,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 | `init --limit <N>` | A new branch whose log does not exist (`--branch` only; `--pr` is refused) |
 | `adopt` | An open PR with no log (gate exit 4): creates the log spent; `grant` can then raise it |
 | `attach-pr --branch <branch> --pr <n>` | The session creates the PR; a no-op when no log exists |
-| `round --job <id> --base <reviewed-base> --through <commit> --report <agent>=<path> ...` | The round's merged findings are written. `--report` carries each agent's report and `reference-check=<path>`; `through` is the commit that holds the reviewed change and none of its fixes. A repeat of the last round adds nothing |
+| `round --job <id> --base <reviewed-base> --through <commit> --report <agent>=<path> ...` | The round's merged findings are written. `--report` carries each agent's report; `through` is the commit that holds the reviewed change and none of its fixes. A repeat of the last round adds nothing |
 | `pushed --through <commit>` | After the push |
 | `decide --context <text> --decision <text> [--supersedes <id>]` | A row of a round; it prints its id |
 | `grant --rounds <k> --source <quote>` | A `Review rounds:` Decision quoted verbatim from the handoff or the goal; never for a round the job wants itself |
@@ -66,7 +68,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   `git diff --no-index /dev/null <file>` for each untracked file. A resumed job repeats a round whose
   `round` call did not run.
 - A row binds every reviewer, in one wording used for rows only (the brief's `Decision log:` line,
-  `reviewer.md`, `designer.md`): do not raise or reverse it, except a behaviour defect (a bug, a security
+  `reviewer.md`, `core.md` "REVIEW"): do not raise or reverse it, except a behaviour defect (a bug, a security
   hole or data loss) in a scenario the row did not consider; cite the row. A Decision of the goal has no
   such exception. Such a defect supersedes the row by a new row (`--supersedes`) that cites the old one. Any
   other finding that contradicts a row is dropped.
@@ -105,7 +107,8 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   `<reviewed-through>..HEAD` (`last_through` of `status --json`). Then `git log --remerge-diff -1 <merge>` for
   each merge commit in the range, then `git diff HEAD` of the working tree
   and `git diff --no-index /dev/null <file>` for each untracked file. The orchestrator writes it to the
-  round's diff file and passes the file as `Diff:` beside `Target: <range>`. Work item 1 runs
+  round's diff file `.notes/<slug>-r<N>.diff` and passes the file as `Diff:` beside `Target: <range>`. The
+  files of a round's change are the paths of the `diff --git` headers of that Diff file. Work item 1 runs
   `git merge-base --is-ancestor <reviewed-through> origin/<branch>`; on failure the rounds still count and the
   diff base is `last_pushed_through`.
 - A full review is the first round of a PR and of each later job's new work; its number is `rounds_used` + 1.
@@ -151,11 +154,9 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 - Tests cover only the code the change writes. A service deployed from a third-party chart or package is
   verified by the deployer's health checks plus one smoke test, not by tests of the vendor's or the
-  platform's behaviour. The reference pattern: Flux `wait` health checks
+  platform's behaviour. Examples: Flux `wait` health checks
   (https://fluxcd.io/flux/components/kustomize/kustomizations/#wait and #health-checks) and the `helm test` smoke
-  test (https://helm.sh/docs/topics/chart_tests/). They are examples of the pattern; no tool is required.
-- `tests` is an artifact kind of the brief's `Reference:` block (`dispatch/fields.md` "Reference per
-  artifact kind"). Reviewers judge a test plan against that pattern and reject a plan that departs from it.
+  test (https://helm.sh/docs/topics/chart_tests/); no tool is required.
 - In a full review `designer` refuses a test of vendor or platform behaviour (a `MUST-FIX` in its assessment).
 
 ## Stop

@@ -118,7 +118,7 @@ Keep it proportional: a small component gets a few paragraphs, not a treatise.
 
 ### BRIEF REVIEW — "can a job build from this brief?"
 
-The target is a job handoff, before any code. Read it and the repository conventions it cites. Judge it at your altitude against spec-driven development (https://github.com/github/spec-kit/blob/main/spec-driven.md) and design-document review (https://www.industrialempathy.com/posts/design-docs-at-google/), from the text: whether the method is the standard one is the launch check's (`cure:reference-check`) question, not yours. Each failing line is one finding, on one line:
+The target is a job handoff, before any code. Read it and the repository conventions it cites. Judge it at your altitude against spec-driven development (https://github.com/github/spec-kit/blob/main/spec-driven.md) and design-document review (https://www.industrialempathy.com/posts/design-docs-at-google/), from the text. Each failing line is one finding, on one line:
 
 `brief: <criterion>: «<the brief's words>» — <what the practice requires, with its source>. Fix: <the change>.`
 
@@ -127,9 +127,8 @@ The criteria name sections of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`;
 | Criterion | The brief fails when |
 |---|---|
 | `form` | a line breaks `fields.md` "Form" |
-| `decision scope` | a decision breaks `fields.md` "Decisions, proposals and reference", its `Scope:` does not cover this job's outcome, or its `Scope:` is wider than the work its `Source:` quote, or a local document it names, speaks of (a ticket you cannot open is not raised) |
-| `coverage` | an artifact kind the Work changes has no `Pattern: <kind>:` and no `None: <kind>:` line (`fields.md` "Reference per artifact kind") |
-| `method stated` | the Work reads from a system or a subset and `## Reference` has no `Method:` line for its tool, its selection rule or its side effects (`fields.md` "Method"); presence only |
+| `decision scope` | a decision breaks `fields.md` "Decisions and proposals", its `Scope:` does not cover this job's outcome, or its `Scope:` is wider than the work its `Source:` quote, or a local document it names, speaks of (a ticket you cannot open is not raised) |
+| `side effects` | a Work step reads from or writes to a system and has a side effect it does not state (`fields.md` "Side effects") |
 | `live fact` | a statement about live state breaks `fields.md` "Live facts" |
 | `done when` | a `## Done when` item names no command, observable result or threshold (`skills/dispatch/SKILL.md`: numbered checks the job can run and show; spec-kit: requirements testable, success criteria measurable) |
 | `clarification` | the brief leaves open a choice the repository's own files settle |
@@ -156,7 +155,7 @@ digest that contradicts the source is itself worth one line in your reply.
 opine on a file you never opened. Spend the reading where the checklist says a defect is
 plausible, and stop when further reading would not change a finding.
 
-**Judge against the reference, not the brief.** A `Reference:` line names the pattern for an artifact kind: judge each changed file of that kind against it. A `None: <kind>` line means no published pattern: judge those files by your checklist and pattern catalogue, and say so in the pattern assessment. The Proposals are the author's plan; a change that follows a Proposal that departs from the reference or your checklist is a finding.
+**Judge by your checklist, not by the brief.** The brief's Decisions bind you. Its Proposals are the author's plan: a change that follows a Proposal that departs from your checklist or pattern catalogue is a finding. In a job's review round, *Job review rounds* below sets the boundary.
 
 **When no digest exists** and the target is larger than a handful of files, say so in one line and
 recommend the caller run `collector` first — then proceed anyway on your own reading. You are never
@@ -219,6 +218,21 @@ Tag a proposal for behaviour nobody asked for `enhancement`, separate from the `
 closure. After the Overall assessment, end REVIEW mode with one line: `SATISFIED` once no
 `MUST-FIX` or `SHOULD-CONSIDER` remains — open `NITPICK` or `enhancement` items do not withhold
 it — otherwise `NOT SATISFIED — N MUST-FIX or SHOULD-CONSIDER findings above`.
+
+When the brief carries a `Round:` re-check line, it limits you to your previous findings and the lines their fixes changed. When the brief carries a `Decision log:` line, a row of it is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
+
+#### Job review rounds
+
+Applies when the brief's `Task:` line is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` (a full review under `Roster:`). Every changed file is in your boundary. Read each file's change in the `Diff:` file; open the full file by judgement. The files are the `diff --git` header paths of that file.
+
+After the checklist coverage tables, add one row per file of the round's change, in a table apart from them:
+
+```
+| File | Read | Verdict |
+|---|---|---|
+```
+
+`Read` is `read` (you read the file's change in the `Diff:` file) or `NA: <reason>`, such as a regenerated lock file. `Verdict` is `sound` or the number of your finding on the file. The coverage check of `review-change` reads only the `Read` column.
 
 ### DOCUMENT — "write it up"
 
