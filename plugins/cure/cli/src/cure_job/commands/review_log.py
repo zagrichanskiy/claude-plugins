@@ -20,6 +20,9 @@ _ACTIONS = {
               f"most {MAX_LIMIT}) counts as used, so only a grant opens a round; an existing log is left as it is"),
     "attach-pr": ("--repo OWNER/REPO --branch NAME --pr N",
                   "move the log of a branch to its pull request; nothing to do when neither log exists"),
+    "fork": ("--repo OWNER/REPO (--from-pr N | --from-branch NAME) --branch PART_BRANCH",
+             "create the log of a split part's branch with every event and report of the open parent log, so its "
+             "budget equals the parent's; a fork that exists already with the same events is left as it is"),
     "close": (_KEY, "mark the log of a merged or closed pull request closed; it is not counted"),
     "round": (f"{_KEY} --job ID --base SHA --through SHA [--report AGENT=PATH]...",
               "append one round and copy each report as r<k>-<agent>.md; a repeat of the last round adds nothing"),
@@ -73,11 +76,15 @@ class ReviewLogCommand(Command):
                                            usage=f"cure-job review-log {action} {usage}", description=help_text,
                                            epilog=_STATUS_EPILOG if action == "status" else None))
             sub.add_argument("--repo", required=True, metavar="OWNER/REPO", help="the repository")
-            if action in ("init", "attach-pr"):
+            if action in ("init", "attach-pr", "fork"):
                 sub.add_argument("--branch", required=True, metavar="NAME", help="the branch the log is kept under")
             if action in ("adopt", "attach-pr"):
                 sub.add_argument("--pr", required=True, type=_positive, metavar="N", help="the pull request number")
-            if action not in ("init", "adopt", "attach-pr"):
+            if action == "fork":
+                parent = sub.add_mutually_exclusive_group(required=True)
+                parent.add_argument("--from-pr", type=_positive, metavar="N", help="the parent pull request number")
+                parent.add_argument("--from-branch", metavar="NAME", help="the parent branch, before its pull request")
+            elif action not in ("init", "adopt", "attach-pr"):
                 key = sub.add_mutually_exclusive_group(required=True)
                 key.add_argument("--pr", type=_positive, metavar="N", help="the pull request number")
                 key.add_argument("--branch", metavar="NAME", help="the branch, before its pull request exists")
@@ -130,6 +137,10 @@ class ReviewLogCommand(Command):
         elif action == "attach-pr":
             target = log.attach_pr(args.pr)
             self.cli.out(str(target.dir) if target else f"{log.key}: no branch or pull request log; nothing attached")
+        elif action == "fork":
+            parent = ReviewLog(jobs.store.root, LogKey(args.repo, pr=args.from_pr, branch=args.from_branch), jobs.clock)
+            state = log.fork(parent)
+            self.cli.out(f"limit: {state.limit}; rounds used: {state.rounds_used}")
         elif action == "close":
             log.close()
         elif action == "round":

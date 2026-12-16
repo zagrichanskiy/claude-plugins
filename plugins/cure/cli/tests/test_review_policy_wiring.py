@@ -30,7 +30,7 @@ def test_rules_hold_the_pointer_bullet(name):
 def test_git_holds_the_update_branch_and_restore_rows():
     git = read("skills/goal/git.md")
     assert "| `update-branch` |" in git and "merge --no-edit origin/<base>" in git
-    assert "| `restore` |" in git and ".notes/<slug>-outside.patch" in git
+    assert "| `restore` |" in git and "-outside-<n>.patch" in git
 
 
 def test_review_change_names_the_roster_line():

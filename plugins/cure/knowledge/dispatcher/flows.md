@@ -2,7 +2,7 @@
 
 ## Goal and approval
 
-1. Grant each `Review rounds:` Decision of the handoff, then read the review budget of each PR, as `review-policy.md` "Review log" states (the key as `job.md` finds it). When it refuses the job, for every PR of the job: run `cure-job close <id>` and Tell origin, kind `budget`; start no launch check and write no goal. Otherwise run the Repository check of `${CLAUDE_PLUGIN_ROOT}/knowledge/dispatcher/checks.md` first. Then start the launch check: three subagents, in one message, with the `Agent` tool.
+1. Run the budget gate of each PR (`review-policy.md` "Review log" "Budget gate"; the key as `job.md` finds it). When it refuses the job, for every PR of the job: run `cure-job close <id>` and Tell origin, kind `budget`; start no launch check and write no goal. Otherwise run the Repository check of `${CLAUDE_PLUGIN_ROOT}/knowledge/dispatcher/checks.md` first. Then start the launch check: three subagents, in one message, with the `Agent` tool.
    - `cure:reference-check`, description `launch check <job id>`. Run `cure-job reference-brief <job dir>/handoff.md`; the prompt is its stdout verbatim, then the line `Task: plan check.`, nothing else. It checks the outcome, decisions and reference, never the proposals, also when the reference says "Not applicable".
    - `cure:designer` and `cure:architect`, descriptions `brief review designer <job id>` and `brief review architect <job id>`. The prompt is `Target: <job dir>/handoff.md` and `Task: BRIEF REVIEW. Read with Read, Grep and Glob only. Return the findings in your reply.`
 

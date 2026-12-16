@@ -22,7 +22,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
     fact and settle what it changes as "Asking" states. Briefs carry the re-checked value from the
     ledger in place of the line.
   - `Components:` and `Threat model:` state scope and are not checked as facts (`review-policy.md` "Boundary").
-  - the review budget: `review-log status` (`review-policy.md` "Review log"); a `Review rounds:` Decision is applied with `review-log grant` before `status`.
+  - the review budget: `review-log status` (`review-policy.md` "Review log"); the gate sequence is `review-policy.md` "Review log" "Budget gate".
 - Work item 1 runs each done-when check on the base. It must fail there. A check marked "holds on the
   base" in the goal keeps the mark on its ledger line (Solo: the transcript). An unmarked check that
   passes on the base is a question before any change.
@@ -293,7 +293,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   change to the diff or a draft. That review is part of round N's confirmation: an open `MUST-FIX`
   or `SHOULD-CONSIDER` from it takes the failure exit. Fixes to them follow the same round rules.
   The session makes the commit with the reviewed message before the round's fix step, or amends it
-  while the branch is not pushed and no log block names it (`commit -F <draft>`) and passes
+  while the branch is not pushed and no round names it (`commit -F <draft>`) and passes
   the reviewed PR text to the PR step (the PR skill or `gh pr create`). The prose reviewer's
   findings join the round like a reviewer's. The orchestrator passes the prose reviewer
   when it runs `review-change`, which dispatches it. A goal whose

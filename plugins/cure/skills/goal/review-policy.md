@@ -70,25 +70,30 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   hole or data loss) in a scenario the row did not consider; cite the row. A Decision of the goal has no
   such exception. Such a defect supersedes the row by a new row (`--supersedes`) that cites the old one. Any
   other finding that contradicts a row is dropped.
-- Budget gate. First `review-log grant` for each `Review rounds:` Decision of the handoff or the goal
-  (once per source). Then `review-log status --repo <owner/repo> --pr <n> --expect-existing` (an open PR) or
-  `--branch <branch>` returns the one definition of "budget spent":
+- Budget gate. The sequence, run in this order: `review-log attach-pr` when a log exists for the branch of an
+  open PR; `review-log status --repo <owner/repo> --pr <n> --expect-existing` (an open PR) or `--branch
+  <branch>`; `review-log adopt --repo <owner/repo> --pr <n>` on exit 4; `review-log grant` for each
+  `Review rounds:` Decision of the handoff or the goal (once per source); `status` again. The last `status`
+  returns the one definition of "budget spent":
 
   | Exit | State | Meaning |
   |---|---|---|
   | 0 | open | Rounds used are below `limit`, or no log exists for a branch with no PR |
   | 3 | spent | Rounds used are at or above `limit` |
-  | 4 | missing | An open PR has no log: run `review-log adopt --repo <owner/repo> --pr <n>`, then report it as spent; the gap goes to the ledger, a retrospective `Wn` row and the finish report |
+  | 4 | missing | An open PR has no log: `adopt` creates it spent, and the sequence goes on; the gap goes to the ledger, a retrospective `Wn` row and the finish report |
   | 5 | closed | The PR is merged or closed; the log is not counted |
   | 1 | error | Take the failure exit |
 
   A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job on a
   spent budget is refused, whether its work is fixes of logged findings or new work; only a user
   `Review rounds:` Decision raises the budget. A `delivery: commit` job keys its log by branch.
-  The refusal is a report with the open findings (`open_findings` of `status --json`), never a question. Only a user Decision `Review rounds: <k> more, fix-only. Scope:
-  PR #<n>. Source: «…»` adds rounds (`grant`); those rounds are fix-only.
-- `cure:split` `apply` creates each part's log on its branch key with `init`, replays the parent's `grant`
-  entries, then its `round` entries and `decide` rows, then runs `attach-pr` for the part's PR.
+  The refusal is a report with the open findings (`open_findings` of `status --json`), never a question. Only a user Decision `Review rounds: <k> more. Scope:
+  PR #<n>. Source: «…»` adds rounds (`grant`). The first granted round is a full review when the job's work is
+  new, else a re-check.
+- `cure:split` `apply`: part 1 keeps the parent's log (its branch is the parent's). Parts 2..n run
+  `review-log fork --repo <owner/repo> (--from-pr <n> | --from-branch <branch>) --branch <part branch>`, which
+  copies every parent event (init or adopt, grants, rounds, decisions, report files), then `attach-pr` when the
+  part's PR opens.
 
 ## Rounds across jobs
 
@@ -123,9 +128,9 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   `git ls-files --others --exclude-standard` (the agent's uncommitted output only) and checks the paths
   against `Components:`. A path outside it, tracked or untracked, is reported and left out of the staged
   paths of the `commit` operation; an untracked path is not deleted. A tracked path is saved with
-  `git diff -- <paths>` to `.notes/<slug>-outside.patch`, then restored with the `restore` operation of
-  `git.md`, only for paths not in the dirty-tree baseline. It goes to the ledger and the finish report, which
-  name the patch.
+  `git -C <repo> diff --binary -- <paths> > .notes/<slug>-<repo>-outside-<n>.patch` (one patch per save; `n`
+  is the next unused number, never an overwrite), then restored with the `restore` operation of `git.md`,
+  only for paths not in the dirty-tree baseline. The ledger and the finish report name every patch.
 - A committed path outside `Components:` (listed by `git log --first-parent --no-merges --name-only
   --format= <base commit>..HEAD`) is reported only.
 - A finding beyond the boundary is marked `beyond boundary` and ranked `NITPICK` (`security-expert`

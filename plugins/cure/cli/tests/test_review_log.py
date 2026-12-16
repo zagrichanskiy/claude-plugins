@@ -443,3 +443,189 @@ def test_attach_pr_with_neither_log_through_the_command_line_exits_zero_with_a_m
     h.lines.clear()
     assert h.run("review-log", "attach-pr", "--repo", REPO, "--branch", "b", "--pr", "4") == 0
     assert h.lines == [f"{REPO} branch-b: no branch or pull request log; nothing attached"]
+
+
+@pytest.fixture
+def parent(root, tmp_path):
+    adopted = ReviewLog(root, LogKey(REPO, pr=7), FakeClock(NOW))
+    adopted.adopt(2)
+    adopted.grant(1, "user: one more")
+    adopted.record_round(JOB, A, B, {"reviewer": report(tmp_path, text="one"), "qa": report(tmp_path, "q.md")})
+    adopted.decide("ctx", "keep")
+    adopted.record_open_findings(report(tmp_path, "o.md", text="left"))
+    return adopted
+
+
+@pytest.fixture
+def part(root):
+    return ReviewLog(root, LogKey(REPO, branch="part/one"), FakeClock(NOW))
+
+
+def test_a_fork_has_the_status_of_its_parent(parent, part):
+    forked = part.fork(parent)
+    original = parent.state()
+    assert (forked.limit, forked.rounds_used, forked.spent) == (original.limit, original.rounds_used, original.spent)
+    assert (forked.limit, forked.rounds_used) == (3, 3)
+    assert forked.decisions == original.decisions and len(forked.decisions) == 1
+    assert forked.open_findings_after == original.open_findings_after
+
+
+def test_a_fork_copies_the_log_byte_for_byte_and_every_report(parent, part):
+    part.fork(parent)
+    assert (part.dir / "log.jsonl").read_bytes() == (parent.dir / "log.jsonl").read_bytes()
+    assert (part.dir / "r3-reviewer.md").read_text(encoding="utf-8") == "one"
+    assert (part.dir / "r3-qa.md").exists()
+    assert (part.dir / "open-findings.md").read_text(encoding="utf-8") == "left"
+    assert sorted(p.name for p in part.dir.iterdir()) == sorted(p.name for p in parent.dir.iterdir())
+
+
+def test_a_fork_does_not_change_its_parent(parent, part):
+    before = {p.name: p.read_bytes() for p in parent.dir.iterdir()}
+    part.fork(parent)
+    assert {p.name: p.read_bytes() for p in parent.dir.iterdir()} == before
+
+
+def test_a_fork_can_take_a_round_only_after_its_own_grant(parent, part):
+    part.fork(parent)
+    with pytest.raises(ReviewLogError, match="review budget spent"):
+        part.record_round(JOB, B, C, {})
+    assert parent.state().rounds_used == 3
+
+
+def test_a_fork_of_a_branch_log_parent_copies_its_rounds(root, part, tmp_path):
+    source = ReviewLog(root, LogKey(REPO, branch="feat/x"), FakeClock(NOW))
+    source.init(2)
+    source.record_round(JOB, A, B, {"reviewer": report(tmp_path)})
+    state = part.fork(source)
+    assert (state.limit, state.rounds_used, state.spent) == (2, 1, False)
+    assert (part.dir / "r1-reviewer.md").exists()
+
+
+def test_a_repeated_fork_is_a_no_op(parent, part):
+    first = part.fork(parent)
+    before = {p.name: p.read_bytes() for p in part.dir.iterdir()}
+    assert part.fork(parent) == first
+    assert {p.name: p.read_bytes() for p in part.dir.iterdir()} == before
+
+
+def test_a_fork_after_the_parent_gained_an_event_is_refused(parent, part):
+    part.fork(parent)
+    parent.decide("ctx2", "another")
+    before = (part.dir / "log.jsonl").read_bytes()
+    with pytest.raises(ReviewLogError, match="a log exists already; .* was not forked"):
+        part.fork(parent)
+    assert (part.dir / "log.jsonl").read_bytes() == before
+
+
+def test_a_fork_onto_an_unrelated_existing_log_is_refused(parent, part):
+    part.init(1)
+    with pytest.raises(ReviewLogError, match="a log exists already"):
+        part.fork(parent)
+    assert part.state().limit == 1
+
+
+def test_a_fork_of_a_missing_pull_request_parent_says_to_run_adopt_first(root, part):
+    with pytest.raises(ReviewLogError, match="run adopt first"):
+        part.fork(ReviewLog(root, LogKey(REPO, pr=8)))
+    assert not part.dir.exists()
+
+
+def test_a_fork_of_a_missing_branch_parent_says_to_run_init_first(root, part):
+    with pytest.raises(ReviewLogError, match="run init first"):
+        part.fork(ReviewLog(root, LogKey(REPO, branch="nope")))
+    assert not part.dir.exists()
+
+
+def test_a_fork_of_a_closed_parent_is_refused(parent, part):
+    parent.close()
+    with pytest.raises(ReviewLogError, match="the review log is closed"):
+        part.fork(parent)
+    assert not part.dir.exists()
+
+
+def test_a_fork_into_a_pull_request_key_is_refused(root, parent):
+    with pytest.raises(ReviewLogError, match="a fork creates a branch log"):
+        ReviewLog(root, LogKey(REPO, pr=9)).fork(parent)
+
+
+def test_a_fork_into_another_repository_is_refused(root, parent):
+    other = ReviewLog(root, LogKey("acme/other", branch="part/one"))
+    with pytest.raises(ReviewLogError, match="a fork creates a branch log"):
+        other.fork(parent)
+    assert not other.dir.exists()
+
+
+def test_a_fork_leaves_no_temporary_directory(parent, part):
+    part.fork(parent)
+    assert sorted(p.name for p in part.dir.parent.iterdir()) == sorted(["pr-7", part.dir.name])
+
+
+def test_a_refused_fork_leaves_no_temporary_directory(parent, part):
+    part.init(1)
+    with pytest.raises(ReviewLogError):
+        part.fork(parent)
+    assert sorted(p.name for p in part.dir.parent.iterdir()) == sorted(["pr-7", part.dir.name])
+
+
+def test_a_failed_copy_leaves_no_temporary_directory(parent, part, monkeypatch):
+    def broken(self, source, target):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(ReviewLog, "_copy", broken)
+    with pytest.raises(Exception, match="disk full"):
+        part.fork(parent)
+    assert not part.dir.exists()
+    assert [p.name for p in part.dir.parent.iterdir()] == ["pr-7"]
+
+
+def adopt_parent(h, tmp_path):
+    h.run("review-log", "adopt", "--repo", REPO, "--pr", "7", "--limit", "2")
+    h.run("review-log", "grant", "--repo", REPO, "--pr", "7", "--rounds", "1", "--source", "q")
+    h.run("review-log", "round", "--repo", REPO, "--pr", "7", "--job", JOB, "--base", A, "--through", B,
+          "--report", f"reviewer={report(tmp_path)}")
+
+
+def test_fork_from_a_pull_request_through_the_command_line_prints_limit_and_rounds_used(h, tmp_path):
+    adopt_parent(h, tmp_path)
+    h.lines.clear()
+    assert h.run("review-log", "fork", "--repo", REPO, "--from-pr", "7", "--branch", "part/one") == 0
+    assert h.lines == ["limit: 3; rounds used: 3"]
+    code, data = status(h, "--branch", "part/one")
+    assert (code, data["state"], data["limit"], data["rounds_used"]) == (3, "spent", 3, 3)
+
+
+def test_fork_from_a_branch_through_the_command_line_and_a_repeat_print_the_same(h):
+    h.run("review-log", "init", "--repo", REPO, "--branch", "feat/x", "--limit", "2")
+    h.lines.clear()
+    args = ("review-log", "fork", "--repo", REPO, "--from-branch", "feat/x", "--branch", "part/one")
+    assert h.run(*args) == 0
+    assert h.run(*args) == 0
+    assert h.lines == ["limit: 2; rounds used: 0"] * 2
+
+
+def test_fork_through_the_command_line_exits_one_for_a_missing_parent(h, capsys):
+    assert h.run("review-log", "fork", "--repo", REPO, "--from-pr", "7", "--branch", "part/one") == 1
+    assert "run adopt first" in capsys.readouterr().err
+
+
+def test_fork_through_the_command_line_exits_one_for_a_closed_parent(h, capsys):
+    h.run("review-log", "adopt", "--repo", REPO, "--pr", "7")
+    h.run("review-log", "close", "--repo", REPO, "--pr", "7")
+    assert h.run("review-log", "fork", "--repo", REPO, "--from-pr", "7", "--branch", "part/one") == 1
+    assert "the review log is closed" in capsys.readouterr().err
+
+
+def test_fork_through_the_command_line_exits_one_after_the_parent_changed(h, capsys):
+    h.run("review-log", "adopt", "--repo", REPO, "--pr", "7")
+    args = ("review-log", "fork", "--repo", REPO, "--from-pr", "7", "--branch", "part/one")
+    assert h.run(*args) == 0
+    h.run("review-log", "decide", "--repo", REPO, "--pr", "7", "--context", "c", "--decision", "d")
+    assert h.run(*args) == 1
+    assert "a log exists already" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("selector", [(), ("--from-pr", "7", "--from-branch", "b")])
+def test_fork_needs_exactly_one_parent_selector(h, selector):
+    with pytest.raises(SystemExit) as raised:
+        h.run("review-log", "fork", "--repo", REPO, *selector, "--branch", "part/one")
+    assert raised.value.code == 2

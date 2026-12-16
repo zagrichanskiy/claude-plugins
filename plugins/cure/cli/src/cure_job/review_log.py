@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,6 +25,7 @@ _FILE_MODE = 0o600
 _REPO = re.compile(r"[A-Za-z0-9_][\w.-]*/[A-Za-z0-9_][\w.-]*")
 _SHA = re.compile(r"[0-9a-f]{7,64}")
 _AGENT = re.compile(r"[A-Za-z0-9][\w.-]*")
+_REPORT = re.compile(r"r[1-9][0-9]*-[A-Za-z0-9][\w.-]*\.md")
 
 
 @dataclass(frozen=True)
@@ -223,6 +225,31 @@ class ReviewLog:
             with _errors(self.dir):
                 os.rename(self.dir, target.dir)
             return target
+
+    def fork(self, parent: "ReviewLog") -> LogState:
+        if self.key.branch is None or parent.key.repo != self.key.repo:
+            raise ReviewLogError(f"{self.key}: a fork creates a branch log of the parent's repository")
+        with self._locked():
+            parent._writable()
+            with _errors(parent.dir / _LOG), open(parent.dir / _LOG, "rb") as reader:
+                events = reader.read()
+            if self.dir.exists():
+                with _errors(self.dir / _LOG), open(self.dir / _LOG, "rb") as reader:
+                    if reader.read() == events:
+                        return self._open()
+                raise ReviewLogError(f"{self.key}: a log exists already; {parent.key} was not forked")
+            with _errors(self._levels[-1]):
+                temp = Path(tempfile.mkdtemp(prefix=f".{self.key.name}-", dir=self._levels[-1]))
+            try:
+                for source in sorted(parent.dir.iterdir()):
+                    if source.name in (_LOG, _OPEN) or _REPORT.fullmatch(source.name):
+                        self._copy(source, temp / source.name)
+                with _errors(self.dir):
+                    os.rename(temp, self.dir)
+            except BaseException:
+                shutil.rmtree(temp, ignore_errors=True)
+                raise
+            return self._open()
 
     def _open(self) -> LogState:
         state = self.state()
