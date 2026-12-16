@@ -99,13 +99,3 @@ def test_a_submitted_handoff_with_a_launch_check_line_is_refused(line):
 
 def test_a_submitted_handoff_may_name_a_brief_review_in_prose():
     parse_submitted(handoff_text() + "Run a Brief review: of the plan before launch.\n")
-
-
-def test_a_submitted_handoff_with_the_read_first_rules_line_is_refused():
-    line = "Before work item 1, read /x/skills/goal/rules.md in full."
-    with pytest.raises(HandoffError, match="only the goal writer writes it"):
-        parse_submitted(handoff_text() + line + "\n")
-
-
-def test_a_submitted_handoff_may_quote_the_read_first_phrase_mid_line():
-    parse_submitted(handoff_text() + 'The goal says "Before work item 1, read the rules".\n')

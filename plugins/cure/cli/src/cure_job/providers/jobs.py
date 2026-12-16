@@ -37,7 +37,7 @@ from ..job_id import make_id, slug_of
 from ..result import Report, render_result
 from ..job import JobRecord
 from ..events import WORK
-from ..kinds import KINDS, SessionKind, refuse_newer_writer
+from ..kinds import KINDS, SessionKind
 from ..kinds import WORK as WORK_KIND
 from ..rules import Check, Op, check
 from ..runner import Continuation, SessionRunner, Stopped
@@ -63,7 +63,7 @@ class JobsProvider:
     def __init__(self, store: JobStore, claude: Claude, clock: Clock, plugin_root: Path = PLUGIN_ROOT,
                  sleep: Callable[[float], None] = time.sleep, monotonic: Callable[[], float] = time.monotonic,
                  config: Config = Config(), kinds: Mapping[str, SessionKind] = KINDS,
-                 projects_root: Path | None = None, version: str | None = None):
+                 projects_root: Path | None = None):
         self.store = store
         # The Claude Code projects directory that holds the session transcripts; without it no tokens are read.
         self.projects_root = projects_root
@@ -71,12 +71,11 @@ class JobsProvider:
         self.config = config
         self.claude = claude
         self.clock = clock
-        self.version = version
         # The wait of ``claim --wait``; a test passes a fake pair so that it never waits.
         self.sleep = sleep
         self.monotonic = monotonic
         self.runner = SessionRunner(store, claude, clock, plugin_root, sleep, monotonic, kinds, config["worktree.root"],
-                                    config["slots.root"], config["slots.count"], config["launch.allow-rules"], version)
+                                    config["slots.root"], config["slots.count"], config["launch.allow-rules"])
 
     def new(self, text: str, slug: str, origin: str | None = None, ticket_summary: str | None = None) -> str:
         """Queue the handoff ``text`` as a new job reporting back to ``origin`` and return the job id.
@@ -184,7 +183,6 @@ class JobsProvider:
         if record.approved:
             return
         text = self.store.read_goal(job_id)
-        refuse_newer_writer(job_id, text, self.version)
         if tier(text) == "Solo" and (record.handoff.delivery or self.config["handoff.delivery"]) == "pr":
             raise JobStateError(f"job {job_id}: goal.md is tier Solo with delivery pr; a job that opens a pull "
                                 "request is Light or Full, so rewrite the goal")

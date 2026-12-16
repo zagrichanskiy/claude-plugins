@@ -12,9 +12,7 @@ import pytest
 from cure_job.actions import Action, actions
 from cure_job.clock import format_local
 from cure_job.claude import SessionStatus
-from cure_job.config import plugin_version
-from cure_job.events import Approved
-from cure_job.goal import PLUGIN_ROOT, digest
+from cure_job.goal import digest
 from cure_job.store import JobStore
 from cure_job.state import LAUNCH_GRACE, State, derive
 from tests.builders import (CHECKED_GOAL, NEEDS_INPUT_RESULT, NOW, handoff_text, make_record, listed,
@@ -335,14 +333,8 @@ def test_done_when_12_list_json_shows_goal_and_approved_for_each_stage(h, tmp_pa
         (False, False), (True, False), (True, True)]
 
 
-CACHE = "/home/u/.claude/plugins/cache/zagrichanskiy/cure"
-OWN = plugin_version(PLUGIN_ROOT)
 RUNNING = "is running; apply its report first"
 UNWRITTEN = "has a run with no line; write its `not completed` line"
-
-
-def written_by(version):
-    return f"Before work item 1, read {CACHE}/{version}/skills/goal/rules.md in full.\n"
 
 
 def queue_job(h, tmp_path, change=None):
@@ -446,41 +438,6 @@ def test_approve_by_auto_passes_a_wiring_goal_without_check_lines_and_refuses_a_
     assert h.run("approve", wiring, "--by", "auto") == 0
     assert h.run("approve", design, "--by", "auto") == 1
     assert "no launch check line for designer, architect" in error_of(capsys)
-
-
-@pytest.mark.parametrize("version, code", [("9999.0.0", 1), (OWN, 0), ("0.0.1", 0), ("main", 0)])
-def test_approve_refuses_a_goal_written_by_a_newer_cure(h, tmp_path, capsys, version, code):
-    job_id = queue_job(h, tmp_path)
-    goal_file(h, job_id).write_text(written_by(version), encoding="utf-8")
-    assert h.run("approve", job_id, "--by", "user") == code
-    if code:
-        assert error_of(capsys).strip() == (f"error: job {job_id}: goal.md was written by cure {version}; "
-                                           f"this cure-job is {OWN}; restart the dispatcher")
-
-
-def test_approve_ignores_a_newer_path_quoted_outside_the_rules_line(h, tmp_path):
-    job_id = queue_job(h, tmp_path)
-    goal_file(h, job_id).write_text(f"goal\n{CACHE}/9999.0.0/skills/goal/rules.md\n", encoding="utf-8")
-    assert h.run("approve", job_id, "--by", "user") == 0
-
-
-def test_launch_refuses_an_approved_goal_that_names_a_newer_cure_before_any_start(h, tmp_path, capsys):
-    job_id = queue_job(h, tmp_path)
-    text = written_by("9999.0.0")
-    goal_file(h, job_id).write_text(text, encoding="utf-8")
-    JobStore(h.root).append_event(job_id, Approved(digest(text.encode()), "user", h.clock()))
-    assert h.run("launch", job_id) == 1
-    assert "was written by cure 9999.0.0" in error_of(capsys)
-    assert h.claude.started == []
-
-
-def test_resume_refuses_a_goal_that_names_a_newer_cure_before_any_resume(h, tmp_path, capsys):
-    job_id, session = needs_input_job(h, tmp_path)
-    h.claude.statuses[session] = SessionStatus.IDLE
-    goal_file(h, job_id).write_text(written_by("9999.0.0"), encoding="utf-8")
-    assert h.run("resume", job_id) == 1
-    assert "was written by cure 9999.0.0" in error_of(capsys)
-    assert h.claude.resumed == []
 
 
 LOST_LINES = "## Settled\nBrief review: d; designer; not completed: no report before the dispatcher restarted\n"

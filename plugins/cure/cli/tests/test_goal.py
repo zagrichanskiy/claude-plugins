@@ -5,8 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from cure_job.goal import (LAUNCH_AGENTS, LAUNCH_LEASE, LaunchCheck, Start, launch_check, missing_paths, newer_writer, open_items,
-                           tier, version_key, writer_version)
+from cure_job.goal import LAUNCH_AGENTS, LAUNCH_LEASE, LaunchCheck, Start, launch_check, missing_paths, open_items, tier
 from tests.builders import NOW
 
 
@@ -60,8 +59,6 @@ def test_open_items_counts_a_non_empty_open_section_after_an_empty_openapi_secti
     assert open_items("# Goal\n\n## OpenAPI\n\n## Open questions\n\n- one\n") == 1
 
 
-CACHE = "/home/u/.claude/plugins/cache/zagrichanskiy/cure"
-RULES_LINE = "Before work item 1, read {root}/{version}/skills/goal/rules.md in full."
 BRIEF = "Brief review: d; {agent}; {rest}\n"
 
 
@@ -109,34 +106,6 @@ def test_a_started_agent_has_a_run_so_it_is_not_missing_and_a_rerun_waits_for_it
     assert check.missing(LAUNCH_AGENTS) == ("architect",)
     assert check.rerun(LAUNCH_AGENTS, NOW) == ("designer",)
     assert started(("designer", NOW)).rerun(LAUNCH_AGENTS, NOW) == ()
-
-
-@pytest.mark.parametrize("text, expected", [
-    (RULES_LINE.format(root=CACHE, version="1.10.0"), "1.10.0"),
-    ("  " + RULES_LINE.format(root="`" + CACHE, version="2.0.1"), "2.0.1"),
-    (RULES_LINE.format(root=CACHE, version="latest"), None),
-    ("no root", None),
-    (f"{CACHE}/9999.0.0/skills/goal/rules.md quoted elsewhere", None),
-    (f"see {CACHE}/9999.0.0/x\n" + RULES_LINE.format(root=CACHE, version="1.2.3"), "1.2.3"),
-])
-def test_writer_version_is_read_only_from_the_read_first_rules_line(text, expected):
-    assert writer_version(text) == expected
-
-
-@pytest.mark.parametrize("text, own, newer", [
-    (RULES_LINE.format(root=CACHE, version="9999.0.0"), "1.2.3", "9999.0.0"),
-    (RULES_LINE.format(root=CACHE, version="1.2.3"), "1.2.3", None),
-    (RULES_LINE.format(root=CACHE, version="1.2.2"), "1.2.3", None),
-    (RULES_LINE.format(root=CACHE, version="9999.0.0"), None, None),
-    (RULES_LINE.format(root=CACHE, version="9999.0.0"), "main", None),
-    (f"{CACHE}/9999.0.0/skills/goal/rules.md", "1.2.3", None),
-])
-def test_newer_writer_names_a_newer_version_only_when_both_versions_read(text, own, newer):
-    assert newer_writer(text, own) == newer
-
-
-def test_version_key_reads_only_dotted_numbers():
-    assert version_key("1.10.2") == (1, 10, 2) and version_key("1.a") is None and version_key(None) is None
 
 
 def test_a_start_after_one_not_completed_line_of_an_older_event_reads_running_with_one_run():

@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
 from . import events
-from .errors import JobStateError, PluginError
-from .goal import RULES, missing_paths, newer_writer, retarget, tier
+from .errors import PluginError
+from .goal import RULES, missing_paths, retarget, tier
 from .job import JobRecord
 from .rules import (Artifact, Guard, after_satisfied, approved_first, finish_launched, finish_no_result, finish_open,
                     goal_exists, kept_session_not_live, no_invalid_job, state_in_start_states)
@@ -57,7 +57,6 @@ class StartContext:
     n: int
     session: str
     inputs: Mapping[str, Path]
-    version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -236,17 +235,9 @@ def settings_arguments(kind: SessionKind, ctx: StartContext, directories: JobDir
     return ["--settings", json.dumps(settings, separators=(",", ":"))]
 
 
-def refuse_newer_writer(job_id: str, text: str, own_version: str | None) -> None:
-    writer = newer_writer(text, own_version)
-    if writer is not None:
-        raise JobStateError(f"job {job_id}: goal.md was written by cure {writer}; this cure-job is {own_version}; "
-                            "restart the dispatcher")
-
-
 def _work_prepare(ctx: StartContext) -> str:
     """Check the plugin files a new run needs, point the goal file at this plugin and return the prompt."""
     job_id = ctx.record.id
-    refuse_newer_writer(job_id, ctx.store.read_goal(job_id), ctx.version)
     rules = ctx.plugin_root / RULES
     if not rules.is_file():
         raise PluginError(f"{ctx.operation} refused: {rules} does not exist; the goal file names it")

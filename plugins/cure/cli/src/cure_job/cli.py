@@ -78,7 +78,7 @@ class Cli:
         self.version = config.plugin_version(plugin_root)
         self.config = config.load(config_path, root, self.version)
         self.jobs = JobsProvider(JobStore(root), claude, clock, plugin_root, sleep, monotonic, self.config, kinds,
-                                projects_root, self.version)
+                                projects_root)
         self._commands = [NewCommand(self), ListCommand(self), NextCommand(self), ApproveCommand(self),
                           LaunchCommand(self), ResumeCommand(self), StartCommand(self), ClaimCommand(self),
                           ReleaseCommand(self), StopCommand(self), CloseCommand(self), OriginCommand(self),
