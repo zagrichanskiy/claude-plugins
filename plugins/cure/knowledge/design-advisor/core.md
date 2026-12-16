@@ -219,6 +219,8 @@ closure. After the Overall assessment, end REVIEW mode with one line: `SATISFIED
 `MUST-FIX` or `SHOULD-CONSIDER` remains — open `NITPICK` or `enhancement` items do not withhold
 it — otherwise `NOT SATISFIED — N MUST-FIX or SHOULD-CONSIDER findings above`.
 
+When the brief carries a `Round:` re-check line, it limits you to your previous findings and the lines their fixes changed. When the brief carries a `Decision log:` line, a row of it is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
+
 #### Job review rounds
 
 Applies when the brief's `Task:` line is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` (a full review under `Roster:`). Every changed file is in your boundary. Read each file's change in the `Diff:` file; open the full file by judgement. The files are the `diff --git` header paths of that file.
@@ -231,8 +233,6 @@ After the checklist coverage tables, add one row per file of the round's change,
 ```
 
 `Read` is `read` (you read the file's change in the `Diff:` file) or `NA: <reason>`, such as a regenerated lock file. `Verdict` is `sound` or the number of your finding on the file. The coverage check of `review-change` reads only the `Read` column.
-
-A `Round:` re-check line limits you to your previous findings and the lines their fixes changed. A row of the brief's Decision log is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
 
 ### DOCUMENT — "write it up"
 

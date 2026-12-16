@@ -108,6 +108,17 @@ def test_the_per_file_task_line_is_scoped_to_briefs_without_a_round_line():
     assert sentence.startswith("When `Roster:` is present and the brief has no `Round:` line, ")
 
 
+@pytest.mark.parametrize("sentence", [
+    "When the brief carries a `Round:` re-check line, it limits you to your previous findings and the lines their fixes changed.",
+    "When the brief carries a `Decision log:` line, ",
+])
+def test_core_keys_the_recheck_and_decision_log_sentences_on_their_brief_line_outside_the_rounds_section(sentence):
+    core = " ".join((PLUGIN_ROOT / "knowledge/design-advisor/core.md").read_text(encoding="utf-8").split())
+    review = core.split("### REVIEW", 1)[1].split("### DOCUMENT", 1)[0]
+    assert sentence in review
+    assert sentence not in " ".join(core_rounds_section().split())
+
+
 @pytest.mark.parametrize("name", ["agents/designer.md", "agents/architect.md"])
 def test_designer_and_architect_point_to_core_for_the_job_review_rounds(name):
     text = read(name)
