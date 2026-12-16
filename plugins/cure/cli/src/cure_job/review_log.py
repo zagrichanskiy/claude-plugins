@@ -230,6 +230,8 @@ class ReviewLog:
         if self.key.branch is None or parent.key.repo != self.key.repo:
             raise ReviewLogError(f"{self.key}: a fork creates a branch log of the parent's repository")
         with self._locked():
+            if parent.state() is None:
+                raise ReviewLogError(f"{parent.key}: the parent has no review log and cannot be forked")
             parent._writable()
             with _errors(parent.dir / _LOG), open(parent.dir / _LOG, "rb") as reader:
                 events = reader.read()

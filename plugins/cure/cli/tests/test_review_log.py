@@ -524,14 +524,14 @@ def test_a_fork_onto_an_unrelated_existing_log_is_refused(parent, part):
     assert part.state().limit == 1
 
 
-def test_a_fork_of_a_missing_pull_request_parent_says_to_run_adopt_first(root, part):
-    with pytest.raises(ReviewLogError, match="run adopt first"):
+def test_a_fork_of_a_missing_pull_request_parent_says_the_parent_cannot_be_forked(root, part):
+    with pytest.raises(ReviewLogError, match=f"^{REPO} pr-8: the parent has no review log and cannot be forked$"):
         part.fork(ReviewLog(root, LogKey(REPO, pr=8)))
     assert not part.dir.exists()
 
 
-def test_a_fork_of_a_missing_branch_parent_says_to_run_init_first(root, part):
-    with pytest.raises(ReviewLogError, match="run init first"):
+def test_a_fork_of_a_missing_branch_parent_says_the_parent_cannot_be_forked(root, part):
+    with pytest.raises(ReviewLogError, match=f"^{REPO} branch-nope: the parent has no review log and cannot be forked$"):
         part.fork(ReviewLog(root, LogKey(REPO, branch="nope")))
     assert not part.dir.exists()
 
@@ -605,7 +605,9 @@ def test_fork_from_a_branch_through_the_command_line_and_a_repeat_print_the_same
 
 def test_fork_through_the_command_line_exits_one_for_a_missing_parent(h, capsys):
     assert h.run("review-log", "fork", "--repo", REPO, "--from-pr", "7", "--branch", "part/one") == 1
-    assert "run adopt first" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "the parent has no review log and cannot be forked" in err
+    assert "init" not in err and "adopt" not in err
 
 
 def test_fork_through_the_command_line_exits_one_for_a_closed_parent(h, capsys):
