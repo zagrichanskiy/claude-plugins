@@ -16,7 +16,7 @@ Each stacked branch is created from the previous part with the commit of its scr
 ## Publish
 
 The session runs the `publish` operation. Order: push `<branch>`, then each stacked branch, then the pull requests in the same order. Each `git push` is its own Bash call, starting with `git -C <repo> push -u origin <name>`.
-Only here, a branch already pushed is pushed again after an amend or a squash with `--force-with-lease`; a job never does (`skills/goal/git.md`).
+Only here, a branch already pushed is pushed again after an amend or a squash with `--force-with-lease`; a job session never does: its launch set denies every `--force` form, a lease included (`skills/goal/git.md`).
 
 | Branch | Pull request |
 |---|---|

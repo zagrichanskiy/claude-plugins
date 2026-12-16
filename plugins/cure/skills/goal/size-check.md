@@ -14,9 +14,8 @@ work first.
 - The PR diff is the insertions plus deletions of `git diff --shortstat <base-ref>...<branch>`,
   committed refs only. `<base-ref>` is the local `<base>` when `<base>` is a predecessor's branch or
   Settled says "Base: the PR branch of split part 1"; else `origin/<base>` when it exists; else the
-  local `<base>`. After the `--onto` rebase of work item 1's rules it is `origin/<default branch>`. Record the PR diff in the PR's review
-  log (`review-policy.md`).
-- When any repository's diff passes `split.factor` × its estimate (only a retrospective row; it does not decide the split): add a `Wn` row (why the diff
+  local `<base>`. After the `--onto` rebase of work item 1's rules it is `origin/<default branch>`. Record the PR diff in the ledger.
+- When any repository's diff passes `split.factor` × its estimate, or its changed files pass M (only a retrospective row and the PR body; it does not decide the split): add a `Wn` row (why the diff
   grew) and a proposal (the fix to the rule or skill) to the job's retrospective file. State the
   reason in the PR body too. The retrospective work item completes that file.
 - Call `cure:split` for each repository whose PR diff passes the cap, one call per repository, when
@@ -24,12 +23,9 @@ work first.
   passes the cap (`split.limit`: the Settled line "Split cap", else
   `<plugin-root>/bin/cure-job config get split.limit`). Otherwise the `Wn` row names the unmet
   condition, the retrospective is written and the job delivers its single branch.
-- Compute R = PR diff − cap. When R exceeds the job's own diff (insertions plus deletions of
-  `git diff --shortstat <base commit>..HEAD`; for a branch that took `update-branch`, of `git log
-  --first-parent --no-merges --numstat <base commit>..HEAD`, since the merge brings in the base's lines), skip `cure:split`, add a `Wn` row naming this
-  reason and deliver the single branch.
+- Compute R = PR diff − cap. A PR diff over the cap always runs `cure:split`, whatever the job's own diff.
 - The call passes the repository, the branch, the base ref, the base commit item 1 recorded, the
-  estimate, the delivery, the cap, R and the job's work items (each with files and tests).
+  estimate, the delivery, the cap, R, the part tickets earlier calls of this job created (part number and id) and the job's work items (each with files and tests).
   `cure:split` cuts the PR diff into as many parts as the cap needs. Record the tip of `<branch>`
   before the call.
 - `pr`: the push and the pull requests are those of `cure:split`. When it stops before it pushes

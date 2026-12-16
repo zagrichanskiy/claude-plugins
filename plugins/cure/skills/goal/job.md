@@ -44,7 +44,7 @@ in this mode.
   or drop these lines to save characters.
 - Copy the handoff's Settled line "Base: the PR branch of split part 1" into the goal's Settled verbatim. `rules.md` keys the base check on it.
 - Write `Components:` (path globs of the ticket's components, tests included, and the repository's version and lock files the work must touch) and `Threat model:` (the attacker and trust boundaries of those components on the base) into Settled.
-- Find each repository's log by `gh pr list --head <branch> --state open --json number`, else `branch-<branch>/`. When the log has `rounds-used` >= `limit` and the handoff holds no `Review rounds:` Decision absent from the log's `decisions:`, write no goal and return `review budget spent: PR #<n>; open: <ids>` (`review-policy.md`). With several repositories, write no goal only when every PR is at its limit.
+- Find each repository's PR by `gh pr list --head <branch> --state open --json number`, else key its log by branch. When the budget gate of `review-policy.md` "Review log" refuses the job, write no goal and return `review budget spent: PR #<n>; open: <ids>`. With several repositories, write no goal only when it refuses every PR.
 - A handoff with `device: bench` declares bench use. The goal must carry the short-hold claim and
   release (below).
 

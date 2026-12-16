@@ -7,8 +7,9 @@ re-run. A change past the split cap is split at the size check into stacked part
 Size never stops or fails a job.
 
 - Count changed lines per repository: insertions plus deletions of `git diff --shortstat <base commit>`
-  (work item 1's record; for a branch that took `update-branch`, of `git log --first-parent --no-merges
-  --numstat <base commit>..HEAD`), plus the lines of untracked files
+  (work item 1's record; for a branch that took `update-branch`, the sum over its segments of the net
+  `git diff --numstat <segment start> <segment end>`: a segment runs from the base commit or a merge
+  commit to the next merge's first parent, or to `HEAD`), plus the lines of untracked files
   (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`), excluding the paths of the
   dirty-tree baseline. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
 - In a Light or Full goal, record the cap in Settled at draft time: read
@@ -31,7 +32,7 @@ Size never stops or fails a job.
   item. It measures the diff as above and prints the count.
 - The cut line divides a change into a delivered part and a rest. The goal writer plans it. Under
   `delivery: pr`, it rewords the ticket to the delivered part and opens a new ticket for the rest.
-  With no usable tracker it applies no cut. Each ticket has one PR per repository, and the PR does
+  With no usable tracker it applies no cut. Each ticket has one PR per repository per part, and the PR does
   not reference the split.
 - To size a goal from earlier ones, run `<plugin-root>/bin/cure-job stats --repo <repository
   directory name>` (the basename of the goal's first repository; median turns, tokens and lines per

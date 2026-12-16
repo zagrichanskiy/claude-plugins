@@ -1,0 +1,301 @@
+from __future__ import annotations
+
+import json
+import os
+import stat
+
+import pytest
+
+from cure_job.errors import ReviewLogError
+from cure_job.review_log import LogKey, ReviewLog
+from tests.builders import NOW
+from tests.fakes import FakeClock
+from tests.test_cli import Harness
+
+REPO = "acme/video-core"
+A, B, C, D = "aaaaaaa", "bbbbbbb", "ccccccc", "ddddddd"
+JOB = "260101-0000-x"
+
+
+@pytest.fixture
+def h(root):
+    return Harness(root)
+
+
+@pytest.fixture
+def log(root):
+    return ReviewLog(root, LogKey(REPO, pr=7), FakeClock(NOW))
+
+
+def report(tmp_path, name="rep.md", text="findings"):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def events(log):
+    return [json.loads(line) for line in (log.dir / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def status(h, *selector, flags=()):
+    h.lines.clear()
+    code = h.run("review-log", "status", "--repo", REPO, *selector, "--json", *flags)
+    return code, json.loads(h.lines[0])
+
+
+def test_init_creates_the_log_under_the_state_root_with_format_1(log, root):
+    log.init(2)
+    assert log.dir == root / "reviews" / "acme" / "video-core" / "pr-7"
+    assert events(log)[0]["event"] == "init" and events(log)[0]["format"] == 1 and events(log)[0]["limit"] == 2
+
+
+def test_init_caps_the_limit_at_three(log):
+    assert log.init(9).limit == 3
+
+
+def test_init_of_an_existing_log_keeps_its_first_limit(log):
+    log.init(2)
+    assert log.init(3).limit == 2
+    assert len(events(log)) == 1
+
+
+def test_a_branch_log_directory_percent_encodes_the_branch(root):
+    assert ReviewLog(root, LogKey(REPO, branch="feat/x y")).dir.name == "branch-feat%2Fx%20y"
+
+
+def test_directories_are_private_and_files_are_owner_only(log, tmp_path):
+    log.init(2)
+    log.record_round(JOB, A, B, {"reviewer": report(tmp_path)})
+    for directory in (log.dir, log.dir.parent, log.dir.parent.parent):
+        assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+    for name in ("log.jsonl", "r1-reviewer.md"):
+        assert stat.S_IMODE((log.dir / name).stat().st_mode) == 0o600
+
+
+def test_a_round_is_numbered_and_its_reports_are_copied(log, tmp_path):
+    log.init(3)
+    assert log.record_round(JOB, A, B, {"reviewer": report(tmp_path, text="one"), "qa": report(tmp_path, "q.md")}) == 1
+    assert log.record_round(JOB, B, C, {}) == 2
+    assert (log.dir / "r1-reviewer.md").read_text(encoding="utf-8") == "one"
+    assert (log.dir / "r1-qa.md").exists()
+    assert log.state().rounds_used == 2
+
+
+def test_a_repeat_of_the_same_job_base_and_through_adds_nothing(log):
+    log.init(3)
+    assert log.record_round(JOB, A, B, {}) == log.record_round(JOB, A, B, {}) == 1
+    assert len(events(log)) == 2
+
+
+def test_a_round_after_the_budget_is_spent_is_refused(log):
+    log.init(1)
+    log.record_round(JOB, A, B, {})
+    with pytest.raises(ReviewLogError, match="review budget spent"):
+        log.record_round(JOB, B, C, {})
+    assert log.state().rounds_used == 1
+
+
+def test_a_repeat_of_the_last_round_is_accepted_when_the_budget_is_spent(log):
+    log.init(1)
+    log.record_round(JOB, A, B, {})
+    assert log.record_round(JOB, A, B, {}) == 1
+
+
+def test_a_round_with_a_malformed_commit_or_agent_is_refused(log, tmp_path):
+    log.init(3)
+    with pytest.raises(ReviewLogError, match="invalid commit"):
+        log.record_round(JOB, "XYZ", B, {})
+    with pytest.raises(ReviewLogError, match="invalid agent"):
+        log.record_round(JOB, A, B, {"../x": report(tmp_path)})
+
+
+def test_a_write_without_init_is_refused(log):
+    with pytest.raises(ReviewLogError, match="run init first"):
+        log.record_round(JOB, A, B, {})
+
+
+def test_pushed_marks_the_round_through_the_commit_and_every_earlier_round(log):
+    log.init(3)
+    for base, through in ((A, B), (B, C), (C, D)):
+        log.record_round(JOB, base, through, {})
+    log.mark_pushed(C)
+    state = log.state()
+    assert (state.pushed, state.last_pushed_through, state.last_through) == (2, C, D)
+
+
+def test_pushed_of_an_unknown_through_is_an_error(log):
+    log.init(3)
+    log.record_round(JOB, A, B, {})
+    with pytest.raises(ReviewLogError, match="no round through"):
+        log.mark_pushed(D)
+
+
+def test_a_repeated_pushed_appends_nothing(log):
+    log.init(3)
+    log.record_round(JOB, A, B, {})
+    log.mark_pushed(B)
+    log.mark_pushed(B)
+    assert [e["event"] for e in events(log)].count("pushed") == 1
+
+
+def test_decide_numbers_rows_and_an_identical_row_returns_the_same_id(log):
+    log.init(2)
+    assert log.decide("ctx", "one") == "D1"
+    assert log.decide("ctx", "two") == "D2"
+    assert log.decide("ctx", "one") == "D1"
+    assert len(log.state().decisions) == 2
+
+
+def test_decide_supersedes_an_existing_row_only(log):
+    log.init(2)
+    log.decide("ctx", "one")
+    assert log.decide("ctx", "two", "D1") == "D2"
+    with pytest.raises(ReviewLogError, match="no decision row D9"):
+        log.decide("ctx", "three", "D9")
+
+
+def test_decide_refuses_an_empty_or_multi_line_text(log):
+    log.init(2)
+    for context, decision in (("", "x"), ("x", "a\nb")):
+        with pytest.raises(ReviewLogError):
+            log.decide(context, decision)
+
+
+def test_a_grant_raises_the_limit_once_per_distinct_source(log):
+    log.init(2)
+    assert log.grant(1, "user: more") is True
+    assert log.grant(1, "user: more") is False
+    assert log.state().limit == 3
+    assert log.grant(1, "user: again") is True
+    assert log.state().limit == 4
+
+
+def test_a_grant_lets_a_spent_log_take_another_round(log):
+    log.init(1)
+    log.record_round(JOB, A, B, {})
+    log.grant(1, "q")
+    assert log.record_round(JOB, B, C, {}) == 2
+
+
+def test_open_findings_stores_the_file_and_the_round_it_followed(log, tmp_path):
+    log.init(2)
+    log.record_round(JOB, A, B, {})
+    assert log.record_open_findings(report(tmp_path, text="left")) == log.dir / "open-findings.md"
+    assert (log.dir / "open-findings.md").read_text(encoding="utf-8") == "left"
+    assert log.state().open_findings_after == 1
+
+
+def test_attach_pr_moves_a_branch_log_to_the_pull_request_key(root, tmp_path):
+    branch = ReviewLog(root, LogKey(REPO, branch="feat/x"))
+    branch.init(2)
+    branch.record_round(JOB, A, B, {"reviewer": report(tmp_path)})
+    target = branch.attach_pr(9)
+    assert target.dir.name == "pr-9" and not branch.dir.exists()
+    assert target.state().rounds_used == 1 and (target.dir / "r1-reviewer.md").exists()
+
+
+def test_a_repeated_attach_pr_is_a_no_op(root):
+    branch = ReviewLog(root, LogKey(REPO, branch="feat/x"))
+    branch.init(2)
+    first = branch.attach_pr(9)
+    assert branch.attach_pr(9).dir == first.dir and first.state().rounds_used == 0
+
+
+def test_attach_pr_onto_an_existing_pull_request_log_is_refused(root):
+    branch = ReviewLog(root, LogKey(REPO, branch="feat/x"))
+    branch.init(2)
+    ReviewLog(root, LogKey(REPO, pr=9)).init(2)
+    with pytest.raises(ReviewLogError, match="exists already"):
+        branch.attach_pr(9)
+    assert branch.dir.exists()
+
+
+def test_a_closed_log_refuses_every_later_write(log, tmp_path):
+    log.init(2)
+    log.close()
+    log.close()
+    for write in (lambda: log.record_round(JOB, A, B, {}), lambda: log.decide("c", "d"),
+                  lambda: log.grant(1, "s"), lambda: log.record_open_findings(report(tmp_path)),
+                  lambda: log.mark_pushed(B)):
+        with pytest.raises(ReviewLogError, match="closed"):
+            write()
+    assert [e["event"] for e in events(log)].count("closed") == 1
+
+
+@pytest.mark.parametrize("line, message", [
+    ('{"event":"init","format":2,"limit":2}', "invalid review log event"),
+    ('{"event":"init","format":1,"limit":2}\n{"event":"bogus"}', "unknown event"),
+    ('{"event":"round","k":1}', "invalid review log event"),
+])
+def test_an_unknown_event_or_format_is_an_error(log, line, message):
+    log.dir.mkdir(parents=True)
+    (log.dir / "log.jsonl").write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(Exception, match=message):
+        log.state()
+
+
+def test_state_of_an_absent_log_is_none(log):
+    assert log.state() is None
+
+
+@pytest.mark.parametrize("repo, pr, branch", [("noslash", 1, None), (REPO, None, None), (REPO, 1, "b"), (REPO, 0, None)])
+def test_a_key_must_name_one_repository_and_one_pull_request_or_branch(repo, pr, branch):
+    with pytest.raises(ReviewLogError):
+        LogKey(repo, pr, branch)
+
+
+def test_status_of_an_absent_log_is_open_unless_the_pull_request_is_expected_to_have_one(h):
+    code, data = status(h, "--pr", "7")
+    assert (code, data["state"], data["rounds_used"], data["limit"]) == (0, "absent", 0, None)
+    code, data = status(h, "--pr", "7", flags=("--expect-existing",))
+    assert (code, data["state"], data["spent"]) == (4, "missing", True)
+
+
+def test_status_exit_codes_follow_open_spent_and_closed(h, tmp_path):
+    assert h.run("review-log", "init", "--repo", REPO, "--pr", "7", "--limit", "1") == 0
+    assert status(h, "--pr", "7")[0] == 0
+    assert h.run("review-log", "round", "--repo", REPO, "--pr", "7", "--job", JOB, "--base", A, "--through", B) == 0
+    code, data = status(h, "--pr", "7")
+    assert (code, data["state"], data["spent"]) == (3, "spent", True)
+    assert h.run("review-log", "close", "--repo", REPO, "--pr", "7") == 0
+    assert status(h, "--pr", "7")[0] == 5
+
+
+def test_status_json_carries_every_key_and_the_decisions(h, tmp_path):
+    h.run("review-log", "init", "--repo", REPO, "--pr", "7", "--limit", "3")
+    h.run("review-log", "round", "--repo", REPO, "--pr", "7", "--job", JOB, "--base", A, "--through", B)
+    h.run("review-log", "pushed", "--repo", REPO, "--pr", "7", "--through", B)
+    h.lines.clear()
+    assert h.run("review-log", "decide", "--repo", REPO, "--pr", "7", "--context", "c", "--decision", "d") == 0
+    assert h.lines == ["D1"]
+    h.run("review-log", "open-findings", "--repo", REPO, "--pr", "7", "--file", str(report(tmp_path)))
+    code, data = status(h, "--pr", "7")
+    assert set(data) == {"key", "state", "limit", "rounds_used", "spent", "last_through", "last_pushed_through",
+                         "open_findings", "open_findings_after_round", "dir", "decisions"}
+    assert (data["last_through"], data["last_pushed_through"], data["open_findings_after_round"]) == (B, B, 1)
+    assert data["decisions"] == [{"id": "D1", "context": "c", "decision": "d", "supersedes": None}]
+    assert data["open_findings"].endswith("open-findings.md") and data["dir"].endswith("pr-7")
+
+
+def test_a_refused_round_through_the_command_line_exits_one(h, capsys):
+    h.run("review-log", "init", "--repo", REPO, "--branch", "b", "--limit", "1")
+    args = ("review-log", "round", "--repo", REPO, "--branch", "b", "--job", JOB, "--base", A)
+    assert h.run(*args, "--through", B) == 0
+    assert h.run(*args, "--through", C) == 1
+    assert "review budget spent" in capsys.readouterr().err
+
+
+def test_attach_pr_through_the_command_line_prints_the_new_directory(h):
+    h.run("review-log", "init", "--repo", REPO, "--branch", "b", "--limit", "2")
+    h.lines.clear()
+    assert h.run("review-log", "attach-pr", "--repo", REPO, "--branch", "b", "--pr", "4") == 0
+    assert h.lines[0].endswith("pr-4")
+    assert status(h, "--pr", "4")[1]["state"] == "open"
+
+
+def test_the_log_file_is_append_only(log):
+    log.init(3)
+    before = (log.dir / "log.jsonl").read_bytes()
+    log.record_round(JOB, A, B, {})
+    assert (log.dir / "log.jsonl").read_bytes().startswith(before)
+    assert os.stat(log.dir / "log.jsonl").st_size > len(before)

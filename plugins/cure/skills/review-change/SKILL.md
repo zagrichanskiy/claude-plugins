@@ -14,7 +14,7 @@ what to open.
 State in one line before dispatching: the base, the branches or pull requests, the repositories, the
 token budget, and whether the target is a **C++ change**. Resolve it with
 `git diff --stat <base>...HEAD`, `gh pr view`, `gh pr diff`. Never substitute a local `git diff` for
-an unchecked-out pull request. Every agent inherits this boundary. A caller's `Target: <range>` is the boundary; step 1a never widens it. For a range target the diff is `git log -p --first-parent --no-merges <range>` and the stat `git log --first-parent --no-merges --numstat <range>`; with uncommitted work the diff adds `git diff HEAD` and the untracked files, and the stat adds `git diff --numstat HEAD`.
+an unchecked-out pull request. Every agent inherits this boundary. A caller's `Target: <range>` is the boundary; step 1a never widens it. For a range target the caller passes a `Diff:` file: it is the change under review, and the agents never run `git diff <range>`. The stat is `git log --first-parent --no-merges --numstat <range>`, plus `git diff --numstat HEAD` for uncommitted work.
 
 - A C++ change has at least one *Changed C++ file*, as `${CLAUDE_PLUGIN_ROOT}/agents/collector.md`
   *Gating signals* defines it. It runs step 3a; any other change runs step 3.
@@ -23,7 +23,7 @@ an unchecked-out pull request. Every agent inherits this boundary. A caller's `T
   agent's per-leg usage (step 5) nears it with findings open, stop the agent, take what it returned,
   and say so in the close-out.
 - Find earlier review reports of the same target (under `.notes/`, a published report the user
-  names, an earlier digest, and the directory of the caller's `Decision log:` path (`r<k>-*.md`)). Record each and the commits since. Do not pass their findings to the
+  names, an earlier digest, and the caller's `Report dir:` (`r<k>-*.md`)). Record each and the commits since. Do not pass their findings to the
   agents; step 4 uses them.
 - For a C++ change, read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/cpp-change.md` §Registration check
   before dispatching anything.
@@ -37,7 +37,7 @@ agent over the threshold forces the full pipeline from step 2.
 
 ## 2. Collect once
 
-Dispatch `collector` with the target (for a range target: `Target: <range>; the change is `git log -p --first-parent --no-merges <range>` then the working tree, file <diff path>; never `git diff <range>``) and a digest path (default `.notes/<slug>-digest.md` at the
+Dispatch `collector` with the target (for a range target: `Target: <range>` and the caller's `Diff:` file as the change) and a digest path (default `.notes/<slug>-digest.md` at the
 repository root, per the `note` skill). Wait for it.
 
 Run it once per target. Re-run it only when the target changes materially, and say the digest is
@@ -45,7 +45,7 @@ stale. Skip it for a handful of files in one repository, never for a C++ change.
 
 ## 3. Judge in parallel
 
-For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in round 1; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. Otherwise dispatch the agents the
+For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in a full review; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. Otherwise dispatch the agents the
 change warrants, in one message so they run concurrently:
 
 | Agent | Dispatch it when |
@@ -55,7 +55,7 @@ change warrants, in one message so they run concurrently:
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
-| `reference-check` | Always in round 1; in a re-check round while it has an open finding. Started with the Agent tool as `cure:reference-check`, with the brief path, only when the caller has not run it. A report whose `Reference check:` line says `not run: no web tool` is complete: merge it as one line, never start the check again for it, and form no question and no `departure:` item. |
+| `reference-check` | Always in a full review; in a re-check round while it has an open finding. Started with the Agent tool as `cure:reference-check`, with the brief path, only when the caller has not run it. A report whose `Reference check:` line says `not run: no web tool` is complete: merge it as one line, never start the check again for it, and form no question and no `departure:` item. |
 | The prose reviewer | The caller names one (a goal's Tools section). A caller that states none skips the lookup. A caller that states nothing falls back to the repository's `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) or its `.claude/`, if one names it. |
 
 Give each agent this brief and nothing that constrains its reading. `reviewer`, `security-expert`,
@@ -63,7 +63,8 @@ Give each agent this brief and nothing that constrains its reading. `reviewer`, 
 distinctly:
 
 ```
-Target: <the boundary from step 1; for a range target: `<range>; the change is `git log -p --first-parent --no-merges <range>` then the working tree, file <diff path>; never `git diff <range>``>
+Target: <the boundary from step 1; for a range target: the range>
+Diff: <for a range target, the caller's Diff file; the change is that file. Omit otherwise>
 Digest: <path> — read it first; it is a map, not evidence. Cite the source for every finding.
 Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yourself; do not return it in full to the caller.
 Token budget: <the figure from step 1>
@@ -71,7 +72,7 @@ Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the
 Proposals: <the caller's Proposals, the author's plan; raise one that departs from standard practice. Omit when none>
 Reference: <the caller's Reference block: the pattern per artifact kind, or `None:`; judge against it, not against the Proposals. Omit when none>
 Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
-Decision log: <the caller's review log path; a row is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row. Omit when none>
+Decision log: <the caller's decision rows file; a row is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row. Omit when none>
 Threat model: <the caller's Settled line; a finding beyond it is marked `beyond boundary` and ranked NITPICK. Omit when none>
 Round: <the caller's Round line, word for word. Omit when the caller's brief has none>
 Previous: <in a re-check round, the agent's own report of the last round>
@@ -86,7 +87,7 @@ Task: REVIEW. Decide for yourself which files to open.
   `.notes/<slug>-r<N>.diff`: `gh pr diff <number>` for a pull request not checked out; for a
   checkout with uncommitted changes `git diff --merge-base <base>` plus `git diff --no-index /dev/null <file>` for
   each untracked file; otherwise `git diff <base>...HEAD`; `<base>` is the base step 1 fixed; with a
-  caller's `Target:` range, the policy's range),
+  caller's `Target:` range, the caller's `Diff:` file),
   `Outcome:` (what the caller states the change is for), `Decisions:`
   (only what the caller states as the user's decisions, with their source; omit when none),
   `Round:` when the caller gives one and `Previous:` (the saved report of the earlier round) in a

@@ -9,16 +9,16 @@ ticket is Light or Full.
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, `reference-check` (the orchestrator starts it with the `Agent` tool) in round 1, retrospective. |
-| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md` and `designer` required (the orchestrator runs `reference-check` in round 1 and passes its report), `verifier`, retrospective. |
+| Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, `reference-check` (the orchestrator starts it with the `Agent` tool) in a full review, retrospective. |
+| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md` and `designer` required (the orchestrator runs `reference-check` in a full review and passes its report), `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
 - Light has N review rounds (N: `review-policy.md`) and no live-verification gate. A repository's
   `CLAUDE.md` may set a higher count; it replaces `reviews.Light` before the min (`review-policy.md`).
 - Read N once: `<plugin-root>/bin/cure-job config get reviews.<tier>`. Write N = min(`reviews.<tier>`, or the higher
-  Light count of the repository's `CLAUDE.md`, 3) into the goal; it is the `limit:` of a new review log.
-  Bounds: Solo 0 (default 0), Light at least 1 (default 2), Full at least 2 (default 3). The CLI
-  rejects other values. Never copy a cap from a handoff or a design source. In a direct run the user's
+  Light count of the repository's `CLAUDE.md`, 3) into the goal; it is the `--limit` of a new review log.
+  Bounds of `reviews.<tier>`: Solo 0 (default 0), Light 1 to 3 (default 2), Full 2 to 3 (default 3). The CLI
+  rejects other values; the min caps a `CLAUDE.md` count at 3. Never copy a cap from a handoff or a design source. In a direct run the user's
   own statement may set it.
 - A review round is one reviewer pass, as `rules.md` "Light and Full" defines. A work item with a
   fresh-reader check adds its passes, as `fresh-reader.md` defines.

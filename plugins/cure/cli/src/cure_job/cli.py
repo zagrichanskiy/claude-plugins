@@ -41,6 +41,7 @@ from .commands.release import ReleaseCommand
 from .commands.remove_sessions import RemoveSessionsCommand
 from .commands.reference_brief import ReferenceBriefCommand
 from .commands.reported import ReportedCommand
+from .commands.review_log import ReviewLogCommand
 from .commands.requested import RequestedCommand
 from .commands.resume import ResumeCommand
 from .commands.start import StartCommand
@@ -83,7 +84,7 @@ class Cli:
                           FinishCommand(self), EndCommand(self), AskCommand(self), AnsweredCommand(self),
                           AwaitAnswerCommand(self), ReportedCommand(self), RequestedCommand(self),
                           RemoveSessionsCommand(self), PruneCommand(self), StatsCommand(self), ConfigCommand(self),
-                          ReferenceBriefCommand(self)]
+                          ReferenceBriefCommand(self), ReviewLogCommand(self)]
         self._parser = self._build_parser()
 
     def origin(self) -> str | None:
