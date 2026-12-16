@@ -104,8 +104,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Asking: a question with options is settled by the job: its recommended option; when options
   differ in what they delete or overwrite, the one that deletes and overwrites nothing, even against
   the recommendation. Record it in the ledger (Solo: the
-  transcript) as `(recommended)`, list it in the final message, and ask no one. A `departure:` item
-  is settled the same way, its option is applied to the work, and it goes into the briefs of the round's reviewers under Proposals. Only a blocker is
+  transcript) as `(recommended)`, list it in the final message, and ask no one. Only a blocker is
   asked. A blocker is a question no option the job or the dispatcher may take lets go on: a
   permission no loaded rule grants (an auto-mode denial or no verdict), a settings or `config.json`
   edit, a login or credential, a device, a missing tool, an untrusted launch directory, a
@@ -144,18 +143,6 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   in auto mode. Take the `needs-input:` exit with the question `auto-mode denied: <command>; allow
   rule: Bash(<rule>)`, naming the narrowest rule that passes it, so the resumed run loads the rule
   the user adds. Never route the work through a copy, a patch or a shell write.
-- New tooling: a new file (absent at the base commit) that is a script, a CI workflow, or a build,
-  deploy or tool configuration file, above 40 lines, and that no line of the goal's Reference or
-  Decisions names a reference for it, is a `departure:`. Product source, tests and documents are out. The
-  orchestrator checks after every writing agent, the Solo session before each commit, over
-  `git diff --name-only --diff-filter=A <base commit>` and the untracked files, with `wc -l`. Settle
-  it as "Asking" states: `departure: <path> is a new <script | CI workflow | configuration file> of <N>
-  lines, and the goal names no reference for it. The usual way: <tool, action or pattern, with its
-  URL, or "none found in <where>">. Options: (1) replace it with the usual way; (2) keep it, with the
-  reason the usual way does not fit. Recommendation: <1|2>.` The threshold is 40 because, in the repository that ships
-  this plugin, every configuration file was added at 27 lines or fewer and its stand-alone scripts
-  at 51, 172, 181 and 185.
-
 ## Light and Full
 
 - The main session orchestrates: it dispatches agents, keeps the ledger, checks completeness. It reads
@@ -216,10 +203,12 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
 - Review round: one reviewer pass, the same unit for every tier. N is the review log's
   `limit` (`review-policy.md`); round numbers continue from `rounds_used`. The first round of a PR is a
-  full review of its whole change (`review-policy.md` "Roster"). Every round dispatches `designer` beside the tier's reviewer, over
-  every changed file, tests and CI workflow files included; the orchestrator runs
-  `review-change` with `--with designer` and the `Roster:` line of `review-policy.md`; in a round
-  with a `Round:` line the orchestrator also passes the agents of "Roster" rounds 2..N as the list. A reviewer is satisfied when none of its `MUST-FIX` or
+  full review of its whole change (`review-policy.md` "Roster"). Every round dispatches `designer` and
+  `architect` beside the tier's reviewer: round 1 over every file of the round's change, tests, CI
+  workflows, manifests, scripts and documents included; later rounds as the `Round:` line limits. The
+  orchestrator runs `review-change` with `--with designer --with architect` and the `Roster:` line of
+  `review-policy.md`; in a round with a `Round:` line the orchestrator also passes the agents of "Roster"
+  rounds 2..N as the list. A reviewer is satisfied when none of its `MUST-FIX` or
   `SHOULD-CONSIDER` findings is open; `NITPICK` and `enhancement` never hold a round open. `SHOULD-CONSIDER` is a defect with a bounded cost, fixed like `MUST-FIX`; its name does not make it optional. Rounds 2..N, the fresh reader included, re-check
   only the previous round's fixes and findings. A new finding is one that is neither a finding of
   the previous round nor on a line that round's fixes changed. It is raised only when it is a
@@ -237,40 +226,16 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   Every `NITPICK` and `enhancement` is fixed with the round's fixes, except a finding marked
   `beyond boundary` (`review-policy.md` "Boundary"). Those of the last round are
   fixed in one fix pass that `qa` and lint verify, with no further round.
-- Brief constraints: every author, fix and review brief except the fresh reader's and
-  `reference-check`'s lists the Decisions, the Settled facts, the review log rows (`review-policy.md`) and the earlier
-  decisions that bind the change as requirements, the Reference block as the yardstick, and the Proposals as the plan,
-  labelled. A reviewer never raises a Decision
-  or a Settled fact and raises a Proposal that departs from standard practice. A block the goal lacks
-  is omitted.
-- Proposal-blind review: a full review of Light and Full runs `reference-check` beside the tier's
-  reviewer. The orchestrator runs it itself; `review-change` runs it only when its
-  caller has not. The orchestrator writes the change as the round reviews it to
-  `.notes/<slug>-r<N>.diff`: `git diff <base commit>` of the working tree, then `git diff --no-index
-  /dev/null <file>` for each untracked file; with a `Target:` range, the file is the range of
-  `review-policy.md` "Rounds across jobs". It writes the brief to `.notes/<slug>-r<N>-brief.md`:
-  `Target:`, `Diff:`, `Outcome:` (the goal's title), `Decisions:` (the goal's block; do not raise
-  them), in a re-check round the `Round:` line and `Previous:` (the path of the agent's own earlier
-  report), and `Task: REVIEW. What would the standard solution be, from sources you open, and how
-  does this differ?`. It holds no Proposals, Reference, Settled, ledger or other report. It starts
-  subagent `cure:reference-check` with the `Agent` tool, prompt `Brief: <path>. Read it and the diff
-  file it names. Task: REVIEW, as the brief states it.`, and waits for its report (the call's result, or the
-  completion notification when the call returns only a start). Never as a forked skill: other subagents that Claude starts with the Agent tool can
-  still call `WebFetch` themselves (sub-agents page); observed on cure 0.94.0, 2026-12-13, the check
-  run as a forked skill held only Read, Grep and Glob. It saves the report as
-  `.notes/<slug>-r<N>-reference-report.md`; that is the report, and it joins the round and is recorded with
-  `review-log round --report reference-check=<path>`. A report
-  whose `Reference check:` line says `not run: no web tool` is complete: record it in the ledger and
-  the final message, never start the check again for it, form no question and no `departure:`
-  item, and add a `Wn` row to the retrospective. It passes that path to `review-change` and
-  states in the call that the reference review is already run. A later round runs it again, fresh,
-  only while one of its findings is open. Its findings gate like a reviewer's.
+- Brief constraints: every author, fix and review brief except the fresh reader's lists the
+  Decisions, the Settled facts, the review log rows (`review-policy.md`) and the earlier decisions that bind
+  the change as requirements, and the Proposals as the plan, labelled. A reviewer judges by its own view of
+  quality and standard practice; a brief never tells it what form to accept. A reviewer never raises a
+  Decision or a Settled fact. A block the goal lacks is omitted.
 - Launch check not completed: when Settled holds only `not completed` lines for `designer` or
   `architect` (`Brief review: <date>; <agent>; not completed: …`), work item 1 starts
   `cure:<agent>` with `Target: <goal file>` and `Task: BRIEF REVIEW. Return the findings in your
   reply.` Each `brief:` finding becomes a step of the design step or of the work item it names,
-  never an edit of the goal file. Only `not completed` lines for `Reference check:` change
-  nothing: a full review runs `reference-check`.
+  never an edit of the goal file.
 - Fix brief: it carries the finding and its scenario, not the reviewer's text, and a grep of the
   changed fact's key terms over the document set and its siblings. An author brief or a fix brief
   for a claim or a flow lists every path and variant the claim or flow covers, and the author (the

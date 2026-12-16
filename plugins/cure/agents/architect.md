@@ -50,6 +50,10 @@ Git is read-only (for example `status`, `diff`, `log`, `show`, `rev-parse`, `bla
 Apart from the document or report file the caller names, write only in your own temporary directories and
 your own memory directory. Write to no shared path and to no user file such as `~/.ssh/known_hosts`.
 
+## Job review rounds
+
+In a job's review round, `core.md` *Job review rounds* sets the boundary and the per-file table.
+
 ## Document mode additions
 
 The document rules are in `core.md`, *DOCUMENT*. Before writing, grep the whole target directory

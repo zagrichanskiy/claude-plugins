@@ -45,7 +45,7 @@ stale. Skip it for a handful of files in one repository, never for a C++ change.
 
 ## 3. Judge in parallel
 
-For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in a full review; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. Otherwise dispatch the agents the
+For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in a full review, `designer` and `architect` always among them, each over every file of the round's change and reporting one row per file; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. The table gates `architect` only for a direct `/cure:review-change` with no `Roster:`. Otherwise dispatch the agents the
 change warrants, in one message so they run concurrently:
 
 | Agent | Dispatch it when |
@@ -55,7 +55,6 @@ change warrants, in one message so they run concurrently:
 | `architect` | The change touches a boundary, a resource budget, a deployment surface, or hardware, or introduces or changes an architectural pattern. |
 | `security-expert` | The change touches authentication, keys, trust boundaries, or a network protocol. |
 | `ui-reviewer`, `ux-reviewer` | The change has a user interface. |
-| `reference-check` | Always in a full review; in a re-check round while it has an open finding. Started with the Agent tool as `cure:reference-check`, with the brief path, only when the caller has not run it. A report whose `Reference check:` line says `not run: no web tool` is complete: merge it as one line, never start the check again for it, and form no question and no `departure:` item. |
 | The prose reviewer | The caller names one (a goal's Tools section). A caller that states none skips the lookup. A caller that states nothing falls back to the repository's `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) or its `.claude/`, if one names it. |
 
 Give each agent this brief and nothing that constrains its reading. `reviewer`, `security-expert`,
@@ -69,8 +68,7 @@ Digest: <path> — read it first; it is a map, not evidence. Cite the source for
 Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yourself; do not return it in full to the caller.
 Token budget: <the figure from step 1>
 Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the caller states none>
-Proposals: <the caller's Proposals, the author's plan; raise one that departs from standard practice. Omit when none>
-Reference: <the caller's Reference block: the pattern per artifact kind, or `None:`; judge against it, not against the Proposals. Omit when none>
+Proposals: <the caller's Proposals, the author's plan; raise one that departs from your checklist or standard practice. Omit when none>
 Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
 Decision log: <the caller's decision rows file; a row is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row. Omit when none>
 Threat model: <the caller's Settled line; a finding beyond it is marked `beyond boundary` and ranked NITPICK. Omit when none>
@@ -79,23 +77,10 @@ Previous: <in a re-check round, the agent's own report of the last round>
 Task: REVIEW. Decide for yourself which files to open.
 ```
 
+When `Roster:` is present, the `Task:` line for `designer` and `architect` is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` They report the per-file table of `core.md` "Job review rounds".
+
 - `ui-reviewer` and `ux-reviewer` hold no `Write`: omit the `Report path` line and add
   `Return your report in full in your reply.` Read the other reports from disk.
-- `reference-check`: when the caller states the reference review is already run, read its report
-  at the path the caller gives and merge it; run nothing. Otherwise (a direct `/cure:review-change`)
-  write `.notes/<slug>-r<N>-brief.md` with these lines: `Target:`, `Diff:` (written to
-  `.notes/<slug>-r<N>.diff`: `gh pr diff <number>` for a pull request not checked out; for a
-  checkout with uncommitted changes `git diff --merge-base <base>` plus `git diff --no-index /dev/null <file>` for
-  each untracked file; otherwise `git diff <base>...HEAD`; `<base>` is the base step 1 fixed; with a
-  caller's `Target:` range, the caller's `Diff:` file),
-  `Outcome:` (what the caller states the change is for), `Decisions:`
-  (only what the caller states as the user's decisions, with their source; omit when none),
-  `Round:` when the caller gives one and `Previous:` (the saved report of the earlier round) in a
-  re-check round, and `Task: REVIEW. What would the standard solution be, from sources you open,
-  and how does this differ?`. Never Proposals, Reference or Settled. Start subagent `cure:reference-check` with the `Agent` tool, prompt `Brief: <path>. Read it and the diff file it names. Task: REVIEW, as the brief states it.`,
-  wait for its report (the call's result, or the completion notification when the call returns only a start), save it as
-  `.notes/<slug>-r<N>-reference-report.md` and merge it. Its findings
-  gate like the others.
 - Add project context if useful. Add no topics: no area, defect class or earlier finding to look at.
 - The prose reviewer's `Target` is the prose of the diff: added or changed code comments, documents,
   the commit message and the PR text. When it holds no `Write`, brief it as the `ui-reviewer` bullet
@@ -104,13 +89,15 @@ Task: REVIEW. Decide for yourself which files to open.
 ## 3a. C++ change: two waves
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/cpp-change.md` before dispatching. It holds the
-gating table, the wave briefs and the skip lines. Run wave 1, wait, then run wave 2 (`designer`). With `Roster:`, `architect` and `security-expert` are also dispatched when the roster selects them.
+gating table, the wave briefs and the skip lines. Run wave 1, wait, then run wave 2 (`designer`). With `Roster:`, `architect` is dispatched in wave 1 and `security-expert` when the roster selects it.
 
 ## 4. Merge
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/merge-rules.md` before merging. You may delegate
 the assembly to a `general-purpose` agent, which holds `Read` on the source; brief it as
 `merge-rules.md` §Delegating the merge states.
+
+With `Roster:` in a full review, run the coverage check before merging or delegating the merge. The files are the `diff --git` header paths of the caller's `Diff:` file. For each file missing from the per-file table of `designer` or `architect`, or marked `NA` without a reason, resume that agent once with `SendMessage`, naming the files. A file still missing goes to a fresh agent of the same type with only those files as `Target:`. A file left after that is a non-blocking line `coverage gap: <agent>: <files>`.
 
 Check the assembled report against the rules before closing the round. Resume an agent that stopped
 on a usage or rate limit with `SendMessage` once the limit resets; do not dispatch a new one.
