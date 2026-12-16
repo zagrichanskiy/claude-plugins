@@ -38,6 +38,7 @@ _NEXT_HEADING = re.compile(r"^#{1,2}[ \t]", re.MULTILINE)
 _BULLET = re.compile(r"^[-*][ \t]+")
 LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
                          re.MULTILINE)
+_READ_FIRST_LINE = re.compile(r"^[ \t]*Before work item 1, read.*$", re.MULTILINE)
 _SOURCE = re.compile(r"\bSource:[ \t]*\S")
 _SCOPE = re.compile(r"\bScope:[ \t]*\S")
 
@@ -86,6 +87,10 @@ def parse_submitted(text: str) -> Handoff:
     if launch_line:
         raise HandoffError(f'handoff holds the launch check line "{launch_line.group(0).strip()[:60]}"; only the '
                            "dispatcher writes it, into goal.md, so remove it")
+    read_first = _READ_FIRST_LINE.search(text)
+    if read_first:
+        raise HandoffError(f'handoff holds the read-first rules line "{read_first.group(0).strip()[:60]}"; only the '
+                           "goal writer writes it, into goal.md, so remove it")
     return _handoff(entries)
 
 

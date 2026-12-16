@@ -51,7 +51,7 @@ class SessionRunner:
                  sleep: Callable[[float], None], monotonic: Callable[[], float],
                  kinds: Mapping[str, SessionKind] = KINDS, worktree_root: str = DEFAULTS["worktree.root"],
                  slots_root: str = DEFAULTS["slots.root"], slots_count: int = DEFAULTS["slots.count"],
-                 allow_rules: Sequence[str] = DEFAULTS["launch.allow-rules"]):
+                 allow_rules: Sequence[str] = DEFAULTS["launch.allow-rules"], version: str | None = None):
         self.store = store
         self.claude = claude
         self.clock = clock
@@ -64,6 +64,7 @@ class SessionRunner:
         self.slots_root = slots_root
         self.slots_count = slots_count
         self.allow_rules = allow_rules
+        self.version = version
 
     def start(self, record: JobRecord, kind: SessionKind, operation: str, claude_args: Sequence[str] = (),
               input_text: str | None = None, continuation: Continuation | None = None) -> str:
@@ -75,7 +76,7 @@ class SessionRunner:
         n = sum(1 for session in record.sessions if session.kind == kind.name) + 1
         name = continuation.name if continuation is not None else kind.session_name(job_id, n)
         inputs = {kind.input: self.store.input_path(job_id, kind.input, n)} if input_text is not None else {}
-        ctx = StartContext(record, self.store, self.plugin_root, operation, n, name, inputs)
+        ctx = StartContext(record, self.store, self.plugin_root, operation, n, name, inputs, self.version)
         prompt = kind.prepare(ctx)
         agent = kind.agent(ctx)
         directories = self._directories(record)

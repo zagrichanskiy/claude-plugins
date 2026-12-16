@@ -28,7 +28,9 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 RULES = Path("skills", "goal", "rules.md")
 
 # Starts at "/" or "~", so a leading "@" or quote stays in place.
-_CACHED_ROOT = re.compile(r"[/~][^\s\"'`<>()\[\]]*?/plugins/cache/[^/\s]+/cure/[^/\s]+/")
+_CACHED_ROOT = re.compile(r"[/~][^\s\"'`<>()\[\]]*?/plugins/cache/[^/\s]+/cure/([^/\s]+)/")
+_RULES_LINE = re.compile(r"^[ \t]*Before work item 1, read [`@\"']*(" + _CACHED_ROOT.pattern
+                         + r")skills/goal/rules\.md", re.MULTILINE)
 
 _RULES_HEADING = re.compile(r"^## Rules[ \t]*$", re.MULTILINE)
 _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
@@ -133,6 +135,21 @@ def launch_check(text: str) -> LaunchCheck:
             else:
                 complete.add(agent)
     return LaunchCheck(frozenset(complete), tuple((agent, failed[agent]) for agent in LAUNCH_AGENTS if failed[agent]))
+
+
+def writer_version(text: str) -> str | None:
+    match = _RULES_LINE.search(text)
+    return match.group(2) if match and version_key(match.group(2)) is not None else None
+
+
+def newer_writer(text: str, own_version: str | None) -> str | None:
+    own, writer = version_key(own_version), writer_version(text)
+    return writer if own is not None and writer is not None and version_key(writer) > own else None
+
+
+def version_key(version: str | None) -> tuple[int, ...] | None:
+    parts = (version or "").split(".")
+    return tuple(int(part) for part in parts) if all(part.isascii() and part.isdigit() for part in parts) else None
 
 
 def retarget(text: str, plugin_root: Path) -> str:
