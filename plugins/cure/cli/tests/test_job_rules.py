@@ -100,10 +100,10 @@ def test_the_push_of_the_job_branch_and_a_plain_api_call_are_not_denied(command)
     assert not matches(command, deny)
 
 
-def test_without_a_branch_any_push_and_a_force_with_lease_push_are_allowed():
+def test_without_a_branch_any_push_is_allowed_and_a_lease_push_is_denied():
     allow, deny = job_rules(None)
-    for command in ("git push origin topic", "git push --force-with-lease origin topic"):
-        assert matches(command, allow) and not matches(command, deny)
+    assert matches("git push origin topic", allow) and not matches("git push origin topic", deny)
+    assert matches("git push --force-with-lease origin topic", deny)
     assert matches("git push origin main", deny)
 
 
@@ -112,11 +112,18 @@ def test_a_push_of_main_is_denied_even_when_the_job_branch_is_main():
     assert matches("git push origin main", deny)
 
 
-def test_a_branch_push_with_a_lease_is_allowed_with_the_option_before_or_after_the_ref():
+@pytest.mark.parametrize("option", ["--force-with-lease", "--force-with-lease=x:abc", "--force-if-includes"])
+@pytest.mark.parametrize("template", ["git push {o} origin {b}", "git push origin {b} {o}",
+                                      "git -C /r push {o} origin {b}", "git -C /r push origin {b} {o}"])
+def test_a_push_with_a_lease_or_force_if_includes_is_denied_in_every_position(option, template):
+    _, deny = job_rules(BRANCH, work=("/r",))
+    assert matches(template.format(o=option, b=BRANCH), deny)
+
+
+def test_a_plain_branch_push_with_upstream_is_allowed_and_not_denied():
     allow, deny = job_rules(BRANCH, work=("/r",))
-    for command in (f"git push --force-with-lease origin {BRANCH}", f"git push origin {BRANCH} --force-with-lease",
-                    f"git -C /r push -u origin {BRANCH}"):
-        assert matches(command, allow) and not matches(command, deny)
+    command = f"git -C /r push -u origin {BRANCH}"
+    assert matches(command, allow) and not matches(command, deny)
 
 
 def test_a_branch_with_a_character_that_widens_a_rule_gets_no_push_rule():
@@ -132,10 +139,9 @@ def test_a_configured_default_branch_is_denied_as_a_push_target_and_api_ref(comm
     assert matches(command, deny)
 
 
-def test_a_force_with_lease_push_of_a_topic_branch_stays_allowed_without_a_job_branch():
-    allow, deny = job_rules(None, defaults=("develop",))
-    command = "git push --force-with-lease origin topic"
-    assert matches(command, allow) and not matches(command, deny)
+def test_a_lease_push_of_a_topic_branch_is_denied_without_a_job_branch():
+    _, deny = job_rules(None, defaults=("develop",))
+    assert matches("git push --force-with-lease origin topic", deny)
 
 
 def test_a_default_branch_name_that_widens_a_rule_yields_no_rule():
@@ -433,3 +439,36 @@ def test_a_branch_creating_checkout_or_switch_and_a_keep_reset_stay_allowed(pref
 
 def test_the_branch_operation_matches_no_c_deny_of_any_version():
     assert not covers(f"git -C {WORK} switch --create topic --no-track origin/main", "git -C * -c *")
+
+
+MERGE_BASES = ("main", "master", "release", "develop")
+
+
+@pytest.mark.parametrize("name", MERGE_BASES)
+@pytest.mark.parametrize("prefix", ["git", f"git -C {WORK}"])
+def test_a_merge_of_the_origin_base_or_default_branch_is_allowed_plain_and_in_the_job_directory(name, prefix):
+    allow, _ = job_rules(BRANCH, work=(WORK,), base="release", defaults=("develop",))
+    assert matches(f"{prefix} merge --no-edit origin/{name}", allow)
+
+
+@pytest.mark.parametrize("command", [
+    "git merge --no-edit origin/other", "git merge --no-edit other", "git merge origin/main",
+    "git merge --no-edit origin/main origin/other", f"git -C {OTHER_WORK} merge --no-edit origin/main",
+    f"git -C {READ} merge --no-edit origin/main", "git merge --no-edit origin/main --strategy=ours",
+    "git merge --squash origin/main"])
+def test_any_other_merge_form_is_not_allowed(command):
+    allow, _ = job_rules(BRANCH, work=(WORK,), read=(READ,), base="release", defaults=("develop",))
+    assert not matches(command, allow)
+
+
+def test_a_base_name_that_widens_a_rule_yields_no_merge_rule():
+    allow, _ = job_rules(BRANCH, base="a*")
+    assert not matches("git merge --no-edit origin/anything", allow)
+
+
+def test_the_work_session_may_run_review_log_with_any_arguments(h, tmp_path):
+    job_id = h.new(tmp_path, branch=BRANCH)
+    h.approve(job_id)
+    assert h.run("launch", job_id) == 0
+    allow = settings_of(h.claude.started[0][3])["permissions"]["allow"]
+    assert any(rule.startswith("Bash(") and rule.endswith("/bin/cure-job review-log *)") for rule in allow)

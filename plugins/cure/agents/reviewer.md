@@ -92,6 +92,7 @@ to change and what it prevents; a rule ID is a lookup handle, never the argument
   plan: raise it at the normal ranks when it departs from standard practice. In a re-check round
   (the brief has a `Round:` line), raise a new finding only when it is a behaviour defect. A new
   finding is neither a finding of the previous round nor on a line that round's fixes changed.
+  A row of the brief's Decision log is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
 - Recommend a fix in words; leave the editing to the caller.
 - End with the reading footer on its own line:
   `Read: <N> files in full, <M> sampled; digest: used | absent.`

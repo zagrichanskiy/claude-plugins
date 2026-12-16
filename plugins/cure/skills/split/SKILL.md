@@ -12,7 +12,7 @@ Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Write its value in place of `<plugin-root>
 
 ## Inputs
 
-Read `<plugin-root>/skills/split/inputs.md`. It defines Repository, Branch, Base (`<base>`, `<base-ref>`, `<base-commit>`), Estimate, Cap, R, Ticket (`<orig>`, `<ticket-repo>`), Items, Rewrite, Delivery and the PR diff. Without a repository, a branch or the items, stop and name the missing input.
+Read `<plugin-root>/skills/split/inputs.md`. It defines Repository, Branch, Base (`<base>`, `<base-ref>`, `<base-commit>`), Estimate, Cap, R, Ticket (`<orig>`, `<ticket-repo>`), Part tickets, Items, Rewrite, Delivery and the PR diff. Without a repository, a branch or the items, stop and name the missing input.
 
 Under `delivery: commit` create the stacked branches locally only: no ticket, push, pull request or `gh` command. The report names them.
 
@@ -32,7 +32,7 @@ Before each `qa` dispatch, this session runs `git switch <part branch>` (the `fi
 4. Test every scratch part, review part 1, run the fix loop (section "Tests").
 5. `pr` only: create the tickets (section "Tickets"). Their ids fix the final branch names and messages.
 6. Build `<branch>` and the stacked branches once, with final names (section "Build the chain").
-7. `pr` only: push the chain, open the pull requests, link the tickets (sections "Publish" and "Tickets").
+7. `pr` only: push the chain, open the pull requests, link the tickets (sections "Publish" and "Tickets"); give parts 2..n a forked review log (`review-policy.md` "Review log", the `cure:split` bullet).
 8. Switch to `<branch>` with the `branch` operation, then report.
 
 Every exit leaves `<branch>` checked out. Stage with explicit paths; never `git add -A` or `git add .`.
@@ -80,7 +80,7 @@ A failed command ends the rollback. The report names the command, the checked-ou
 
 ## Tickets
 
-Only under `delivery: pr`, in step 5, after every scratch part passes. Read `<plugin-root>/skills/split/build-publish.md` section "Tickets". `tracker` `split-create` creates one ticket per stacked part, part 2 first. Part 1 keeps `<orig>`. The branch name of a stacked part is `<tid>_<slug>`; `<tid>` is `issue-<N>` for a GitHub `#N`, the key for Jira, the custom id for ClickUp.
+Only under `delivery: pr`, in step 5, after every scratch part passes. Read `<plugin-root>/skills/split/build-publish.md` section "Tickets". `tracker` `split-create` creates one ticket per stacked part, part 2 first, once per part number: a part number listed in Part tickets reuses its ticket, so a later repository of the same job creates no second ticket. Part 1 keeps `<orig>`. The branch name of a stacked part is `<tid>_<slug>`; `<tid>` is `issue-<N>` for a GitHub `#N`, the key for Jira, the custom id for ClickUp.
 
 ## Publish
 
@@ -88,7 +88,7 @@ Read `<plugin-root>/skills/split/build-publish.md` section "Publish" before step
 
 ## Report
 
-- the new ticket ids (none under `commit`)
+- the new ticket ids, each with its part number (none under `commit`)
 - per part its branch, items and changed lines, with the estimate and the cap
 - under `pr` the pull request URLs in chain order
 - `<orig>` with the link and rewrite results and the saved-body path

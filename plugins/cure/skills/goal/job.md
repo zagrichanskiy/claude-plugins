@@ -43,6 +43,8 @@ in this mode.
   job. A scope `device: <name>` matches a handoff whose `device` value is `<name>`. A scope `repo: <path>` matches a handoff whose `repos` lists `<path>`. Never shorten
   or drop these lines to save characters.
 - Copy the handoff's Settled line "Base: the PR branch of split part 1" into the goal's Settled verbatim. `rules.md` keys the base check on it.
+- Write `Components:` (path globs of the ticket's components, tests included, and the repository's version and lock files the work must touch) and `Threat model:` (the attacker and trust boundaries of those components on the base) into Settled.
+- Find each repository's PR by `gh pr list --head <branch> --state open --json number`, else key its log by branch. When the budget gate of `review-policy.md` "Review log" refuses the job, write no goal and return `review budget spent: PR #<n>; open: <ids>`. With several repositories, write no goal only when it refuses every PR.
 - A handoff with `device: bench` declares bench use. The goal must carry the short-hold claim and
   release (below).
 
@@ -191,7 +193,7 @@ run exits at once.
 When the handoff's Settled has "Estimate: ~N changed lines", record the estimate under Settled in the goal. Record the effective `delivery` under Settled too; the size check passes it to `cure:split`.
 
 Review cause: `delegation.md` "Agent tier", except Full, written whole: "a `MUST-FIX` or
-`SHOULD-CONSIDER` is open after the fixes of review round <limit> and their confirmation" (limit = `reviews.Full`). When the handoff's
+`SHOULD-CONSIDER` is open after the fixes of review round <limit> and their confirmation" (limit: `review-policy.md`). When the handoff's
 `delivery` is `commit` (the default), the generated text carries no pull-request wording.
 
 Clean-up work item: write "The failure and `needs-input` exits skip this item." in place of "The

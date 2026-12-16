@@ -86,7 +86,8 @@ Then write the file where the mode file says.
 - Write `## Context` with four labelled blocks: `Decisions` (the user's, each with its `Scope:`;
   requirements; no reviewer raises one), `Proposals` (the session's plan; a reviewer raises one that departs from standard
   practice), `Reference` (the handoff's lines, verbatim) and `Settled` (facts and run lines, and
-  the `Reference check:` line). State each earlier decision that binds the change under
+  the `Reference check:` line; Settled also holds `Components:` and `Threat model:`, `review-policy.md`
+  "Boundary"). State each earlier decision that binds the change under
   Decisions. The orchestrator copies them into author, fix and review briefs
   (`rules.md` "Brief constraints").
 

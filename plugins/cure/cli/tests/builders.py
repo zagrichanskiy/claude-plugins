@@ -29,6 +29,7 @@ def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT, branch: str | No
     allow.append(f"Bash({cure_job} await-answer {job_id})")
     allow += [f"Bash({cure_job} {command} *)" for command in ("config get", "list")]
     allow.append(f"Bash({cure_job} finish --help)")
+    allow.append(f"Bash({cure_job} review-log *)")
     work, read = (directories.work, directories.read) if directories else ((), ())
     job_allow, job_deny = job_rules(branch, allow_rules, work=work, read=read)
     return ("--settings", json.dumps({"permissions": {"allow": allow + job_allow, "deny": job_deny}, "env": {"CURE_JOB_ID": job_id},

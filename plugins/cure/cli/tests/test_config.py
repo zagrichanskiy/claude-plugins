@@ -130,14 +130,15 @@ def test_config_get_without_a_file_prints_the_reviews_group(h):
 
 
 def test_config_get_reviews_tier_prints_the_file_value(h):
-    configure(h, {"reviews": {"Full": 5, "Solo": 0}})
+    configure(h, {"reviews": {"Full": 3, "Solo": 0}})
     assert h.run("config", "get", "reviews.Full") == 0
     assert h.run("config", "get", "reviews.Light") == 0
-    assert h.lines == ["5", "2"]
+    assert h.lines == ["3", "2"]
 
 
 @pytest.mark.parametrize("value, problem", [
-    (0, "0 is below 1"),
+    (0, "0 is outside 1..3"),
+    (4, "4 is outside 1..3"),
     (1.5, "expected an integer, got 1.5"),
     ("2", 'expected an integer, got "2"'),
     (True, "expected an integer, got true"),
@@ -152,7 +153,8 @@ def test_config_check_rejects_a_reviews_light_value_that_is_not_a_positive_integ
 
 @pytest.mark.parametrize("tier, value, problem, default", [
     ("Solo", 1, "1 is outside 0..0", "0"),
-    ("Full", 1, "1 is below 2", "3"),
+    ("Full", 1, "1 is outside 2..3", "3"),
+    ("Full", 4, "4 is outside 2..3", "3"),
 ])
 def test_config_check_rejects_a_reviews_value_below_its_tier_bound(h, capsys, tier, value, problem, default):
     configure(h, {"reviews": {tier: value}})
@@ -168,6 +170,11 @@ def test_config_check_accepts_the_lowest_reviews_value_of_each_tier(h):
     for tier in ("Solo", "Light", "Full"):
         assert h.run("config", "get", f"reviews.{tier}") == 0
     assert h.lines[-3:] == ["0", "1", "2"]
+
+
+def test_config_check_accepts_the_highest_reviews_value_of_each_tier(h):
+    configure(h, {"reviews": {"Light": 3, "Full": 3}})
+    assert h.run("config", "check") == 0
 
 
 def test_config_check_rejects_an_unknown_reviews_tier(h, capsys):
