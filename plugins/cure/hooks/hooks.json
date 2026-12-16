@@ -15,7 +15,7 @@
         ]
       },
       {
-        "matcher": "^(?!(Read|Grep|Glob)$)",
+        "matcher": "^(?!(Read|Grep|Glob|SubagentHandback)$)",
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/brief-review-read-only.sh\"" }
         ]

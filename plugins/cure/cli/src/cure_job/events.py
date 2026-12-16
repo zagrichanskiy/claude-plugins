@@ -110,6 +110,24 @@ class Requested:
 
 
 @dataclass(frozen=True)
+class CheckStarted:
+    agents: tuple[str, ...]
+    at: datetime
+    failures: tuple[int, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.failures) != len(self.agents):
+            raise ValueError(f"{len(self.agents)} agents and {len(self.failures)} failure counts")
+        if any(count < 0 for count in self.failures):
+            raise ValueError(f"failures {list(self.failures)} holds a negative count")
+
+
+@dataclass(frozen=True)
+class ChecksLost:
+    at: datetime
+
+
+@dataclass(frozen=True)
 class SessionStopped:
     """``cure-job stop`` ran for session ``n`` of kind ``kind``. The launch grace no longer applies to it."""
     kind: str
@@ -151,7 +169,8 @@ class CheckoutStarted:
 
 
 Event = Union[SessionStarted, Claim, Release, Approved, Closed, Origin, Reported, Asked, Answered, Requested,
-              SessionStopped, SessionEnded, SessionsRemoved, WorktreeOpened, CheckoutStarted]
+              SessionStopped, SessionEnded, SessionsRemoved, WorktreeOpened, CheckoutStarted, CheckStarted,
+              ChecksLost]
 
 _LAUNCHED = "launched"
 _CLAIM = "claim"
@@ -163,6 +182,8 @@ _REPORTED = "reported"
 _ASKED = "asked"
 _ANSWERED = "answered"
 _REQUESTED = "requested"
+_CHECK_STARTED = "check-started"
+_CHECKS_LOST = "checks-lost"
 _STOPPED = "stopped"
 _SESSIONS_REMOVED = "sessions-removed"
 _WORKTREE_OPENED = "worktree-opened"
@@ -207,6 +228,11 @@ def encode(event: Event) -> str:
         fields = {"event": _REQUESTED, "run": event.run, "action": event.action, "at": format_local(event.at)}
         if event.goal is not None:
             fields["goal"] = event.goal
+    elif isinstance(event, CheckStarted):
+        fields = {"event": _CHECK_STARTED, "agents": list(event.agents), "failures": list(event.failures),
+                  "at": format_local(event.at)}
+    elif isinstance(event, ChecksLost):
+        fields = {"event": _CHECKS_LOST, "at": format_local(event.at)}
     elif isinstance(event, SessionsRemoved):
         fields = {"event": _SESSIONS_REMOVED, "at": format_local(event.at)}
     elif isinstance(event, WorktreeOpened):
@@ -241,6 +267,10 @@ def decode(line: str) -> Event | None:
     if kind == _REQUESTED:
         return Requested(_int(fields, "run"), _text(fields, "action"), parse_local(_text(fields, "at")),
                          _text(fields, "goal") if "goal" in fields else None)
+    if kind == _CHECK_STARTED:
+        return CheckStarted(_texts(fields, "agents"), parse_local(_text(fields, "at")), _ints(fields, "failures"))
+    if kind == _CHECKS_LOST:
+        return ChecksLost(parse_local(_text(fields, "at")))
     if kind == _STOPPED:
         return SessionStopped(WORK, _int(fields, "run"), parse_local(_text(fields, "at")))
     if kind == _SESSIONS_REMOVED:
@@ -277,6 +307,13 @@ def _int(fields: dict, key: str) -> int:
     if not isinstance(value, int) or isinstance(value, bool):
         raise ValueError(f"{key} is missing or not an integer")
     return value
+
+
+def _ints(fields: dict, key: str) -> tuple[int, ...]:
+    values = fields.get(key)
+    if not isinstance(values, list):
+        raise ValueError(f"{key} is missing or not a list of integers")
+    return tuple(_int({key: value}, key) for value in values)
 
 
 def _session_kind(fields: dict) -> str:

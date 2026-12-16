@@ -26,6 +26,8 @@ from .commands.answered import AnsweredCommand
 from .commands.approve import ApproveCommand
 from .commands.ask import AskCommand
 from .commands.await_answer import AwaitAnswerCommand
+from .commands.check_started import CheckStartedCommand
+from .commands.checks_lost import ChecksLostCommand
 from .commands.claim import ClaimCommand
 from .commands.close import CloseCommand
 from .commands.config import ConfigCommand
@@ -82,6 +84,7 @@ class Cli:
                           ReleaseCommand(self), StopCommand(self), CloseCommand(self), OriginCommand(self),
                           FinishCommand(self), EndCommand(self), AskCommand(self), AnsweredCommand(self),
                           AwaitAnswerCommand(self), ReportedCommand(self), RequestedCommand(self),
+                          CheckStartedCommand(self), ChecksLostCommand(self),
                           RemoveSessionsCommand(self), PruneCommand(self), StatsCommand(self), ConfigCommand(self),
                           ReviewLogCommand(self)]
         self._parser = self._build_parser()

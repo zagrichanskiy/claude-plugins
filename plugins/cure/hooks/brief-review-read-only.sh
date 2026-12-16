@@ -10,7 +10,7 @@ session=$(printf '%s' "$payload" | jq -r '.session_id // "" | select(test("^[A-Z
 role=$(printf '%s' "$payload" | jq -r '
   if .agent_type == "cure:dispatcher" and (.agent_id // "") == "" then "dispatcher"
   elif (.agent_type // "" | IN("cure:designer", "cure:architect"))
-       and (.tool_name // "" | IN("Read", "Grep", "Glob") | not) then "reviewer"
+       and (.tool_name // "" | IN("Read", "Grep", "Glob", "SubagentHandback") | not) then "reviewer"
   else "" end' 2>/dev/null)
 
 case "$role" in
@@ -22,7 +22,8 @@ case "$role" in
   reviewer)
     [ -e "$sessions/$session" ] || exit 0
     jq -n '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny",
-      permissionDecisionReason: "a brief review in the dispatcher reads with Read, Grep and Glob only"}}'
+      permissionDecisionReason: ("a brief review in the dispatcher reads with Read, Grep and Glob"
+        + " and reports with SubagentHandback only")}}'
     ;;
 esac
 exit 0

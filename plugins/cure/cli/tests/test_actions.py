@@ -9,7 +9,8 @@ import pytest
 from cure_job.actions import STALLED_CONFIRM_SECONDS, Action, actions
 from cure_job.claude import SessionStatus
 from cure_job.events import Closed, Reported, SessionsRemoved
-from cure_job.handoff import Device, Handoff
+from cure_job.goal import LAUNCH_AGENTS, LAUNCH_LEASE, LaunchCheck, Start
+from cure_job.handoff import Change, Device, Handoff
 from cure_job.result import Result, ResultStatus
 from cure_job.state import State, derive
 from tests.builders import NOW, make_record, result_of, listed
@@ -156,7 +157,7 @@ def test_held_job_with_an_unapproved_goal_after_an_invalid_predecessor_gets_no_a
 
 
 def test_held_job_with_a_failed_check_run_after_an_invalid_predecessor_gets_no_rerun_check_and_no_ask_approval():
-    record = replace(successor(goal=True), launch_rerun=("designer",))
+    record = replace(successor(goal=True), launch=FAILED_ONCE)
     assert successor_names(record, invalid=frozenset({A})) == []
 
 
@@ -167,8 +168,14 @@ def test_held_job_after_an_invalid_predecessor_gets_no_draft():
 RERUN_GOAL = {"agents": ["designer"]}
 
 
-def with_rerun(record, agents=("designer",)):
-    return replace(record, launch_rerun=agents)
+FAILED_ONCE = LaunchCheck(frozenset({"architect"}), (("designer", 1),))
+
+
+SPENT = LaunchCheck(frozenset(), (("designer", 2), ("architect", 2)))
+
+
+def with_rerun(record, launch=FAILED_ONCE):
+    return replace(record, launch=launch)
 
 
 def test_awaiting_approval_job_with_one_failed_check_run_gets_rerun_check_and_no_ask_approval():
@@ -183,4 +190,37 @@ def test_held_job_with_an_unapproved_goal_and_one_failed_check_run_gets_rerun_ch
 
 
 def test_awaiting_approval_job_whose_check_is_spent_gets_ask_approval():
-    assert names(with_rerun(make_record(A, goal=True), ())) == ["ask-approval"]
+    assert names(with_rerun(make_record(A, goal=True), SPENT)) == ["ask-approval"]
+
+
+def view_of(record):
+    return derive([record], listed({}), NOW, frozenset())[0]
+
+
+@pytest.mark.parametrize("change, launch, agents", [
+    (Change.DESIGN, LaunchCheck(), ["designer", "architect"]),
+    (Change.WIRING, LaunchCheck(), []),
+    (Change.DESIGN, LaunchCheck(frozenset({"architect"})), ["designer"]),
+    (Change.DESIGN, LaunchCheck(frozenset(), (), (Start("designer", NOW),)), ["architect"]),
+])
+def test_draft_carries_the_agents_still_pending(change, launch, agents):
+    record = make_record(A, change=change, launch=launch)
+    assert actions(view_of(record), {}) == [Action("draft", {"agents": agents})]
+
+
+def test_a_held_job_without_a_goal_gets_draft_with_its_pending_agents():
+    record = successor(launch=LaunchCheck())
+    view = {v.record.id: v for v in derive([make_record(A, goal=True), record], {}, NOW, frozenset())}[B]
+    assert actions(view, {}) == [Action("draft", {"agents": ["designer", "architect"]})]
+
+
+def test_rerun_check_names_only_the_pending_agents_and_not_a_running_one():
+    launch = LaunchCheck(frozenset(), (("designer", 1),), (Start("designer", NOW - LAUNCH_LEASE), Start("architect", NOW)))
+    record = make_record(A, goal=True, launch=launch)
+    assert actions(view_of(record), {}) == [Action("rerun-check", {"agents": ["designer"]})]
+
+
+@pytest.mark.parametrize("started", [("designer",), ("designer", "architect")])
+def test_no_action_is_offered_for_a_goal_whose_check_agents_are_running(started):
+    launch = LaunchCheck(frozenset(set(LAUNCH_AGENTS) - set(started)), (), tuple(Start(name, NOW) for name in started))
+    assert names(make_record(A, goal=True, launch=launch)) == []

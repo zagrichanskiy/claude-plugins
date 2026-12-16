@@ -12,7 +12,8 @@ import pytest
 
 from cure_job.handoff import parse_handoff
 from tests.builders import handoff_text
-from tests.test_approve import DONE_RESULT, NEEDS_INPUT_RESULT, _needs_input_job, goal_file, rows
+from tests.builders import NEEDS_INPUT_RESULT, needs_input_job
+from tests.test_approve import DONE_RESULT, goal_file, rows
 from tests.test_cli import Harness
 
 FAILED_RESULT = "---\nstatus: failed\n---\n"
@@ -90,7 +91,7 @@ def test_done_when_2_successor_is_held_until_the_predecessor_is_done(h, tmp_path
 
 
 def test_done_when_2_a_needs_input_predecessor_keeps_the_successor_held(h, tmp_path):
-    pred, _ = _needs_input_job(h, tmp_path)
+    pred, _ = needs_input_job(h, tmp_path)
     succ = h.new(tmp_path, repos=(Y,), after=pred)
     h.approve(succ)
     row = rows(h)[succ]
@@ -119,7 +120,7 @@ def test_done_when_2_plain_list_prints_the_predecessor_and_its_state(h, tmp_path
 # --- Done when 3 ---------------------------------------------------------------------------------------
 
 def test_done_when_3_launch_of_an_after_held_job_exits_one_naming_the_predecessor_and_its_state(h, tmp_path, capsys):
-    pred, _ = _needs_input_job(h, tmp_path)
+    pred, _ = needs_input_job(h, tmp_path)
     succ = h.new(tmp_path, repos=(Y,), after=pred)
     h.approve(succ)
     capsys.readouterr()
@@ -210,7 +211,7 @@ def test_done_when_5_prune_removes_the_predecessor_once_the_successor_has_ended(
 # --- Done when 7 ---------------------------------------------------------------------------------------
 
 def test_done_when_7_an_after_held_successor_holds_nothing_and_a_later_job_on_its_repository_is_approved(h, tmp_path):
-    pred, _ = _needs_input_job(h, tmp_path)
+    pred, _ = needs_input_job(h, tmp_path)
     succ = h.new(tmp_path, repos=(Y,), after=pred)
     h.approve(succ)
     assert rows(h)[succ]["state"] == "held"

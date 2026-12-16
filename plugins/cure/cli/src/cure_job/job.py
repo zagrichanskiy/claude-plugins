@@ -9,6 +9,7 @@ from pathlib import Path
 from . import resource
 from .events import (ASK_APPROVAL, WORK, Answered, Approved, Asked, Claim, Closed, Event, Origin, Release, Reported,
                      Requested, SessionsRemoved, SessionStarted, WorktreeOpened, CheckoutStarted)
+from .goal import LaunchCheck, launch_agents
 from .handoff import Handoff
 from .result import Result
 from .sessions import JobSession, fold
@@ -29,13 +30,21 @@ class JobRecord:
     archived_runs: frozenset[int] = frozenset()
     #: The ``## Open`` items of ``goal.md`` as read with ``goal_digest``; 0 without a goal.
     open_items: int = 0
-    #: The launch check agents of ``goal.md`` as read with ``goal_digest`` to run once more
-    #: (:meth:`~cure_job.goal.LaunchCheck.rerun`); none without a goal.
-    launch_rerun: tuple[str, ...] = ()
+    launch: LaunchCheck = LaunchCheck()
 
     @property
     def has_goal(self) -> bool:
         return self.goal_digest is not None
+
+    @property
+    def launch_agents(self) -> tuple[str, ...]:
+        return launch_agents(self.handoff)
+
+    def launch_running(self, now: datetime) -> tuple[str, ...]:
+        return self.launch.running(self.launch_agents, now)
+
+    def launch_pending(self, now: datetime) -> tuple[str, ...]:
+        return self.launch.pending(self.launch_agents, now)
 
     @property
     def approved(self) -> bool:

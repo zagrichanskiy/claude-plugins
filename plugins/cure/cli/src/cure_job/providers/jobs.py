@@ -4,7 +4,7 @@ Every operation except ``new``, ``approve``, ``finish``, ``end``, ``reported``, 
 ``await_answer`` and ``requested`` reads one snapshot of the state root, derives the job states from it and makes its
 writes. ``approve``, ``finish``, ``end``, ``reported``, ``release``, ``ask``, ``answered``, ``await_answer`` and
 ``requested`` read only their own job; ``ask`` also reads the session list.
-``claim`` runs its check and its write under :meth:`JobStore.locked` and reads
+``claim``, ``check_started`` and ``checks_lost`` run their check and their write under :meth:`JobStore.locked` and read
 no session list. No other operation holds the lock, so their check and write
 are not atomic across processes.
 
@@ -29,8 +29,9 @@ from ..clock import Clock, format_local
 from ..config import Config
 from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
                       UnknownJob)
-from ..events import Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested
-from ..goal import PLUGIN_ROOT, launch_check, tier
+from ..events import (Answered, Approved, Asked, CheckStarted, ChecksLost, Claim, Closed, Origin, Release, Reported,
+                      Requested)
+from ..goal import PLUGIN_ROOT, tier
 from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
 from ..result import Report, render_result
@@ -40,7 +41,7 @@ from ..kinds import KINDS, SessionKind
 from ..kinds import WORK as WORK_KIND
 from ..rules import Check, Op, check
 from ..runner import Continuation, SessionRunner, Stopped
-from ..state import (HALF_CREATED_AGE, JobView, derive, expired, holders, needs_liveness, needs_sessions,
+from ..state import (HALF_CREATED_AGE, JobView, State, derive, expired, holders, needs_liveness, needs_sessions,
                      retention)
 from ..store import InvalidJob, JobStore, Snapshot
 
@@ -186,14 +187,45 @@ class JobsProvider:
             raise JobStateError(f"job {job_id}: goal.md is tier Solo with delivery pr; a job that opens a pull "
                                 "request is Light or Full, so rewrite the goal")
         if by == "auto":
-            launch = launch_check(text)
-            if launch.missing():
+            now, agents = self.clock(), record.launch_agents
+            running, missing = record.launch_running(now), record.launch.missing(agents)
+            rerun = record.launch.rerun(agents, now)
+            if running:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(running)} is running; apply its "
+                                    "report first")
+            unwritten = record.launch.unwritten(agents, now)
+            if unwritten:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(unwritten)} has a run with no "
+                                    "line; write its `not completed` line")
+            if missing:
                 raise JobStateError(f"job {job_id}: goal.md has no launch check line for "
-                                    f"{', '.join(launch.missing())}; run the launch check first")
-            if launch.rerun():
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(launch.rerun())} did not "
+                                    f"{', '.join(missing)}; run the launch check first")
+            if rerun:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(rerun)} did not "
                                     "complete; run it once more (rerun-check)")
         self.store.append_event(job_id, Approved(record.goal_digest, by, self.clock()))
+
+    def check_started(self, job_id: str, agents: Sequence[str]) -> None:
+        with self.store.locked():
+            view = self._find(self._listing(self.store.snapshot(), {}), job_id)
+            if view.state not in (State.QUEUED, State.HELD, State.AWAITING_APPROVAL):
+                raise JobStateError(f"job {job_id} is {view.state.value}; check-started needs "
+                                    f"{State.QUEUED.value}, {State.HELD.value} or {State.AWAITING_APPROVAL.value}")
+            agents, now, launch = tuple(dict.fromkeys(agents)), self.clock(), view.record.launch
+            unwritten = launch.unwritten(agents, now)
+            if unwritten:
+                raise JobStateError(f"job {job_id}: the launch check of {', '.join(unwritten)} has a run with no "
+                                    "line; write its `not completed` line before starting it again")
+            failures = tuple(launch.failures(agent) for agent in agents)
+            self.store.append_event(job_id, CheckStarted(agents, now, failures))
+
+    def checks_lost(self) -> list[str]:
+        with self.store.locked():
+            now = self.clock()
+            ended = [record.id for record in self.store.snapshot().records if record.launch_running(now)]
+            for job_id in ended:
+                self.store.append_event(job_id, ChecksLost(now))
+        return ended
 
     def claim(self, job_id: str, names: Sequence[str], wait: float = 0) -> None:
         """Add ``names`` to the resources ``job_id`` names. Returns when the job holds every one.

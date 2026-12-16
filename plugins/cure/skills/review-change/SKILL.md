@@ -89,7 +89,7 @@ When `Roster:` is present and the brief has no `Round:` line, the `Task:` line f
 ## 3a. C++ change: two waves
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/cpp-change.md` before dispatching. It holds the
-gating table, the wave briefs and the skip lines. Run wave 1, wait, then run wave 2 (`designer`). With `Roster:`, `architect` is dispatched in wave 1 and `security-expert` when the roster selects it.
+gating table, the wave briefs and the skip lines. Run wave 1, wait, then run wave 2 (`designer` and `architect` in one message). With `Roster:`, `security-expert` is dispatched in wave 1 when the roster selects it.
 
 ## 4. Merge
 
@@ -97,7 +97,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/merge-rules.md` before merging.
 the assembly to a `general-purpose` agent, which holds `Read` on the source; brief it as
 `merge-rules.md` §Delegating the merge states.
 
-With `Roster:` in a full review, run the coverage check before merging or delegating the merge. The files are the deduplicated set of `diff --git` header paths of the caller's `Diff:` file; a renamed file counts by its new (`b/`) path. For each file missing from the per-file table of `designer` or `architect`, resume that agent once with `SendMessage`, naming the files. A file counts as missing when its row is absent, blank, or has a `Read` value other than `read` or `NA: <reason>`. A file still missing goes to a fresh agent of the same type. Its brief is the step 3 brief with `Target`, `Diff`, its own report path `.notes/<slug>-<agent>-r<N>-coverage-report.md`, and the missing files listed as its scope. Its rows join that agent's per-file table when you merge. A file left after that is a non-blocking line `coverage gap: <agent>: <files>`.
+With `Roster:` in a full review, run the coverage check before merging or delegating the merge. The files are the deduplicated set of `diff --git` header paths of the caller's `Diff:` file; a renamed file counts by its new (`b/`) path. For each file missing from the per-file table of `designer` or `architect`, resume that agent once with `SendMessage`, naming the files; when both miss files, resume both in one message. A file counts as missing when its row is absent, blank, or has a `Read` value other than `read` or `NA: <reason>`. A file still missing goes to a fresh agent of the same type. Its brief is the step 3 brief with `Target`, `Diff`, its own report path `.notes/<slug>-<agent>-r<N>-coverage-report.md`, and the missing files listed as its scope. Its rows join that agent's per-file table when you merge. A file left after that is a non-blocking line `coverage gap: <agent>: <files>`.
 
 Check the assembled report against the rules before closing the round. Resume an agent that stopped
 on a usage or rate limit with `SendMessage` once the limit resets; do not dispatch a new one.

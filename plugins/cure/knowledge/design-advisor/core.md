@@ -134,7 +134,7 @@ The criteria name sections of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`;
 | `clarification` | the brief leaves open a choice the repository's own files settle |
 | `alternatives` | a proposal picks a mechanism and its `Reason:` names no alternative it rejected |
 
-Read with Read, Grep and Glob only. In the dispatcher's session a plugin hook denies every other tool; a denied call is final, so do not retry it another way. Raise nothing on the outcome or on what a decision decides: they are the user's. No skeleton and no severity: each finding is applied before the job starts. Return the findings in your reply, then the terminator line `Brief review: <date>; <designer|architect>; findings: <n>`, then the reading footer.
+Read with Read, Grep and Glob only. In the dispatcher's session a plugin hook denies every other tool except SubagentHandback, which delivers the report; a denied call is final, so do not retry it another way. Raise nothing on the outcome or on what a decision decides: they are the user's. No skeleton and no severity: each finding is applied before the job starts. Return the findings in your reply, then the terminator line `Brief review: <date>; <designer|architect>; findings: <n>`, then the reading footer.
 
 ### REVIEW — "what is wrong with this?"
 

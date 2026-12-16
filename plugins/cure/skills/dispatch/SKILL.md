@@ -27,6 +27,7 @@ A small change does not affect customers: a fix, a small refactoring, a doc edit
 |---|---|
 | `repos` | Absolute git toplevels, from `git -C <dir> rev-parse --show-toplevel`. The first is the launch directory: the repository the change is made in, also when the session runs in another repository. When the change edits several repositories, the first is the one the job delivers to, by its branch or PR. |
 | `device` | `bench` when the work needs the hardware bench, else `none`. It declares the use. The job claims the bench for each step at run time. |
+| `change` | `design` or `wiring`; omit for `design`. `wiring` only as `fields.md` "change" states. |
 | `outcome` | One sentence. |
 | `ticket`, `branch` | A small change: the session's current work branch and its ticket. Other work: only when the user stated them. Other work with no stated branch: omit the key; `handoff.branch` (default `new`) gives the job its own branch. A job with `after` and no `branch` inherits the predecessor's branch, except one stacked for overlapping files (`fields.md`, "after"). |
 | `## Decisions` | What the user decided, each with its scope and a source that quotes the user (`fields.md`, "Decisions and proposals"). |
@@ -37,7 +38,7 @@ A small change does not affect customers: a fix, a small refactoring, a doc edit
 | `## Tools` | The repository's build, implement, review and verify agents, its prose reviewer and its PR skill. Take them from its `CLAUDE.md` files (its own and each ancestor directory's up to `$HOME`) and its `.claude/`. |
 | `## Open` | Blockers only, as `skills/goal/rules.md` "Asking" lists them. Settle any other fork as a Proposal with its reason. Omit the section when there are none. |
 
-Read `fields.md` before filling `ticket-summary`, `base`, `delivery`, `after` or a Resource risk line.
+Read `fields.md` before filling `ticket-summary`, `change`, `base`, `delivery`, `after` or a Resource risk line.
 
 Frontmatter grammar: `key: scalar` on one line, `key: [a, b]` inline lists, and block lists of `  - item` lines. Nothing else parses. Put no comma in an item of an inline list.
 

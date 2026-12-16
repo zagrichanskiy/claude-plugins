@@ -12,9 +12,12 @@ import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple, Sequence
 
 from .config import TIERS
+from .handoff import LAUNCH_LINE, Change, Handoff
 
 #: <root>/cli/src/cure_job/goal.py: plugins/cure/ in a checkout, the version
 #: directory in the plugin cache.
@@ -32,12 +35,13 @@ _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
 _OPEN_ITEM = re.compile(r"^[ \t]*\S", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
-_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
-                          re.MULTILINE)
+_SETTLED_START = re.compile(r"^(?:Settled:|##[ \t]+Settled\b.*)[ \t]*$", re.MULTILINE)
+_SETTLED_END = re.compile(r"^(?:#{1,2}[ \t]|(?:Decisions|Proposals|Settled):[ \t]*$)", re.MULTILINE)
 
 LAUNCH_AGENTS = ("designer", "architect")
-#: The failed runs after which an agent of the launch check is spent: approval no longer waits for it.
+#: The runs after which an agent of the launch check is spent: approval no longer waits for it.
 LAUNCH_RUNS = 2
+LAUNCH_LEASE = timedelta(minutes=15)
 
 
 def tier(text: str) -> str | None:
@@ -61,37 +65,73 @@ def open_items(text: str) -> int:
     return count
 
 
+class Start(NamedTuple):
+    agent: str
+    at: datetime
+    failures_at_start: int = 0
+    lost: bool = False
+
+
 @dataclass(frozen=True)
 class LaunchCheck:
-    """The launch check lines of a goal file: the agents with a complete line, and the ``not completed`` lines of
-    each agent, one per failed run."""
     complete: frozenset[str] = frozenset()
     failed: tuple[tuple[str, int], ...] = ()
+    started: tuple[Start, ...] = ()
 
     def failures(self, agent: str) -> int:
         return dict(self.failed).get(agent, 0)
 
-    def rerun(self) -> tuple[str, ...]:
-        """The agents to run once more: not complete, with fewer than :data:`LAUNCH_RUNS` failed runs."""
-        return tuple(agent for agent in LAUNCH_AGENTS
-                     if agent not in self.complete and 0 < self.failures(agent) < LAUNCH_RUNS)
+    def starts(self, agent: str) -> tuple[Start, ...]:
+        return tuple(start for start in self.started if start.agent == agent)
 
-    def spent(self) -> tuple[str, ...]:
-        return tuple(agent for agent in LAUNCH_AGENTS
-                     if agent not in self.complete and self.failures(agent) >= LAUNCH_RUNS)
+    def runs(self, agent: str) -> int:
+        starts = self.starts(agent)
+        return starts[0].failures_at_start + len(starts) if starts else self.failures(agent)
 
-    def missing(self) -> tuple[str, ...]:
-        return tuple(agent for agent in LAUNCH_AGENTS if agent not in self.complete and not self.failures(agent))
+    def running(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        return tuple(agent for agent in agents if agent not in self.complete and self._live(agent, now))
+
+    def _live(self, agent: str, now: datetime) -> bool:
+        starts = self.starts(agent)
+        return (bool(starts) and not starts[-1].lost and self.failures(agent) <= starts[-1].failures_at_start
+                and now - starts[-1].at < LAUNCH_LEASE)
+
+    def pending(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        running = self.running(agents, now)
+        return tuple(agent for agent in agents if agent not in self.complete and agent not in running
+                     and self.runs(agent) < LAUNCH_RUNS)
+
+    def spent(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        running = self.running(agents, now)
+        return tuple(agent for agent in agents if agent not in self.complete and agent not in running
+                     and self.runs(agent) >= LAUNCH_RUNS)
+
+    def unwritten(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        running = self.running(agents, now)
+        return tuple(agent for agent in agents if agent not in self.complete and agent not in running
+                     and self.failures(agent) < self.runs(agent))
+
+    def missing(self, agents: Sequence[str]) -> tuple[str, ...]:
+        return tuple(agent for agent in agents if agent not in self.complete and not self.runs(agent))
+
+    def rerun(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        return tuple(agent for agent in self.pending(agents, now) if self.runs(agent))
+
+
+def launch_agents(handoff: Handoff) -> tuple[str, ...]:
+    return () if handoff.change is Change.WIRING else LAUNCH_AGENTS
 
 
 def launch_check(text: str) -> LaunchCheck:
     complete, failed = set(), Counter()
-    for match in _LAUNCH_LINE.finditer(text):
-        agent = match.group(1)
-        if "not completed" in match.group(2):
-            failed[agent] += 1
-        else:
-            complete.add(agent)
+    for start in _SETTLED_START.finditer(text):
+        following = _SETTLED_END.search(text, start.end())
+        for match in LAUNCH_LINE.finditer(text, start.end(), following.start() if following else len(text)):
+            agent = match.group(1)
+            if "not completed" in match.group(2):
+                failed[agent] += 1
+            else:
+                complete.add(agent)
     return LaunchCheck(frozenset(complete), tuple((agent, failed[agent]) for agent in LAUNCH_AGENTS if failed[agent]))
 
 

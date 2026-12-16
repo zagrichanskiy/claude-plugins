@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from cure_job.events import Claim, Closed, SessionsRemoved, SessionStarted, decode, encode
+from cure_job.events import CheckStarted, ChecksLost, Claim, Closed, SessionsRemoved, SessionStarted, decode, encode
 
 AT = datetime(2026, 10, 13, 17, 42, 5, tzinfo=timezone.utc)
 
@@ -63,3 +63,39 @@ def test_decode_ignores_unknown_keys():
 def test_decode_rejects_bad_lines_with_value_error(line):
     with pytest.raises(ValueError):
         decode(line)
+
+
+def test_check_started_line_shape_and_round_trip():
+    event = CheckStarted(("designer", "architect"), AT, (0, 2))
+    assert encode(event) == '{"event":"check-started","agents":["designer","architect"],"failures":[0,2],"at":"2026-10-13T17:42:05+00:00"}'
+    assert decode(encode(event)) == event
+
+
+def test_check_started_failures_encode_and_decode():
+    event = CheckStarted(("designer", "architect"), AT, (1, 0))
+    assert '"failures":[1,0]' in encode(event)
+    assert decode(encode(event)) == event
+
+
+@pytest.mark.parametrize("failures", [(1,), (-1, 0)])
+def test_check_started_refuses_a_mismatched_or_negative_failure_count(failures):
+    with pytest.raises(ValueError):
+        CheckStarted(("designer", "architect"), AT, failures)
+
+
+@pytest.mark.parametrize("failures", ['[-1]', '["1"]', '[1.5]', '1', '[true]', '[1, 2]'])
+def test_decode_rejects_bad_failure_counts(failures):
+    line = '{"event":"check-started","agents":["designer"],"failures":' + failures + ',"at":"2026-10-13T17:42:05+00:00"}'
+    with pytest.raises(ValueError):
+        decode(line)
+
+
+def test_decode_rejects_a_check_started_line_without_failures():
+    with pytest.raises(ValueError):
+        decode('{"event":"check-started","agents":["designer"],"at":"2026-10-13T17:42:05+00:00"}')
+
+
+def test_checks_lost_line_shape_and_round_trip():
+    event = ChecksLost(AT)
+    assert encode(event) == '{"event":"checks-lost","at":"2026-10-13T17:42:05+00:00"}'
+    assert decode(encode(event)) == event
