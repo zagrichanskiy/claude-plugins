@@ -338,7 +338,7 @@ def test_done_when_12_list_json_shows_goal_and_approved_for_each_stage(h, tmp_pa
 CACHE = "/home/u/.claude/plugins/cache/zagrichanskiy/cure"
 OWN = plugin_version(PLUGIN_ROOT)
 RUNNING = "is running; apply its report first"
-UNWRITTEN = "has a run with no line; write its `not completed: no report within 15 minutes` line"
+UNWRITTEN = "has a run with no line; write its `not completed` line"
 
 
 def written_by(version):
@@ -481,3 +481,43 @@ def test_resume_refuses_a_goal_that_names_a_newer_cure_before_any_resume(h, tmp_
     assert h.run("resume", job_id) == 1
     assert "was written by cure 9999.0.0" in error_of(capsys)
     assert h.claude.resumed == []
+
+
+def start_lines(h, job_id):
+    return [json.loads(line) for line in event_lines(h, job_id) if '"check-started"' in line]
+
+
+def test_check_started_records_the_not_completed_lines_written_so_far_per_agent(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text("## Settled\nBrief review: d; designer; not completed: x\n", encoding="utf-8")
+    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert start_lines(h, job_id)[0]["failures"] == [1, 0]
+
+
+def test_checks_lost_ends_every_running_start_once_and_a_new_start_reads_running_again(h, tmp_path, capsys):
+    job_id = queue_job(h, tmp_path)
+    idle = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text("goal", encoding="utf-8")
+    assert h.run("check-started", job_id, "designer", "architect") == 0
+    h.lines.clear()
+    assert h.run("checks-lost") == 0
+    assert h.lines == [job_id]
+    assert next_actions(h)[job_id] == ["rerun-check"]
+    lines = event_lines(h, job_id)
+    h.lines.clear()
+    assert h.run("checks-lost") == 0
+    assert (h.lines, event_lines(h, job_id), event_lines(h, idle)) == ([], lines, [])
+    assert h.run("check-started", job_id, "designer") == 0
+    assert next_actions(h)[job_id] == ["rerun-check"]
+    h.clock.advance(timedelta(minutes=1))
+    assert h.run("approve", job_id, "--by", "auto") == 1
+    assert f"the launch check of designer {RUNNING}" in error_of(capsys)
+
+
+def test_approve_by_auto_asks_for_a_line_for_a_start_that_checks_lost_ended(h, tmp_path, capsys):
+    job_id = queue_job(h, tmp_path)
+    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert h.run("checks-lost") == 0
+    goal_file(h, job_id).write_text("goal", encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "auto") == 1
+    assert f"the launch check of designer, architect {UNWRITTEN}" in error_of(capsys)

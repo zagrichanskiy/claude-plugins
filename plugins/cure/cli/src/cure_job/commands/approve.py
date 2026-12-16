@@ -20,9 +20,10 @@ class ApproveCommand(Command):
                    "pr: the delivery entry of handoff.md, else handoff.delivery of config.json. A goal.md whose "
                    "read-first rules.md line names the plugin path of a newer cure version than this cure-job is "
                    "refused. --by auto exits 1 while config.json has an error, while the launch check of designer or "
-                   "architect runs (check-started within the last 15 minutes and no line since), or while one of them "
-                   "has no complete Brief review: line under Settled and fewer than two runs (starts or not completed "
-                   "lines), or while one of them has more runs than not completed lines and no complete line; a goal "
+                   "architect runs (check-started within the last 15 minutes and no new not completed line or "
+                   "checks-lost since), or while one of them has no complete Brief review: line under Settled and "
+                   "fewer than two runs (each start, and each not completed line written before the first start), "
+                   "or while one of them has more runs than not completed lines and no complete line; a goal "
                    "whose check was never started is not approved automatically. A handoff with "
                    "change: wiring needs no Brief review: line")
 

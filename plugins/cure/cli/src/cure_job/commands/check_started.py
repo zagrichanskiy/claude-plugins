@@ -12,8 +12,8 @@ class CheckStartedCommand(Command):
     usage = f"cure-job check-started ID {{{','.join(LAUNCH_AGENTS)}}}..."
     help = "record that the launch check agents of a job started"
     description = ("Record that the dispatcher started the launch check agents of a queued, held or awaiting-approval "
-                   "job. cure-job next does not offer an agent whose latest start has no Brief review: line after "
-                   "it and is younger than 15 minutes; each start counts as a run")
+                   "job. cure-job next does not offer an agent whose latest start is younger than 15 minutes and has "
+                   "neither a Brief review: line nor a checks-lost event after it; each start counts as a run")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", metavar="ID", type=job_id_arg, help="job id")

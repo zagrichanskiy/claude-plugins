@@ -122,7 +122,7 @@ def test_cli_md_documents_check_started_and_the_newer_writer_refusal():
     text = read("knowledge/dispatcher/cli.md")
     assert "| `cure-job check-started <id> <agent>...` |" in text
     assert "`job <id>: goal.md was written by cure <v>; this cure-job is <own>; restart the dispatcher`" in text
-    assert "write its `not completed: no report within 15 minutes` line first" in text
+    assert "write its `not completed` line first" in text
 
 
 def test_flows_split_the_launch_check_into_start_job_mode_and_one_edit_for_the_reports():
@@ -139,3 +139,18 @@ def test_the_wave_2_brief_gives_the_deviation_sentence_to_the_designer_only():
 def test_the_handoff_template_and_the_dispatch_skill_state_change_the_same_way():
     assert "change: <wiring; omit for design>" in read("skills/dispatch/template.md")
     assert "`design` or `wiring`; omit for `design`" in read("skills/dispatch/SKILL.md")
+
+
+def test_the_dispatcher_runs_checks_lost_once_on_start_before_the_first_next():
+    text = read("agents/dispatcher.md")
+    assert "On start only, run `cure-job checks-lost` once, before the first `next`" in text
+    assert "| `cure-job checks-lost` |" in read("knowledge/dispatcher/cli.md")
+
+
+def test_flows_pin_the_two_line_expiry_the_drop_rule_and_the_running_skip():
+    text = read("knowledge/dispatcher/flows.md")
+    assert "; not completed: no report within 15 minutes` for an expired start" in text
+    assert "; not completed: no report before the dispatcher restarted` for a start ended by `checks-lost`" in text
+    assert ("Drop a report for a job that is not `queued`, `held` or `awaiting-approval`, a report of an agent whose "
+            "line in `goal.md` is complete, and a report of a run whose `not completed` line is already written") in text
+    assert "On exit 1 with `is running`, skip the job for this wake" in text

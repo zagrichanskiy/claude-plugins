@@ -25,8 +25,8 @@ from typing import Callable, Iterator, NamedTuple, Sequence
 from . import job_id as ids
 from . import ledger
 from .errors import HandoffError, StoreError, UnknownJob
-from .events import CheckStarted, Event, decode, encode
-from .goal import LaunchCheck, digest, launch_check, open_items
+from .events import CheckStarted, ChecksLost, Event, decode, encode
+from .goal import LaunchCheck, Start, digest, launch_check, open_items
 from .handoff import Handoff, parse_handoff
 from .job import JobRecord
 from .result import parse_result
@@ -405,8 +405,7 @@ class JobStore:
             events_mtime=events_mtime,
             archived_runs=_archived_runs(directory),
             open_items=goal_open_items,
-            launch=replace(launch, started=tuple((agent, event.at) for event in events
-                                                 if isinstance(event, CheckStarted) for agent in event.agents)))
+            launch=replace(launch, started=_starts(events)))
 
     def _read_events(self, path: Path) -> tuple[tuple[Event, ...], datetime | None]:
         text, mtime = _read_text(path)
@@ -448,6 +447,13 @@ def _archived_runs(directory: Path) -> frozenset[int]:
             return frozenset()
         raise
     return frozenset(int(match.group(1)) for match in map(_ARCHIVED.fullmatch, names) if match)
+
+
+def _starts(events: tuple[Event, ...]) -> tuple[Start, ...]:
+    lost = max((index for index, event in enumerate(events) if isinstance(event, ChecksLost)), default=-1)
+    return tuple(Start(agent, event.at, failures, index < lost) for index, event in enumerate(events)
+                 if isinstance(event, CheckStarted)
+                 for agent, failures in zip(event.agents, event.failures))
 
 
 def _read_goal(path: Path) -> tuple[str | None, int, LaunchCheck]:

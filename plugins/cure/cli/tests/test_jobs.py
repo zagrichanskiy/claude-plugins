@@ -13,6 +13,7 @@ from cure_job.claude import SessionStatus
 from cure_job.config import DEFAULTS
 from cure_job.events import Claim, Closed, Reported, SessionsRemoved, SessionStarted, WorktreeOpened
 from cure_job.frontmatter import parse
+from cure_job.goal import Start
 from cure_job.providers.jobs import JobsProvider
 from cure_job.resource import DEVICE_BENCH
 from cure_job.state import LAUNCH_GRACE, State
@@ -682,7 +683,7 @@ def test_check_started_writes_its_event_while_it_holds_the_store_lock(jobs, cloc
     monkeypatch.setattr(jobs.store, "append_event", spy)
     jobs.check_started(job_id, ["designer"])
     assert held == [True]
-    assert jobs.store.load(job_id).launch.starts("designer") == (clock(),)
+    assert jobs.store.load(job_id).launch.starts("designer") == (Start("designer", clock(), 0, False),)
 
 
 def test_check_started_refuses_an_unknown_job_and_a_job_with_a_run(jobs, clock):
@@ -692,3 +693,26 @@ def test_check_started_refuses_an_unknown_job_and_a_job_with_a_run(jobs, clock):
     jobs.launch(job_id)
     with pytest.raises(JobStateError, match="check-started needs queued, held or awaiting-approval"):
         jobs.check_started(job_id, ["designer"])
+
+
+def test_checks_lost_writes_its_events_while_it_holds_the_store_lock(jobs, clock, monkeypatch):
+    job_id = new_job(jobs, clock)
+    jobs.check_started(job_id, ["designer"])
+    held = []
+    append = jobs.store.append_event
+
+    def spy(job, event):
+        descriptor = os.open(jobs.store.root / "jobs", os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            held.append(False)
+        except BlockingIOError:
+            held.append(True)
+        finally:
+            os.close(descriptor)
+        append(job, event)
+
+    monkeypatch.setattr(jobs.store, "append_event", spy)
+    assert jobs.checks_lost() == [job_id]
+    assert held == [True]
+    assert jobs.store.load(job_id).launch.starts("designer")[0].lost is True

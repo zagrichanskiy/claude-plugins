@@ -14,7 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Sequence
+from typing import NamedTuple, Sequence
 
 from .config import TIERS
 from .handoff import LAUNCH_LINE, Change, Handoff
@@ -67,25 +67,36 @@ def open_items(text: str) -> int:
     return count
 
 
+class Start(NamedTuple):
+    agent: str
+    at: datetime
+    failures_at_start: int = 0
+    lost: bool = False
+
+
 @dataclass(frozen=True)
 class LaunchCheck:
     complete: frozenset[str] = frozenset()
     failed: tuple[tuple[str, int], ...] = ()
-    started: tuple[tuple[str, datetime], ...] = ()
+    started: tuple[Start, ...] = ()
 
     def failures(self, agent: str) -> int:
         return dict(self.failed).get(agent, 0)
 
-    def starts(self, agent: str) -> tuple[datetime, ...]:
-        return tuple(at for name, at in self.started if name == agent)
+    def starts(self, agent: str) -> tuple[Start, ...]:
+        return tuple(start for start in self.started if start.agent == agent)
 
     def runs(self, agent: str) -> int:
-        return max(len(self.starts(agent)), self.failures(agent))
+        starts = self.starts(agent)
+        return starts[0].failures_at_start + len(starts) if starts else self.failures(agent)
 
     def running(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
-        return tuple(agent for agent in agents if agent not in self.complete
-                     and len(self.starts(agent)) > self.failures(agent)
-                     and now - self.starts(agent)[-1] < LAUNCH_LEASE)
+        return tuple(agent for agent in agents if agent not in self.complete and self._live(agent, now))
+
+    def _live(self, agent: str, now: datetime) -> bool:
+        starts = self.starts(agent)
+        return (bool(starts) and not starts[-1].lost and self.failures(agent) <= starts[-1].failures_at_start
+                and now - starts[-1].at < LAUNCH_LEASE)
 
     def pending(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
         running = self.running(agents, now)
@@ -96,6 +107,11 @@ class LaunchCheck:
         running = self.running(agents, now)
         return tuple(agent for agent in agents if agent not in self.complete and agent not in running
                      and self.runs(agent) >= LAUNCH_RUNS)
+
+    def unwritten(self, agents: Sequence[str], now: datetime) -> tuple[str, ...]:
+        running = self.running(agents, now)
+        return tuple(agent for agent in agents if agent not in self.complete and agent not in running
+                     and self.failures(agent) < self.runs(agent))
 
     def missing(self, agents: Sequence[str]) -> tuple[str, ...]:
         return tuple(agent for agent in agents if agent not in self.complete and not self.runs(agent))
