@@ -97,7 +97,6 @@ the project's conventions, test command and run command from the repo.
 | `qa` | Runs the test suite, or a named subset, and reports pass/fail with failure detail. It reports only; it never fixes what it finds. |
 | `tracker` | Runs every tracker read, comment, transition, field write and ticket creation of a job. For split-off work it creates a ticket, copies the original's fields and links, links the tickets and rewrites the original; for `cure:split` it uses the tracker MCP tools, else `split.jira-command`. Returns ids and manual steps. |
 | `reviewer` | Reviews the working diff, or named files, for correctness bugs and design problems, and reports ranked findings with a concrete failing scenario for each. Loads a C++ or Python pitfall supplement only for the change's language. Writes only the report file the caller names; never edits code. |
-| `reference-check` | Compares a plan or a diff with the standard way, from primary sources it opens, and reports each departure. Runs as the launch check and as the review round 1 reviewer that never receives the session's proposals. Started with the `Agent` tool as a subagent, never as a forked skill. A departure from the standard is a note for the job's reviewers, settled by its recommended option; a check without WebFetch returns one `not run: no web tool` line. Reads and fetches; never edits. |
 | `verifier` | Drives the change end-to-end in the real application to confirm the behaviour works, rather than that the suite passes. Never edits. |
 | `skill-author` | Creates and updates Claude Code skills from a description or source material, including the skills in this repository. |
 
@@ -105,7 +104,7 @@ the project's conventions, test command and run command from the repo.
 
 | Agent | Description |
 |---|---|
-| `dispatcher` | Scans the job queue (`cure-job prune`, then `cure-job next --json`: one element per job with its ordered actions) on start and on every wake-up message, runs `cure:goal` for each queued or held handoff, prints a 3-line summary, starts the launch check (`cure:reference-check` and a brief review by `cure:designer` and `cure:architect`), then runs `cure-job approve --by auto` for every job after it settles each choice by its recommended option and fixes the prelaunch checks it can, and `cure-job launch` for an `approved` job. `launch` refuses a run-1 job that is not `approved`. It asks a job's blockers when the owning session is unreachable. Handles lost, stalled, blocked, invalid and needs-input jobs, and tells the origin session when a job finishes. Has `memory: user`, `model: inherit` and the `Agent` tool limited to `cure:reference-check`, `cure:designer` and `cure:architect`, which it starts for the launch check. |
+| `dispatcher` | Scans the job queue (`cure-job prune`, then `cure-job next --json`: one element per job with its ordered actions) on start and on every wake-up message, runs `cure:goal` for each queued or held handoff, prints a 3-line summary, starts the launch check (a brief review by `cure:designer` and `cure:architect`), then runs `cure-job approve --by auto` for every job after it settles each choice by its recommended option and fixes the prelaunch checks it can, and `cure-job launch` for an `approved` job. `launch` refuses a run-1 job that is not `approved`. It asks a job's blockers when the owning session is unreachable. Handles lost, stalled, blocked, invalid and needs-input jobs, and tells the origin session when a job finishes. Has `memory: user`, `model: inherit` and the `Agent` tool limited to `cure:designer` and `cure:architect`, which it starts for the launch check. |
 | `orchestrator` | The session agent of a Light or Full job run. Its system prompt carries `skills/goal/rules.md` (the "All tiers" and "Light and Full" sections) and `skills/goal/short-holds.md` (the short-hold claim protocol), which context compaction does not drop. The exit protocol is in the job's goal file. `scripts/lint-plugin.py` fails when a copy differs from its file. Tools: `Read`, `Grep`, `Glob`, `Bash`, `Agent`, `Skill`, `SendMessage`; no `Edit` or `Write`, so it edits no code. It writes the ledger and retrospective with `Bash` heredocs. It runs every git write and pull request of the job itself. |
 
 Start the dispatcher once per machine:
@@ -139,7 +138,7 @@ every job that finished while it was stopped.
 
 | Skill | Invocation | Description |
 |---|---|---|
-| `goal` | `/cure:goal` | Writes the brief that `/goal @<file>` runs from: asks every open question in one round first, then an orchestrator-led work list with an agent per step and a closing retrospective that writes evidence-backed change proposals to `~/.claude/retros/`, a review-then-fix split with a severity floor, designer and live-verification gates, a measurable done-when list and the standing rules, then measures the file with `wc -c`. |
+| `goal` | `/cure:goal` | Writes the brief that `/goal @<file>` runs from: asks every open question in one round first, then an orchestrator-led work list with an agent per step and a closing retrospective that writes evidence-backed change proposals to `~/.claude/retros/`, a review-then-fix split with a severity floor, designer, architect and live-verification gates, a measurable done-when list and the standing rules, then measures the file with `wc -c`. |
 | `dispatch` | `/cure:dispatch` | Hands a task from the current session to the dispatcher as a queued job: fills a handoff file from the session's context, writes it with `cure-job new` and sends the dispatcher the job id. When the estimate of a repository, plus the current diff of the target PR, exceeds the cap (`split.limit`), it splits without asking into the fewest chained part jobs (`after:`), each at or under the cap. |
 | `split` | `/cure:split` | Splits a finished branch into a chain of parts, each at or under the cap and each building and passing its tests. It plans the whole chain first, removes the excess from `<branch>` and stacks one branch per part. Under `delivery: pr` it creates a ticket per part (tracker from the ticket form, `split.tracker` with no ticket), pushes the chain and opens the pull requests; under `commit` (the default) it creates only the local stacked branches. The calling session runs git; the `tracker` and `qa` agents run tickets and tests. `cure:goal` calls it when the PR diff passes the cap (`split.limit`). |
 | `note` | `/cure:note` | Gives working notes one home per repository, frontmatter that states their own end, and a sweep that deletes the ones a merged PR or committed document has superseded. Also writes design notes (problem, decisions, rejected, open, next steps). |
@@ -158,7 +157,7 @@ and every reply made while a skill that prescribes its own reply format is in us
 was started.
 
 **Hooks** — `plugins/cure/hooks/hooks.json`, the reminder and `flat-artifact-check` enforce the `Flat` rules on identifiers and
-soft-offer closers (the reminder also restates the reply-length limit). A second `PreToolUse` hook allows WebFetch and WebSearch only inside the `cure:reference-check` subagent. The output style carries the
+soft-offer closers (the reminder also restates the reply-length limit). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the `cure:designer` and `cure:architect` brief reviews to Read, Grep and Glob. The output style carries the
 length and identifier rules in full. Names go on identifiers the user knows or can open (tickets,
 PRs, issues, controls, sections, requirement ids). In a reply, an id the user cannot open and has
 not seen (review finding numbers, ledger item numbers, a job's internal step or work-item numbers)
@@ -229,7 +228,7 @@ Every agent states its own `model` and `effort`, by role:
 
 | Role | Agents | Model | Effort |
 |---|---|---|---|
-| Judgement | `architect`, `designer`, `security-expert`, `reviewer`, `reference-check`, `ui-reviewer`, `ux-reviewer` | `opus` | `high` |
+| Judgement | `architect`, `designer`, `security-expert`, `reviewer`, `ui-reviewer`, `ux-reviewer` | `opus` | `high` |
 | Production | `implementer` | `opus` | `medium` |
 | Production | `test-author`, `skill-author` | `sonnet` | `medium` |
 | Mechanical | `collector`, `verifier` | `sonnet` | `medium` |

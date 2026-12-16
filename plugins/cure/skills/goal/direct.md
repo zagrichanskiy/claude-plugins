@@ -12,24 +12,11 @@ and delete it when that lands.
 
 ## Questions
 
-Before the question round, follow `skills/dispatch/fields.md` "Method" for the goal's Work and Reference.
+Before the question round, follow `skills/dispatch/fields.md` "Side effects" for the goal's Work.
 
 In the question round, ask with `AskUserQuestion` and wait for the answer.
 
 Record a fork with no user-visible effect as an assumption.
-
-Before the question round, write the launch input to `<repo>/.notes/tmp/launch-input.md` in the
-form of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/template.md`: the frontmatter `repos`, `device: none`
-and `outcome`, then `## Decisions` (the user's, with `Source:`) and `## Reference`. Run
-`${CLAUDE_PLUGIN_ROOT}/bin/cure-job reference-brief <repo>/.notes/tmp/launch-input.md` and start
-subagent `cure:reference-check` with the `Agent` tool: its prompt is the command's stdout verbatim,
-then the line `Task: plan check.`, as a direct run has no dispatcher. When the Agent call
-returns the report itself, that result is the report. When it returns only a start, wait for the
-completion notification before the question round. When a failure notification
-arrives or the report has no `Reference check:` line, tell the user and ask how to go on; never skip
-the check silently. A report whose `Reference check:` line says `not run: no web tool` is complete:
-record the line under Settled, never start the check again for it, and form no question and no
-`departure:` item. Delete the input file once the check's report is recorded. Settle each `departure:` line by its recommended option, record it under Proposals and show it in one line of the question round.
 
 ## Template text
 

@@ -19,8 +19,8 @@ class NewCommand(Command):
     usage = "cure-job new --slug SLUG [--ticket-summary TEXT] [FILE]"
     help = "queue a handoff as a new job"
     description = ("Queue a handoff as a new job and print the job id and the message to send. The origin is "
-                   "the session of $CLAUDE_CODE_MESSAGING_SOCKET; a handoff that names an origin, holds a line other "
-                   "than a run line under ## Settled, or has no ## Reference section is refused")
+                   "the session of $CLAUDE_CODE_MESSAGING_SOCKET; a handoff that names an origin or holds a line other "
+                   "than a run line under ## Settled is refused")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("file", metavar="FILE", nargs="?", default=_STDIN,

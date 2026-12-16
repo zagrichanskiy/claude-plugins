@@ -30,7 +30,7 @@ from ..config import Config
 from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
                       UnknownJob)
 from ..events import Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested
-from ..goal import PLUGIN_ROOT, launch_check, tier
+from ..goal import PLUGIN_ROOT, delivery, launch_check, tier
 from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
 from ..result import Report, render_result
@@ -175,14 +175,18 @@ class JobsProvider:
     def approve(self, job_id: str, by: str) -> None:
         """Record the approval of the current ``goal.md`` of an unlaunched job without open items.
 
-        Reads only this job. A second call for the same goal writes nothing.
+        A Solo goal with delivery ``pr`` is refused. Reads only this job. A second call for the same goal writes nothing.
         """
         record = self.store.load(job_id)
         check(Op.APPROVE, Check(record, "approve"))
         if record.approved:
             return
+        text = self.store.read_goal(job_id)
+        if tier(text) == "Solo" and delivery(text) == "pr":
+            raise JobStateError(f"job {job_id}: goal.md is tier Solo with delivery pr; a job that opens a pull "
+                                "request is Light or Full, so rewrite the goal")
         if by == "auto":
-            launch = launch_check(self.store.read_goal(job_id))
+            launch = launch_check(text)
             if launch.missing():
                 raise JobStateError(f"job {job_id}: goal.md has no launch check line for "
                                     f"{', '.join(launch.missing())}; run the launch check first")

@@ -6,15 +6,12 @@ in this mode.
 ## Input
 
 - The job directory is the handoff's directory. The job id is that directory's name.
-- Read the handoff file as the conversation. The caller passes the launch check's report
-  (`reference-check`: its table, its `departure:` lines and its `Reference check:` line) and the brief review's two reports (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. A report whose `Reference check:` line says `not run: no web tool` is complete: write that line under Settled word for word, and never start the check again for it. When `goal.md` exists (`rerun-check`), edit it: apply the report as "Questions" states and add its
+- Read the handoff file as the conversation. The launch check is the brief review by `designer` and `architect`. The caller passes its two reports (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. When `goal.md` exists (`rerun-check`), edit it: apply the report as "Questions" states and add its
   line under Settled beside the earlier `not completed` line. A `brief:` fix whose quoted text is no
   longer in `goal.md` becomes a step of the design step.
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
-  (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, `## Reference` lines
-  Reference, run lines of `## Settled` Settled. A handoff without `## Reference` is in the old form:
-  copy each `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
-  Resource risk, Checked) under Proposals with `Reason: as written; handoff in the old form`.
+  (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, run lines of `## Settled` Settled. A handoff section this file does not name is not copied into the goal. A `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
+  Resource risk, Checked) goes under Proposals with `Reason: as written; handoff in the old form`.
 - Read the `CLAUDE.md` files and the `.claude/` of each repository in `repos`. The `CLAUDE.md` files
   are the repository's own and each ancestor directory's up to `$HOME`.
 - Read `handoff.delivery`, `handoff.branch`, `handoff.resource-risk`, `split.limit`, `split.factor` and `worktree.root`
@@ -97,25 +94,16 @@ Record each fork in `<job>/goal.md`.
   `(recommended)`, with its options and reason on one line. A handoff `## Open` item that is a
   blocker (`rules.md` "Asking") stays under `## Open`; settle any other, and a fork `config get`
   does not answer, this way. A base both lookups leave unresolved is a blocker.
-- Each `departure:` line of the launch check is settled by its recommended option. Option (1):
-  apply its change as a `brief:` fix is applied, to the Work or Proposal text it names; a change
-  that needs a source opened or a command run becomes a step of work item 1 or of the design
-  step; when it names a pattern for an artifact kind, add `Pattern: <kind>: <pattern>, <URL>
-  (launch check)` to the Reference block. Option (2): change nothing. Copy the line under
-  Proposals verbatim, ending `Settled: option <n> (recommended); applied.` It stays a Proposal:
-  the job's reviewers may raise it. Write the `Reference check: <date>; departures: <n>; sources:
-  <URLs>` line under Settled in the same write.
 - Each `brief:` line of the brief review: apply its `Fix:` to the text it quotes. A `form` line
   leaves Work and Proposals; a decision whose scope does not cover the outcome moves under
   Proposals with `Reason: brief review: made for <scope>`. A fix that needs work (a source to open,
   a command to run) becomes a step of work item 1 or of the design step, never an edit of
-  Decisions or Reference. When a `brief:` line and a `departure:` line name the same text, the
-  `departure:` line's option wins. Copy each line under Proposals ending `Settled: applied.` Copy
+  Decisions. Copy each line under Proposals ending `Settled: applied.` Copy
   each agent's `Brief review:` line under Settled word for word, one per agent. When two `brief:`
   lines quote the same text with different fixes, apply neither; add a step to the design step that
   names both. The fixes get no confirmation pass: the job's review rounds judge the result, at no
   extra pair of Opus runs per job.
-- A `not completed` line of the launch check or of the brief review goes under Settled word for
+- A `not completed` line of the brief review goes under Settled word for
   word, beside any earlier one for the same agent: each line is one run, and `cure-job` counts them.
 - A blocker (`rules.md` "Asking") is one `- ` item under a heading spelled exactly `## Open`,
   stating the situation and what the user must do, on one line.

@@ -9,10 +9,11 @@ ticket is Light or Full.
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, `reference-check` (the orchestrator starts it with the `Agent` tool) in a full review, retrospective. |
-| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md` and `designer` required (the orchestrator runs `reference-check` in a full review and passes its report), `verifier`, retrospective. |
+| Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, retrospective. |
+| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md`, `designer` and `architect` in every round, `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
+- A job whose `delivery` is `pr` is Light or Full.
 - Light has N review rounds (N: `review-policy.md`) and no live-verification gate. A repository's
   `CLAUDE.md` may set a higher count; it replaces `reviews.Light` before the min (`review-policy.md`).
 - Read N once: `<plugin-root>/bin/cure-job config get reviews.<tier>`. Write N = min(`reviews.<tier>`, or the higher

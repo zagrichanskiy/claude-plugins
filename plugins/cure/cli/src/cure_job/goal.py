@@ -32,10 +32,11 @@ _OPEN_HEADING = re.compile(r"^## Open\b.*$", re.MULTILINE)
 _OPEN_ITEM = re.compile(r"^[ \t]*\S", re.MULTILINE)
 _NEXT_HEADING = re.compile(r"^#{1,2} ", re.MULTILINE)
 _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
-_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?(?:Reference check:"
-                          r"|Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;)(.*)$", re.MULTILINE)
+_LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
+                          re.MULTILINE)
+_DELIVERY_LINE = re.compile(r"^[ \t]*(?:[-*] )?(?:Effective )?delivery:[ \t]*`?(\w+)`?", re.MULTILINE | re.IGNORECASE)
 
-LAUNCH_AGENTS = ("reference-check", "designer", "architect")
+LAUNCH_AGENTS = ("designer", "architect")
 #: The failed runs after which an agent of the launch check is spent: approval no longer waits for it.
 LAUNCH_RUNS = 2
 
@@ -50,6 +51,12 @@ def tier(text: str) -> str | None:
     if match is None or match.group(1) not in TIERS:
         return None
     return match.group(1)
+
+
+def delivery(text: str) -> str | None:
+    """The value of the first ``Delivery:`` or ``Effective delivery:`` line, lowercased, or None when no line has one."""
+    match = _DELIVERY_LINE.search(text)
+    return match.group(1).lower() if match else None
 
 
 def open_items(text: str) -> int:
@@ -87,7 +94,7 @@ class LaunchCheck:
 def launch_check(text: str) -> LaunchCheck:
     complete, failed = set(), Counter()
     for match in _LAUNCH_LINE.finditer(text):
-        agent = match.group(1) or "reference-check"
+        agent = match.group(1)
         if "not completed" in match.group(2):
             failed[agent] += 1
         else:
