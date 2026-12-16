@@ -121,7 +121,7 @@ C++ supplement named the pitfall. Each of these guards addresses one miss; keep 
 | "Nothing else syncs" built on a grep for `fsync` only | `core.md` rule 12 and `reviewer.md`: an absence claim names its search |
 
 The earlier findings are deliberately not given to the agents. That would be a topic brief, which
-`review-change` step 3 forbids; the carry-over check belongs to the merge.
+`review-change` step 3 forbids; the carry-over check belongs to the merge. An agent's own earlier report in a continued round (`Previous:`) is not a topic brief; carry-over of other agents' findings stays with the merge.
 
 ## Goals that edit cure's own prompts
 

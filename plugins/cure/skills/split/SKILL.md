@@ -32,7 +32,7 @@ Before each `qa` dispatch, this session runs `git switch <part branch>` (the `fi
 4. Test every scratch part, review part 1, run the fix loop (section "Tests").
 5. `pr` only: create the tickets (section "Tickets"). Their ids fix the final branch names and messages.
 6. Build `<branch>` and the stacked branches once, with final names (section "Build the chain").
-7. `pr` only: push the chain, open the pull requests, link the tickets (sections "Publish" and "Tickets").
+7. `pr` only: push the chain, open the pull requests, link the tickets (sections "Publish" and "Tickets"); write each part's review log and rename `branch-<branch>/` for part 1 (`review-policy.md`).
 8. Switch to `<branch>` with the `branch` operation, then report.
 
 Every exit leaves `<branch>` checked out. Stage with explicit paths; never `git add -A` or `git add .`.

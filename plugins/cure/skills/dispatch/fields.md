@@ -33,7 +33,7 @@ A line is a decision only with `Scope:` and `Source:`. `Source:` holds the user'
 
 ## Reference per artifact kind
 
-`## Reference` covers every kind of artifact the job changes: configuration and manifests, code, tests, CI workflows, documents, and any other. Each kind has a `Pattern: <kind>:` line with a URL and its `Unchanged: <kind>:` and `Differs: <kind>:` lines, or `None: <kind>: <where it was looked for>`. Open each page and read it before writing `Unchanged:` and `Differs:`. The brief review reports a kind the Work changes with neither line; `cure:reference-check` reports a `None:` line that a source answers.
+`## Reference` covers every kind of artifact the job changes: configuration and manifests, code, tests, CI workflows, documents, and any other. Each kind has a `Pattern: <kind>:` line with a URL and its `Unchanged: <kind>:` and `Differs: <kind>:` lines, or `None: <kind>: <where it was looked for>`. For tests, the pattern is `review-policy.md` "Tests" unless the handoff names a better source. Open each page and read it before writing `Unchanged:` and `Differs:`. The brief review reports a kind the Work changes with neither line; `cure:reference-check` reports a `None:` line that a source answers.
 
 ## Form
 

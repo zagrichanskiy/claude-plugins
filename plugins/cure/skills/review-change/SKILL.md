@@ -14,7 +14,7 @@ what to open.
 State in one line before dispatching: the base, the branches or pull requests, the repositories, the
 token budget, and whether the target is a **C++ change**. Resolve it with
 `git diff --stat <base>...HEAD`, `gh pr view`, `gh pr diff`. Never substitute a local `git diff` for
-an unchecked-out pull request. Every agent inherits this boundary.
+an unchecked-out pull request. Every agent inherits this boundary. A caller's `Target: <range>` is the boundary; step 1a never widens it. For a range target the diff is `git log -p --first-parent --no-merges <range>` and the stat `git log --first-parent --no-merges --numstat <range>`; with uncommitted work the diff adds `git diff HEAD` and the untracked files, and the stat adds `git diff --numstat HEAD`.
 
 - A C++ change has at least one *Changed C++ file*, as `${CLAUDE_PLUGIN_ROOT}/agents/collector.md`
   *Gating signals* defines it. It runs step 3a; any other change runs step 3.
@@ -23,7 +23,7 @@ an unchecked-out pull request. Every agent inherits this boundary.
   agent's per-leg usage (step 5) nears it with findings open, stop the agent, take what it returned,
   and say so in the close-out.
 - Find earlier review reports of the same target (under `.notes/`, a published report the user
-  names, an earlier digest). Record each and the commits since. Do not pass their findings to the
+  names, an earlier digest, and the directory of the caller's `Decision log:` path (`r<k>-*.md`)). Record each and the commits since. Do not pass their findings to the
   agents; step 4 uses them.
 - For a C++ change, read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/cpp-change.md` §Registration check
   before dispatching anything.
@@ -37,7 +37,7 @@ agent over the threshold forces the full pipeline from step 2.
 
 ## 2. Collect once
 
-Dispatch `collector` with the target and a digest path (default `.notes/<slug>-digest.md` at the
+Dispatch `collector` with the target (for a range target: `Target: <range>; the change is `git log -p --first-parent --no-merges <range>` then the working tree, file <diff path>; never `git diff <range>``) and a digest path (default `.notes/<slug>-digest.md` at the
 repository root, per the `note` skill). Wait for it.
 
 Run it once per target. Re-run it only when the target changes materially, and say the digest is
@@ -45,7 +45,7 @@ stale. Skip it for a handful of files in one repository, never for a C++ change.
 
 ## 3. Judge in parallel
 
-For a C++ change, dispatch by step 3a instead of this table. Otherwise dispatch the agents the
+For a C++ change, dispatch by step 3a instead of this table. A caller that passes `Roster: <path>` gets the agents of that file's "Roster" in round 1; in a round with a `Round:` line, the agents the caller lists (`review-policy.md` "Rounds across jobs"); this table does not choose. Otherwise dispatch the agents the
 change warrants, in one message so they run concurrently:
 
 | Agent | Dispatch it when |
@@ -63,7 +63,7 @@ Give each agent this brief and nothing that constrains its reading. `reviewer`, 
 distinctly:
 
 ```
-Target: <the boundary from step 1>
+Target: <the boundary from step 1; for a range target: `<range>; the change is `git log -p --first-parent --no-merges <range>` then the working tree, file <diff path>; never `git diff <range>``>
 Digest: <path> — read it first; it is a map, not evidence. Cite the source for every finding.
 Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yourself; do not return it in full to the caller.
 Token budget: <the figure from step 1>
@@ -71,7 +71,10 @@ Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the
 Proposals: <the caller's Proposals, the author's plan; raise one that departs from standard practice. Omit when none>
 Reference: <the caller's Reference block: the pattern per artifact kind, or `None:`; judge against it, not against the Proposals. Omit when none>
 Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
+Decision log: <the caller's review log path; a row is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row. Omit when none>
+Threat model: <the caller's Settled line; a finding beyond it is marked `beyond boundary` and ranked NITPICK. Omit when none>
 Round: <the caller's Round line, word for word. Omit when the caller's brief has none>
+Previous: <in a re-check round, the agent's own report of the last round>
 Task: REVIEW. Decide for yourself which files to open.
 ```
 
@@ -82,7 +85,8 @@ Task: REVIEW. Decide for yourself which files to open.
   write `.notes/<slug>-r<N>-brief.md` with these lines: `Target:`, `Diff:` (written to
   `.notes/<slug>-r<N>.diff`: `gh pr diff <number>` for a pull request not checked out; for a
   checkout with uncommitted changes `git diff --merge-base <base>` plus `git diff --no-index /dev/null <file>` for
-  each untracked file; otherwise `git diff <base>...HEAD`; `<base>` is the base step 1 fixed),
+  each untracked file; otherwise `git diff <base>...HEAD`; `<base>` is the base step 1 fixed; with a
+  caller's `Target:` range, the policy's range),
   `Outcome:` (what the caller states the change is for), `Decisions:`
   (only what the caller states as the user's decisions, with their source; omit when none),
   `Round:` when the caller gives one and `Previous:` (the saved report of the earlier round) in a
@@ -94,12 +98,12 @@ Task: REVIEW. Decide for yourself which files to open.
 - Add project context if useful. Add no topics: no area, defect class or earlier finding to look at.
 - The prose reviewer's `Target` is the prose of the diff: added or changed code comments, documents,
   the commit message and the PR text. When it holds no `Write`, brief it as the `ui-reviewer` bullet
-  says. Its findings merge like any agent's. A C++ change dispatches it in wave 1 of step 3a.
+  says. Its findings merge like any agent's. The caller passes the diff file and the absolute worktree paths of the changed documents; the reviewer raises only text the diff adds or changes. A C++ change dispatches it in wave 1 of step 3a.
 
 ## 3a. C++ change: two waves
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/review-change/cpp-change.md` before dispatching. It holds the
-gating table, the wave briefs and the skip lines. Run wave 1, wait, then run wave 2 (`designer`).
+gating table, the wave briefs and the skip lines. Run wave 1, wait, then run wave 2 (`designer`). With `Roster:`, `architect` and `security-expert` are also dispatched when the roster selects them.
 
 ## 4. Merge
 
@@ -114,7 +118,7 @@ on a usage or rate limit with `SendMessage` once the limit resets; do not dispat
 
 - State plainly, before the summary counts, whether the round passes the severity floor: it passes
   when no `MUST-FIX` or `SHOULD-CONSIDER` finding is open in any section. `NITPICK`s and
-  `enhancement`s do not hold the round open. The caller's fix step fixes them with each round's
+  `enhancement`s do not hold the round open. The caller's fix step fixes them, except `beyond boundary`, with each round's
   fixes; those of the last round go in one fix pass that the tests and lint verify.
 - Report each agent's reading footer and per-leg token usage (for a resumed agent, the difference
   from its previous report, never the cumulative figure), and the number of agents dispatched. Compare

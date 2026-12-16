@@ -7,7 +7,8 @@ re-run. A change past the split cap is split at the size check into stacked part
 Size never stops or fails a job.
 
 - Count changed lines per repository: insertions plus deletions of `git diff --shortstat <base commit>`
-  (work item 1's record), plus the lines of untracked files
+  (work item 1's record; for a branch that took `update-branch`, of `git log --first-parent --no-merges
+  --numstat <base commit>..HEAD`), plus the lines of untracked files
   (`git ls-files -z --others --exclude-standard | xargs -0 cat | wc -l`), excluding the paths of the
   dirty-tree baseline. Do not use `git add -N`; its entries break `git stash` and `git rebase`.
 - In a Light or Full goal, record the cap in Settled at draft time: read
@@ -22,6 +23,8 @@ Size never stops or fails a job.
   - A `designer` or `architect` consult estimates raw changed lines, without the reserve. The goal
     takes the larger of its raw estimate and the consult's.
   - Add a review reserve of 50% on top of that.
+  - The Settled line may end `, M files` (`Estimate: ~N changed lines, M files`; M from the consult).
+  - A dependency whose lock or generated files add more than 100 changed lines for one import is refused: the job finds another way or leaves it out, and reports it.
 - The test-author brief states a line budget, the test estimate, beside the list of behaviours to
   cover.
 - A goal with a test-author step has a work item between the implementer item and the test-author

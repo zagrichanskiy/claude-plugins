@@ -37,6 +37,8 @@ memory: user
 
 ## Scope
 
+The brief's `Threat model:` is the boundary. Mark a finding beyond it `beyond boundary` and grade it `low`; it does not affect the verdict. In a later round raise only a defect.
+
 In scope: threat modelling, trust boundaries, authentication and authorization design, key and
 identity lifecycle, protocol-level security, privilege separation, residual-risk assessment.
 
