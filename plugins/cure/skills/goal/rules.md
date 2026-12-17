@@ -147,8 +147,17 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   the final message names it, `launch check not completed: <agents>`.
 ## Light and Full
 
-- The main session orchestrates: it dispatches agents, keeps the ledger, checks completeness. It reads
-  no source and edits no code.
+- The main session orchestrates: it dispatches agents, keeps the ledger, checks completeness.
+  - Job run: the `cure:orchestrator` session reads no source and edits no code.
+  - Direct run: the main session may read source and implement an implementation item or a review
+    fix itself. It delegates one that is a separable piece large enough to repay an agent's start-up
+    reading, runs in parallel with another, or produces long output that should stay out of the main
+    context. For what it implements, it is the author agent: every rule here for an author, a fixer,
+    an author brief or a fix brief binds it. It follows "Scope" of
+    `<plugin-root>/agents/implementer.md` and dispatches a consult where "Scope" stops for one. A
+    reviewer re-check, not its own grep, confirms its fixes of the last round.
+  - In both run kinds these stay with their agents: the independent `reviewer`, the prose reviewer
+    the goal names, `qa`, `test-author`, `verifier`, `tracker`, the advisor consults.
 - The orchestrator runs every git write and pull request itself: branch creation, commit, amend,
   rebase, push and PR, with explicit paths. It never asks `implementer`, `test-author` or
   `skill-author` to write to git.
@@ -172,7 +181,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - An agent returns its questions in its report. The orchestrator puts a work item's questions in one
   round. Record a mechanical choice in the ledger as an assumption.
 - An agent report that names a file it left untouched for a finding is a gap. Dispatch that edit
-  before the commit.
+  (direct run: or make it) before the commit.
 - An empty or placeholder report is not a result. Verify the work from `git diff --stat` and the
   item's checks, record the verification in the ledger, and re-dispatch only for the part they do
   not show. A report that never arrived: re-dispatch that agent. A brief that contradicts a constraint an earlier brief gave an
