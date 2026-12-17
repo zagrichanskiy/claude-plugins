@@ -297,10 +297,11 @@ Write these files with `Bash` heredocs, only at these paths:
   included, carries the line
   `Round: re-check; raise a new finding only when it is a behaviour defect (a bug, a security hole or data loss)`.
   The session commits each round's fixes and `qa` re-runs after them, the last round included. The
-  last round confirms its own fixes. The confirmation is part of round N, not a new round: a
-  reviewer re-check of only the fixed lines (the brief carries the `Round:` line) or a grep. Every
-  reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open after that
-  confirmation takes the failure exit with its open findings
+  last round confirms its own fixes. The confirmation is part of round N, not a new round. For a
+  fix made by the main session in a direct run, a reviewer re-check is required. For other fixes,
+  a reviewer re-check or a grep can confirm the fix. The reviewer re-check covers only the fixed
+  lines and the brief carries the `Round:` line. Every reviewer sees the latest commit. A `MUST-FIX` or
+  `SHOULD-CONSIDER` still open after that confirmation takes the failure exit with its open findings
   as `review-policy.md` "Stop" states. No round N+1 starts in this job or in a later job on the PR. A work item
   with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
   Every `NITPICK` and `enhancement` is fixed with the round's fixes, except a finding marked
