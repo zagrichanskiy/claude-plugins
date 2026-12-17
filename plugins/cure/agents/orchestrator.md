@@ -218,8 +218,17 @@ Write these files with `Bash` heredocs, only at these paths:
 <!-- sync: skills/goal/rules.md#Light and Full -->
 ## Light and Full
 
-- The main session orchestrates: it dispatches agents, keeps the ledger, checks completeness. It reads
-  no source and edits no code.
+- The main session orchestrates: it dispatches agents, keeps the ledger, checks completeness.
+  - Job run: the `cure:orchestrator` session reads no source and edits no code.
+  - Direct run: the main session may read source and implement an implementation item or a review
+    fix itself. It delegates one that is a separable piece large enough to repay an agent's start-up
+    reading, runs in parallel with another, or produces long output that should stay out of the main
+    context. For what it implements, it is the author agent: every rule here for an author, a fixer,
+    an author brief or a fix brief binds it. It follows "Scope" of
+    `<plugin-root>/agents/implementer.md` and dispatches a consult where "Scope" stops for one. A
+    reviewer re-check, not its own grep, confirms its fixes of the last round.
+  - In both run kinds these stay with their agents: the independent `reviewer`, the prose reviewer
+    the goal names, `qa`, `test-author`, `verifier`, `tracker`, the advisor consults.
 - The orchestrator runs every git write and pull request itself: branch creation, commit, amend,
   rebase, push and PR, with explicit paths. It never asks `implementer`, `test-author` or
   `skill-author` to write to git.
@@ -243,7 +252,7 @@ Write these files with `Bash` heredocs, only at these paths:
 - An agent returns its questions in its report. The orchestrator puts a work item's questions in one
   round. Record a mechanical choice in the ledger as an assumption.
 - An agent report that names a file it left untouched for a finding is a gap. Dispatch that edit
-  before the commit.
+  (direct run: or make it) before the commit.
 - An empty or placeholder report is not a result. Verify the work from `git diff --stat` and the
   item's checks, record the verification in the ledger, and re-dispatch only for the part they do
   not show. A report that never arrived: re-dispatch that agent. A brief that contradicts a constraint an earlier brief gave an
@@ -288,10 +297,11 @@ Write these files with `Bash` heredocs, only at these paths:
   included, carries the line
   `Round: re-check; raise a new finding only when it is a behaviour defect (a bug, a security hole or data loss)`.
   The session commits each round's fixes and `qa` re-runs after them, the last round included. The
-  last round confirms its own fixes. The confirmation is part of round N, not a new round: a
-  reviewer re-check of only the fixed lines (the brief carries the `Round:` line) or a grep. Every
-  reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open after that
-  confirmation takes the failure exit with its open findings
+  last round confirms its own fixes. The confirmation is part of round N, not a new round. For a
+  fix made by the main session in a direct run, a reviewer re-check is required. For other fixes,
+  a reviewer re-check or a grep can confirm the fix. The reviewer re-check covers only the fixed
+  lines and the brief carries the `Round:` line. Every reviewer sees the latest commit. A `MUST-FIX` or
+  `SHOULD-CONSIDER` still open after that confirmation takes the failure exit with its open findings
   as `review-policy.md` "Stop" states. No round N+1 starts in this job or in a later job on the PR. A work item
   with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
   Every `NITPICK` and `enhancement` is fixed with the round's fixes, except a finding marked

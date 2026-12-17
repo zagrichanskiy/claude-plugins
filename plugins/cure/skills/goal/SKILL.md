@@ -109,7 +109,7 @@ context compaction and before an exit.
    <each tool Done-when runs>; <each Settled fact, with the command of `rules.md`
    and its output in the ledger (Solo: the transcript)>; <each done-when check run on the base, which must fail there>.
    Print `date --iso-8601=seconds` as `<start>`.
-2. <One step, its agent, its files. A step that writes to git or GitHub (branch, commit, amend, push, PR) is run by the session itself (`git.md`), never by an agent.>
+2. <One step, its agent (direct run: or the main session, as `delegation.md` "Agent per step" states), its files. A step that writes to git or GitHub (branch, commit, amend, push, PR) is run by the session itself (`git.md`), never by an agent.>
    <A tracker step (read, comment, transition, field write, create) names `tracker` as its agent. No other agent of a job has a tracker tool.>
    <Light and Full: the ticket status steps of `rules.md` are `tracker` `transition` steps. Put each into the work item that runs it. A status step adds no done-when item, and no done-when check reads its result. Its result goes to the ledger and the final message.>
 K-1. (Light and Full) <the size-check item text of `sizing.md`>

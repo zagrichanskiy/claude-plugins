@@ -138,7 +138,7 @@ every job that finished while it was stopped.
 
 | Skill | Invocation | Description |
 |---|---|---|
-| `goal` | `/cure:goal` | Writes the brief that `/goal @<file>` runs from: asks every open question in one round first, then an orchestrator-led work list with an agent per step and a closing retrospective that writes evidence-backed change proposals to `~/.claude/retros/`, a review-then-fix split with a severity floor, designer, architect and live-verification gates, a measurable done-when list and the standing rules, then measures the file with `wc -c`. |
+| `goal` | `/cure:goal` | Writes the brief that `/goal @<file>` runs from: asks every open question in one round first, then an orchestrator-led work list with an agent per step (in a direct run the main session may do an implementation step itself) and a closing retrospective that writes evidence-backed change proposals to `~/.claude/retros/`, a review-then-fix split with a severity floor, designer, architect and live-verification gates, a measurable done-when list and the standing rules, then measures the file with `wc -c`. |
 | `dispatch` | `/cure:dispatch` | Hands a task from the current session to the dispatcher as a queued job: fills a handoff file from the session's context, writes it with `cure-job new` and sends the dispatcher the job id. When the estimate of a repository, plus the current diff of the target PR, exceeds the cap (`split.limit`), it splits without asking into the fewest chained part jobs (`after:`), each at or under the cap. |
 | `split` | `/cure:split` | Splits a finished branch into a chain of parts, each at or under the cap and each building and passing its tests. It plans the whole chain first, removes the excess from `<branch>` and stacks one branch per part. Under `delivery: pr` it creates a ticket per part (tracker from the ticket form, `split.tracker` with no ticket), pushes the chain and opens the pull requests; under `commit` (the default) it creates only the local stacked branches. The calling session runs git; the `tracker` and `qa` agents run tickets and tests. `cure:goal` calls it when the PR diff passes the cap (`split.limit`). |
 | `note` | `/cure:note` | Gives working notes one home per repository, frontmatter that states their own end, and a sweep that deletes the ones a merged PR or committed document has superseded. Also writes design notes (problem, decisions, rejected, open, next steps). |
@@ -150,14 +150,14 @@ every job that finished while it was stopped.
 
 **Output style** — `Flat` (`plugins/cure/output-styles/flat.md`), shown as `cure:Flat`. It sets
 `force-for-plugin: true`, so it applies whenever `cure` is enabled and overrides the user's
-`outputStyle` setting. It keeps Claude Code's coding instructions. The limit reads: "A reply is a
-few lines, with no headings and at most one table."; the exceptions are error output, failing tests,
-security findings, confirmations for destructive actions, any detail the user explicitly asks for,
-and every reply made while a skill that prescribes its own reply format is in use, however the skill
-was started.
+`outputStyle` setting. It keeps Claude Code's coding instructions. The length rule reads: "A reply
+is as long as the question needs, with no padding and no background the reader does not need."; the
+exceptions are error output, failing tests, security findings, confirmations for destructive
+actions, any detail the user explicitly asks for, and every reply made while a skill that prescribes
+its own reply format is in use, however the skill was started.
 
 **Hooks** — `plugins/cure/hooks/hooks.json`, the reminder and `flat-artifact-check` enforce the `Flat` rules on identifiers and
-soft-offer closers (the reminder also restates the reply-length limit). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the `cure:designer` and `cure:architect` brief reviews to Read, Grep, Glob and SubagentHandback. The output style carries the
+soft-offer closers (the reminder also restates the reply-length rule). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the `cure:designer` and `cure:architect` brief reviews to Read, Grep, Glob and SubagentHandback. The output style carries the
 length and identifier rules in full. Names go on identifiers the user knows or can open (tickets,
 PRs, issues, controls, sections, requirement ids). In a reply, an id the user cannot open and has
 not seen (review finding numbers, ledger item numbers, a job's internal step or work-item numbers)

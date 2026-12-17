@@ -44,16 +44,21 @@ A Solo goal differs from the template:
 
 ## Delegate, then reflect (Light and Full)
 
-- Orchestrator: the main session dispatches, tracks and checks, and runs every git write and pull request itself. It reads no source and edits no code.
+- Orchestrator: the main session dispatches, tracks and checks, and runs every git write and pull request itself.
+  - Job run: the `cure:orchestrator` session reads no source and edits no code.
+  - Direct run: the main session may read source and implement an implementation item or a review
+    fix itself, as `rules.md` "Light and Full" states.
 - Branch and commits: the orchestrator runs each itself, with explicit paths. No work item
   or agent brief assigns them to `implementer`, `test-author` or `skill-author`; these refuse. The
   orchestrator's commit messages omit attribution trailers
   (`Co-Authored-By`, `Claude-Session:`, "Generated with") when the user's `CLAUDE.md` forbids
   them. Trailers the repository requires, such as `Signed-off-by:`, stay.
-- Agent per step: each work item names its agent. Items with disjoint files run in parallel, except
-  that only one agent at a time builds, runs tests or runs the full lint in the job's tree. Two
-  writing agents that share a CLI or a file format get its command names, run semantics and format in
-  both briefs; otherwise the docs agent runs after the CLI.
+- Agent per step: each work item names its agent. In a direct run an implementation item may name
+  the main session as its implementer; `rules.md` "Light and Full" states when the session delegates
+  instead. Delegated items with disjoint files run in parallel, except that only one agent at a time
+  builds, runs tests or runs the full lint in the job's tree. Two writing agents that share a CLI or
+  a file format get its command names, run semantics and format in both briefs; otherwise the docs
+  agent runs after the CLI.
 - Review-then-fix split: round 1 produces a triaged fix list, not fixes. Fixes ship as small PRs per
   component, each with at most N review rounds (N: `review-policy.md`). The cap counts per PR. A round
   that ended on a failed test or check counts apart from a round spent on review findings. A
@@ -86,7 +91,7 @@ A Solo goal differs from the template:
 - Retrospective: the second-last work item and the done-when item before the clean-up item.
 - Implementer brief: when the repository ships a versioned plugin or package, the brief says to bump
   the version once per branch, not per commit, and points to the repository's version rule when its
-  `CLAUDE.md` has one.
+  `CLAUDE.md` has one. A work item that names the main session as its implementer says the same.
 
 ## Name the tools
 
