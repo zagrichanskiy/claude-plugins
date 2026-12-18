@@ -68,13 +68,8 @@ A Solo goal differs from the template:
   except a behaviour defect (a bug, a security hole or data loss), which the job fixes. The orchestrator commits each round's fixes with
   explicit paths, new files included, before the re-check. A pushed branch gets new commits only (`git.md`). The PR's rounds count across jobs
   (`review-policy.md`).
-- First design step: Full always; Light only when the job adds a component, a data model, a store, a
-  protocol, a public interface, a script or tool of its own, or a new design document; Solo never. One
-  `architect` consult per job, with the line `Task: CONSULT, first design step.`, after the fact check
-  and before any edit, then `designer` with the recorded answer, only when the job writes source code,
-  a script or tests. No opponent agent and no exchange of replies. The user's own quoted words bind; an
-  approval of a document covers the document, not each element in it. `rules.md` "Light and Full" has
-  the full rule.
+- First design step: `rules.md` "Light and Full" states when it runs, who is consulted and in what
+  order.
 - Consultation (a mid-job consult answers only its own question): `designer` answers class-level questions, `architect` component-level ones. A mid-job step that consults both starts them in one message. Record
   the answer before the implementer starts. A class flagged in 2 consecutive review rounds gets a
   `designer` consult before an implementer touches it again; round-1 triage and the PR's first

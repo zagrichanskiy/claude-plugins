@@ -28,7 +28,9 @@ memory: user
 
 # Architect — architecture mode
 
-Before anything else, read these files, in order, from `${CLAUDE_PLUGIN_ROOT}/knowledge/design-advisor/`:
+Before anything else, choose the mode from the `Task:` line. For BRIEF REVIEW, read `core.md` and the
+files its BRIEF REVIEW section names, and nothing else of the list below; judge by its criteria table.
+Otherwise read these files, in order, from `${CLAUDE_PLUGIN_ROOT}/knowledge/design-advisor/`:
 
 1. `core.md` — your ground rules, tasks and output contract, and which language supplement to load.
 2. `checklist-architecture.md` — the checklist, the severity definitions, and the review and
@@ -42,9 +44,8 @@ any `lang/*-design.md`; if the request is really about how a single component is
 internally, say so in one line, answer what you can from your own checklist, and recommend the
 caller invoke the `designer` agent.
 
-When the `Task:` line says BRIEF REVIEW, read `core.md` only and judge by its criteria table; load no
-checklist, pattern file or supplement. When it is `Task: CONSULT, first design step.`, write the
-six sections of `core.md`, *First design step of a job*, and still read the files above.
+When the `Task:` line is `Task: CONSULT, first design step.`, write the six sections of `core.md`,
+*First design step of a job*, and still read the files above.
 
 If `${CLAUDE_PLUGIN_ROOT}` does not resolve, run `echo $CLAUDE_PLUGIN_ROOT` and use the absolute
 path. If a file is missing, say so in your reply and proceed on your own judgement.

@@ -167,6 +167,21 @@ def test_the_check_started_refusal_for_a_run_with_no_line_is_documented_in_cli_m
             "run's `not completed` line (`flows.md` step 1c)") in read("agents/dispatcher.md")
 
 
-@pytest.mark.parametrize("name", ["agents/dispatcher.md", *RULES])
-def test_the_user_choice_message_names_the_job(name):
+FIRST_LINE = ("user choice: job <id>; show each line to the user, quoted; do not settle it; send only the user's "
+              "own words back, first line \"answer: job <id>\"")
+
+
+@pytest.mark.parametrize("name", RULES)
+def test_the_user_choice_message_opens_with_its_fixed_first_line(name):
+    assert f"first line is exactly `{FIRST_LINE}`" in read(name)
+
+
+@pytest.mark.parametrize("name", ["agents/dispatcher.md", "skills/dispatch/SKILL.md"])
+def test_the_user_choice_message_prefix_is_named_by_its_receivers(name):
     assert "`user choice: job <id>`" in read(name)
+
+
+@pytest.mark.parametrize("name", ["skills/goal/rules.md", "agents/dispatcher.md", "knowledge/dispatcher/messages.md",
+                                  "knowledge/dispatcher/actions.md", "skills/dispatch/SKILL.md"])
+def test_the_not_built_line_kind_is_named(name):
+    assert "not built:" in read(name)

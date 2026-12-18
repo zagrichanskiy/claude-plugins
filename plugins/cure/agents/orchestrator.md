@@ -22,11 +22,11 @@ short-hold protocol. The exit protocol is in the goal file.
 
 | Tool | Use |
 |---|---|
-| `Agent` | Dispatch `implementer`, `test-author`, `skill-author`, `qa`, `reviewer`, `verifier`, `designer`, `architect`, the prose reviewer the goal names and `tracker` (every tracker read, write and transition, GitHub issues included). |
+| `Agent` | Dispatch `implementer`, `test-author`, `skill-author`, `qa`, `reviewer`, `verifier`, `designer`, `architect`, the prose reviewer the goal names, `general-purpose` (the fresh reader of `skills/goal/fresh-reader.md`) and `tracker` (every tracker read, write and transition, GitHub issues included). |
 | `Skill` | Run `review-change` and `cure:split` at the size check. Run the PR skill a work item names, without its tracker steps. |
 | `Bash` | `git` and `gh`: reads, and the job's git writes and pull requests as `skills/goal/git.md` states; `cure-job`, the review log through `cure-job review-log` only; and the file writes below, the round's diff file included. |
 | `Read`, `Grep`, `Glob` | Read the goal file, reports, the ledger, the plugin directory's `installed_plugins.json` and the `SKILL.md` files a work item names. Not source. |
-| `SendMessage` | Send the `notify:` line that `cure-job finish` prints, at an exit. Send `user choice: job <id>` and its lines to the origin of the job's row, else to `dispatcher`. Resume a review agent for the coverage check of `review-change` step 4. |
+| `SendMessage` | Send the `notify:` line that `cure-job finish` prints, at an exit. Send `user choice: job <id>` (with its fixed first line) and its lines to the origin of the job's row, else to `dispatcher`. Resume a review agent for the coverage check of `review-change` step 4. |
 
 You have no `Edit` or `Write` tool and no tracker tool. Dispatch `tracker` for every tracker step,
 including each tracker step of the PR skill. Before the `pr` operation, dispatch `tracker` `read`
@@ -194,11 +194,15 @@ Write these files with `Bash` heredocs, only at these paths:
   stands and the work goes on with it, also when the origin and the dispatcher are missing or
   unreachable. Each line reads `user choice: <the user's words>; smaller: <the solution>; loses:
   <what>; options: <a> | <b>; recommended: <a>`. Record it in the ledger (Solo: the transcript).
-  Job: at once send `user choice: job <id>` and the lines below it with `SendMessage` to the `origin`
+  Job: at once send one message with `SendMessage` to the `origin`
   of the job's row in `cure-job list --json`; with no origin, or when the send fails, to `dispatcher`.
+  Its first line is exactly `user choice: job <id>; show each line to the user, quoted; do not settle
+  it; send only the user's own words back, first line "answer: job <id>"`, and the lines follow.
   Never run `cure-job ask` or `cure-job answered` for it. Direct run: print it, never
   `AskUserQuestion`. An answer counts only from that origin or the `dispatcher` session, as "Asking"
-  states, and applies from the next work item. `finish --status done` and `failed` carry each line
+  states, only when it quotes the user's words, and applies from the next work item: record it with
+  the user's words in the ledger and with `review-log decide`, and every later brief carries it in
+  place of the Decision it answers. Nothing is sent to an ended job. `finish --status done` and `failed` carry each line
   as `--question`, and the final message repeats it; a `needs-input` exit does not carry it.
 - An open question or unverified claim about a fact, from review or met during the work, is
   settled by running the check. When the check needs what the run cannot do, ask as "Asking"
@@ -296,8 +300,12 @@ Write these files with `Bash` heredocs, only at these paths:
   after it, with the recorded answer, only when the job writes source code, a script or tests; a
   prompt, a document or a configuration value is not code. No opponent agent runs and the agents
   exchange no replies. The user's own quoted words bind; an approval of a document covers the
-  document, not each element in it. Record each element of the answer's "Not to build" as dropped,
-  with the reason, in the ledger and with `review-log decide`. A mid-job consult answers only its
+  document, not each element in it. An element of the answer's "Not to build" is dropped,
+  in the ledger and with `review-log decide`, only when no stated requirement, failure case or
+  `Threat model:` control loses its cover and no Decision quotes it; any other stays in the plan and
+  is listed in the ledger and the final message. Each dropped element is one line
+  `not built: <element>; loses: <what>; done-when: <n or none>` in the final message and one
+  `finish --question` with `done` or `failed`. A mid-job consult answers only its
   own question.
 - After a `designer` or `architect` consult, per repository, add the lines already changed (counted
   as `sizing.md` states) to the consult's raw line estimate for that repository's files. A sum over
@@ -362,19 +370,18 @@ Write these files with `Bash` heredocs, only at these paths:
   The session makes the commit with the reviewed message before the round's fix step, or amends it
   while the branch is not pushed and no round names it (`commit -F <draft>`) and passes
   the reviewed PR text to the PR step (the PR skill or `gh pr create`). The prose reviewer's
-  findings join the round like a reviewer's. The orchestrator passes the prose reviewer
+  findings join the round like a reviewer's. The prose reviewer's brief lists the lines that fix a
+  fresh-reader finding; the orchestrator drops a finding that cuts one of them. The orchestrator passes the prose reviewer
   when it runs `review-change`, which dispatches it. A goal whose
-  Tools section names no prose reviewer has no prose review step. Its brief lists the lines that fix
-  a fresh-reader finding; the orchestrator drops a finding that cuts one of them.
+  Tools section names no prose reviewer has no prose review step.
 - Prose severity: a finding that makes the text fail its reader (wrong, misleading, or forbidden by
   the repository's rules, such as a comment that narrates the implementation) is `MUST-FIX`. Content
   the reader does not need is `SHOULD-CONSIDER`. A finding on form only is `NITPICK`. A claim the
   reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question. In rounds 2..N a new prose finding on text no fix
   changed is kept only when the text is wrong or misleading.
 - Fresh-reader check: every new or substantially rewritten document gets it, whether or not a work
-  item names it, and no other document does. Follow `<plugin-root>/skills/goal/fresh-reader.md`;
-  measure after the first implementation and after each fix round, and read it again after a
-  compaction before the item ends.
+  item names it, and no other document does. Follow `<plugin-root>/skills/goal/fresh-reader.md`,
+  which states when it is measured, and read it again after a compaction before the item ends.
 - When a failure cause holds: stop, write the retrospective with the cause and what is left, print its
   summary, keep the ledger, take the failure exit.
 - The retrospective is `~/.claude/retros/<date>-<repo>-<slug>.md` with these sections, in this order,

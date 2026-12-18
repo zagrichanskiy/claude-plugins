@@ -72,7 +72,7 @@ files.
 
 ## The brief reviewers' read-only limit is a hook keyed on the dispatcher's session
 
-`hooks/brief-review-read-only.sh` denies `cure:designer` and `cure:architect` every tool but Read,
+`hooks/brief-review-read-only.sh` denies `cure:architect`, and a `cure:designer` run an older session started, every tool but Read,
 Grep and Glob while they run inside the dispatcher's session, where no one answers a permission
 prompt. Hook input names only the subagent's type, never the session's `--agent` (hooks page,
 common input fields), so the hook records each session whose main thread is `cure:dispatcher`

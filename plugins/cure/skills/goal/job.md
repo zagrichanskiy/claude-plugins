@@ -89,8 +89,9 @@ describes. The goal never deletes the job directory.
 Record each fork in `<job>/goal.md`.
 
 - A fork that would change or drop what a Decision quotes keeps the Decision: the smaller option
-  becomes a step of the design step, and the work sends it as a `user choice:` line (`rules.md` "All
-  tiers"). The job does not stop, also when its origin is missing or unreachable. Between two
+  becomes a step of the design step, and the run sends it as a `user choice:` line (`rules.md` "All
+  tiers"). A goal with no first design step makes that step part of work item 1. The job does not
+  stop, also when its origin is missing or unreachable. Between two
   Decisions, change neither: the later one holds, and the design step raises the pair as a
   `user choice:` question.
 - A fork with options is settled here and never asked: a policy in
@@ -161,9 +162,9 @@ Every exit runs in this order: (1) `<plugin-root>/bin/cure-job finish <id> --sta
 (`<plugin-root>/bin/cure-job finish --help` lists the options; never write `result.md` yourself); (2) `SendMessage`
 with the `notify:` line `finish` printed; (3) the final message. The `finish` command, its output
 and the `SendMessage` or its error are in the transcript before the final message. The final message
-restates each done-when item with its evidence (after a split, an item a moved work item owns has the branch of its part as its evidence, as `size-check.md` states; an item that names an element the design step's "Not to build" drops has that line as its evidence, only when no Decision with the user's words names the element, and the line also goes out as a `user choice:` line). An item is unproven only when its proof is
+restates each done-when item with its evidence (after a split, an item a moved work item owns has the branch of its part as its evidence, as `size-check.md` states; an item that names a dropped element has its `not built:` line as its evidence, only when the element is a means and the item's requirement is still met). An item is unproven only when its proof is
 unavailable (a device, a login, a manual check), never when its check ran and failed; give a reason
-for each. `finish --status done` and `failed` carry each `user choice:` line as one `--question`, and the final
+for each. `finish --status done` and `failed` carry each `user choice:` and `not built:` line as one `--question`, and the final
 message repeats it. Keep the goal file and the retrospective; list the retrospective with
 `--retro`. Never touch the job directory.
 

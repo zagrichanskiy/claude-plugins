@@ -512,3 +512,14 @@ def test_a_finished_job_with_a_question_is_reported_and_asks_nothing(h, tmp_path
     [item] = _next(h)
     assert item["actions"] == ["report", "remove-sessions"]
     assert item["args"][0] == {"route": route}
+
+
+def test_a_done_job_with_an_unproven_item_and_a_choice_line_is_needs_input_and_asks_with_the_line(h, tmp_path,
+                                                                                               monkeypatch):
+    job_id = asking_job(h, tmp_path, monkeypatch)
+    assert h.run("finish", job_id, "--status", "done", "--unproven", "2", "--question", CHOICE) == 0
+    assert CHOICE in (h.root / "jobs" / job_id / "result.md").read_text(encoding="utf-8")
+    assert row(h, job_id)["state"] == "needs-input"
+    [item] = _next(h)
+    assert item["actions"] == ["report", "ask-input"]
+    assert item["args"] == [{"route": "origin"}, {"route": "origin"}]

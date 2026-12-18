@@ -157,7 +157,7 @@ actions, any detail the user explicitly asks for, and every reply made while a s
 its own reply format is in use, however the skill was started.
 
 **Hooks** — `plugins/cure/hooks/hooks.json`, the reminder and `flat-artifact-check` enforce the `Flat` rules on identifiers and
-soft-offer closers (the reminder also restates the reply-length rule). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the `cure:designer` and `cure:architect` brief reviews to Read, Grep, Glob and SubagentHandback. The output style carries the
+soft-offer closers (the reminder also restates the reply-length rule). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the brief review (one `cure:architect` run; also a `cure:designer` run an older session started) to Read, Grep, Glob and SubagentHandback. The output style carries the
 length and identifier rules in full. Names go on identifiers the user knows or can open (tickets,
 PRs, issues, controls, sections, requirement ids). In a reply, an id the user cannot open and has
 not seen (review finding numbers, ledger item numbers, a job's internal step or work-item numbers)
