@@ -198,8 +198,9 @@ Write these files with `Bash` heredocs, only at these paths:
   program, store or role that has its own upkeep, or a large share of the job's work, about a third
   or more. Wording, the number of diagrams, document placement, names and settings never qualify.
   Two Decisions that cannot both hold are a question only when they pass the same test. A Decision
-  whose quote only approves, or that a policy set, yields to one in the user's own words; otherwise
-  the later one holds. A job sends at most three such questions, the largest saving first, and
+  that is not in the user's own words (its quote only approves, a policy set it, or its source names
+  only a ticket or a document) yields to one that is; between two of the same kind the later one
+  holds. A job sends at most three such questions, the largest saving first, and
   normally none. Every consult, review round and run of the job counts toward the three, by the
   lines the ledger (Solo: the transcript) records as sent, answered or not. A later run that no
   longer has the earlier runs' record sends none. Every other smaller solution, and the yielding

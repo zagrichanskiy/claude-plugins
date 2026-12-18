@@ -137,9 +137,9 @@ yet, and every element has to earn its place.
 - An approval, of a document or by a word such as "accepted" in any language, is not the user's own
   choice of an element in it. An element a session invented stays open to challenge, also in an
   approved document.
-- A line without the user's quoted words, or whose quote only approves (a reply to a `user choice:` question is not such a quote), is a proposal, under whatever
-  heading it stands. A checked fact under Settled binds as a fact. A `Threat model:` line binds like a
-  checked fact.
+- A line without the user's quoted words, or whose quote only approves (a reply to a `user choice:`
+  question is not such a quote), is a proposal, under whatever heading it stands. A checked fact under
+  Settled binds as a fact. A `Threat model:` line binds like a checked fact.
 
 Write these six sections in this order. They replace the CONSULT list's restated problem, rejected
 alternatives and risks; the state, reasons, paths and external-fact lists and the line estimate stay
@@ -159,8 +159,10 @@ required. The six sections together hold at most 1000 words; the kept lists do n
      or `Threat model:` control loses its cover and it guards no delete or overwrite (a backup, a dry
      run):
      `not built: <element>; loses: <what>; done-when: <n or none>`;
-   - a smaller solution the job does not take, for an element that has to stay and for every user
-     choice that section 6 does not ask about:
+   - a smaller solution the job does not take: one line for each component, service, program, store
+     or role in the table of section 3 that a smaller solution could replace, merge into another one
+     or leave out, also when it has to stay, except one that section 6 asks about; and one line for
+     every user choice that section 6 does not ask about:
      `not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; loses: <what>`.
 5. **What will not work.** Never empty. Each entry is a step, claim or check of the plan that fails as
    written, and ends with its source: the file and line, or the documentation link, that you opened in
@@ -173,9 +175,9 @@ required. The six sections together hold at most 1000 words; the kept lists do n
    settings never qualify. One line each, ready to forward, where `saves:` names what is removed or
    the share:
    `user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; options: <a> | <b>; recommended: <a>`.
-   Two Decisions with the user's quoted words that cannot both hold must pass the same test and count
-   among the three, in one line that quotes both; a pair that fails it is a section 4 line that keeps
-   the later one. Do not answer a question yourself.
+   Two Decisions with the user's quoted words that cannot both hold are a question only when they pass
+   the same test, and then count among the three, in one line that quotes both; a pair that fails it
+   is a section 4 line that keeps the one in the user's own words, else the later one. Do not answer a question yourself.
 
 Read public documentation with WebFetch and WebSearch, or with `curl -sSL` when you have no web tool.
 A claim you could not confirm goes under "Not confirmed" (ground rule 15).
