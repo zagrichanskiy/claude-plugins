@@ -165,13 +165,13 @@ def test_held_job_after_an_invalid_predecessor_gets_no_draft():
     assert successor_names(successor(), invalid=frozenset({A})) == []
 
 
-RERUN_GOAL = {"agents": ["designer"]}
+RERUN_GOAL = {"agents": ["architect"]}
 
 
-FAILED_ONCE = LaunchCheck(frozenset({"architect"}), (("designer", 1),))
+FAILED_ONCE = LaunchCheck(frozenset(), (("architect", 1),))
 
 
-SPENT = LaunchCheck(frozenset(), (("designer", 2), ("architect", 2)))
+SPENT = LaunchCheck(frozenset(), (("architect", 2),))
 
 
 def with_rerun(record, launch=FAILED_ONCE):
@@ -198,9 +198,9 @@ def view_of(record):
 
 
 @pytest.mark.parametrize("change, launch, agents", [
-    (Change.DESIGN, LaunchCheck(), ["designer", "architect"]),
+    (Change.DESIGN, LaunchCheck(), ["architect"]),
     (Change.WIRING, LaunchCheck(), []),
-    (Change.DESIGN, LaunchCheck(frozenset({"architect"})), ["designer"]),
+    (Change.DESIGN, LaunchCheck(frozenset({"architect"})), []),
     (Change.DESIGN, LaunchCheck(frozenset(), (), (Start("designer", NOW),)), ["architect"]),
 ])
 def test_draft_carries_the_agents_still_pending(change, launch, agents):
@@ -211,16 +211,16 @@ def test_draft_carries_the_agents_still_pending(change, launch, agents):
 def test_a_held_job_without_a_goal_gets_draft_with_its_pending_agents():
     record = successor(launch=LaunchCheck())
     view = {v.record.id: v for v in derive([make_record(A, goal=True), record], {}, NOW, frozenset())}[B]
-    assert actions(view, {}) == [Action("draft", {"agents": ["designer", "architect"]})]
+    assert actions(view, {}) == [Action("draft", {"agents": ["architect"]})]
 
 
 def test_rerun_check_names_only_the_pending_agents_and_not_a_running_one():
-    launch = LaunchCheck(frozenset(), (("designer", 1),), (Start("designer", NOW - LAUNCH_LEASE), Start("architect", NOW)))
+    launch = LaunchCheck(frozenset(), (("architect", 1),), (Start("architect", NOW - LAUNCH_LEASE), Start("designer", NOW)))
     record = make_record(A, goal=True, launch=launch)
-    assert actions(view_of(record), {}) == [Action("rerun-check", {"agents": ["designer"]})]
+    assert actions(view_of(record), {}) == [Action("rerun-check", {"agents": ["architect"]})]
 
 
-@pytest.mark.parametrize("started", [("designer",), ("designer", "architect")])
+@pytest.mark.parametrize("started", [("architect",), ("designer", "architect")])
 def test_no_action_is_offered_for_a_goal_whose_check_agents_are_running(started):
     launch = LaunchCheck(frozenset(set(LAUNCH_AGENTS) - set(started)), (), tuple(Start(name, NOW) for name in started))
     assert names(make_record(A, goal=True, launch=launch)) == []

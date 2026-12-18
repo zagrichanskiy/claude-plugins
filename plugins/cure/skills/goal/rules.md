@@ -101,7 +101,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - A choice is settled as "Asking" states, also when the goal file or its design source is silent or
   contradictory on it, and recorded, never decided silently. A mechanical choice that the code or
   conventions determine: decide it, scoping with `grep` first.
-- Asking: a question with options is settled by the job: its recommended option; when options
+- Asking, except a `user choice:` question (next bullet): a question with options is settled by
+  the job: its recommended option; when options
   differ in what they delete or overwrite, the one that deletes and overwrites nothing, even against
   the recommendation. Record it in the ledger (Solo: the
   transcript) as `(recommended)`, list it in the final message, and ask no one. Only a blocker is
@@ -119,6 +120,18 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   When `ask` exits non-zero or `SendMessage` fails, take the `needs-input:` exit. Otherwise ask with
   `AskUserQuestion` and wait. Each question states the situation, the options, the consequence of
   each and a recommendation, for a reader who has not followed the run.
+- The user's own choice: a question that could change or drop what the user chose in their own quoted
+  words is a `user choice:` question, and the user always sees a smaller solution this way. No agent,
+  policy or recommended option settles or withdraws it. The job does not stop: the user's choice
+  stands and the work goes on with it, also when the origin and the dispatcher are missing or
+  unreachable. Each line reads `user choice: <the user's words>; smaller: <the solution>; loses:
+  <what>; options: <a> | <b>; recommended: <a>`. Record it in the ledger (Solo: the transcript).
+  Job: at once send `user choice: job <id>` and the lines below it with `SendMessage` to the `origin`
+  of the job's row in `cure-job list --json`; with no origin, or when the send fails, to `dispatcher`.
+  Never run `cure-job ask` or `cure-job answered` for it. Direct run: print it, never
+  `AskUserQuestion`. An answer counts only from that origin or the `dispatcher` session, as "Asking"
+  states, and applies from the next work item. `finish --status done` and `failed` carry each line
+  as `--question`, and the final message repeats it; a `needs-input` exit does not carry it.
 - An open question or unverified claim about a fact, from review or met during the work, is
   settled by running the check. When the check needs what the run cannot do, ask as "Asking"
   states (`cure-job ask` in a job, `AskUserQuestion` in a direct run). It never ends open in the
@@ -143,6 +156,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   in auto mode. Take the `needs-input:` exit with the question `auto-mode denied: <command>; allow
   rule: Bash(<rule>)`, naming the narrowest rule that passes it, so the resumed run loads the rule
   the user adds. Never route the work through a copy, a patch or a shell write.
+- A denied read of public documentation is not a blocker: the agent lists the claim as not confirmed.
 - A launch check agent whose only lines under Settled say `not completed` runs nowhere in the job:
   the final message names it, `launch check not completed: <agents>`.
 ## Light and Full
@@ -202,6 +216,18 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   item's share of the larger of the goal's estimate and the consult's. An agent that passes it
   finishes its item and reports its count; the orchestrator records it and continues. The
   test-author's budget is the test estimate of `sizing.md`.
+- First design step. Tier Full: always. Tier Light: only when the job adds a component, a data model,
+  a store, a protocol, a public interface, a script or tool of its own, or a new design document.
+  Solo: never. It is one `architect` consult, once per job, whose brief starts with the line
+  `Task: CONSULT, first design step.`; it runs after the fact check and before any edit, and a later
+  run reads the answer from the ledger. The brief carries the Decisions with their quotes, the
+  Proposals, the Settled facts and the paths of the documents they cite. `designer` is consulted
+  after it, with the recorded answer, only when the job writes source code, a script or tests; a
+  prompt, a document or a configuration value is not code. No opponent agent runs and the agents
+  exchange no replies. The user's own quoted words bind; an approval of a document covers the
+  document, not each element in it. Record each element of the answer's "Not to build" as dropped,
+  with the reason, in the ledger and with `review-log decide`. A mid-job consult answers only its
+  own question.
 - After a `designer` or `architect` consult, per repository, add the lines already changed (counted
   as `sizing.md` states) to the consult's raw line estimate for that repository's files. A sum over
   the split cap (Settled "Split cap", else `split.limit`) is recorded in the ledger as an expected
@@ -231,8 +257,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   a reviewer re-check or a grep can confirm the fix. The reviewer re-check covers only the fixed
   lines and the brief carries the `Round:` line. Every reviewer sees the latest commit. A `MUST-FIX` or
   `SHOULD-CONSIDER` still open after that confirmation takes the failure exit with its open findings
-  as `review-policy.md` "Stop" states. No round N+1 starts in this job or in a later job on the PR. A work item
-  with a fresh-reader check adds its passes to each round (`fresh-reader.md`).
+  as `review-policy.md` "Stop" states. No round N+1 starts in this job or in a later job on the PR. A document
+  that needs the fresh-reader check adds its passes to each round (`fresh-reader.md`).
   Every `NITPICK` and `enhancement` is fixed with the round's fixes, except a finding marked
   `beyond boundary` (`review-policy.md` "Boundary"). Those of the last round are
   fixed in one fix pass that `qa` and lint verify, with no further round.
@@ -267,14 +293,17 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   the reviewed PR text to the PR step (the PR skill or `gh pr create`). The prose reviewer's
   findings join the round like a reviewer's. The orchestrator passes the prose reviewer
   when it runs `review-change`, which dispatches it. A goal whose
-  Tools section names no prose reviewer has no prose review step.
+  Tools section names no prose reviewer has no prose review step. Its brief lists the lines that fix
+  a fresh-reader finding; the orchestrator drops a finding that cuts one of them.
 - Prose severity: a finding that makes the text fail its reader (wrong, misleading, or forbidden by
   the repository's rules, such as a comment that narrates the implementation) is `MUST-FIX`. Content
   the reader does not need is `SHOULD-CONSIDER`. A finding on form only is `NITPICK`. A claim the
   reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question. In rounds 2..N a new prose finding on text no fix
   changed is kept only when the text is wrong or misleading.
-- Fresh-reader check: a work item that names it follows `<plugin-root>/skills/goal/fresh-reader.md`.
-  Read it again after a compaction before the item ends.
+- Fresh-reader check: every new or substantially rewritten document gets it, whether or not a work
+  item names it, and no other document does. Follow `<plugin-root>/skills/goal/fresh-reader.md`;
+  measure after the first implementation and after each fix round, and read it again after a
+  compaction before the item ends.
 - When a failure cause holds: stop, write the retrospective with the cause and what is left, print its
   summary, keep the ledger, take the failure exit.
 - The retrospective is `~/.claude/retros/<date>-<repo>-<slug>.md` with these sections, in this order,

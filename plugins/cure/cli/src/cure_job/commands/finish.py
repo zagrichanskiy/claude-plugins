@@ -19,7 +19,8 @@ class FinishCommand(Command):
 What each option records:
   --status done|failed|needs-input  the outcome of the run
   --unproven N[,N...]               with done: each done-when item whose proof is unavailable
-  --question TEXT                   with needs-input: one per question; repeatable
+  --question TEXT                   a question for the user; repeatable; needed with needs-input;
+                                    with done or failed, one the job did not wait for
   --retro PATH                      the absolute path of the retrospective
   --pr URL                          the full URL https://<host>/<owner>/<repo>/pull/<n>; one per pull request
                                     on the job's branch; repeatable
@@ -38,7 +39,8 @@ then run finish again; do not repeat the same command."""
         parser.add_argument("--unproven", metavar="N[,N...]", type=_numbers, default=(),
                             help="done-when numbers left unproven; needs --status done")
         parser.add_argument("--question", metavar="TEXT", action="append", type=str.strip, default=[],
-                            help="a question for the user; repeatable; needed by --status needs-input")
+                            help="a question for the user; repeatable; needed with needs-input; "
+                                 "with done or failed, one the job did not wait for")
         parser.add_argument("--retro", metavar="PATH", type=_text, help="absolute path of the retrospective")
         parser.add_argument("--pr", metavar="URL", action="append", type=str.strip, default=[],
                             help="a pull request on the job's branch, as a full URL; repeatable")

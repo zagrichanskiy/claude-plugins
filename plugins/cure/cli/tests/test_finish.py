@@ -307,3 +307,10 @@ def test_f10_launch_does_not_refuse_a_lower_id_job_on_the_repository_of_a_launch
     store.goal_path(second).write_text("goal", encoding="utf-8")
     jobs.approve(second, "user")
     jobs.launch(second)
+
+
+def test_finish_help_allows_a_question_with_done_or_failed(h, capsys):
+    with pytest.raises(SystemExit):
+        h.cli.run(["finish", "-h"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert text.count("with done or failed, one the job did not wait for") == 2

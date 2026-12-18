@@ -104,7 +104,7 @@ the project's conventions, test command and run command from the repo.
 
 | Agent | Description |
 |---|---|
-| `dispatcher` | Scans the job queue (`cure-job prune`, then `cure-job next --json`: one element per job with its ordered actions) on start and on every wake-up message, starts the launch check of every queued or held job at once (a brief review by `cure:designer` and `cure:architect`, in one message; a handoff with `change: wiring` gets none), runs `cure:goal` for each, prints a 3-line summary, then runs `cure-job approve --by auto` for every job after it settles each choice by its recommended option and fixes the prelaunch checks it can, and `cure-job launch` for an `approved` job. `launch` refuses a run-1 job that is not `approved`. It asks a job's blockers when the owning session is unreachable. Handles lost, stalled, blocked, invalid and needs-input jobs, and tells the origin session when a job finishes. Has `memory: user`, `model: inherit` and the `Agent` tool limited to `cure:designer` and `cure:architect`, which it starts for the launch check. |
+| `dispatcher` | Scans the job queue (`cure-job prune`, then `cure-job next --json`: one element per job with its ordered actions) on start and on every wake-up message, starts the launch check of every queued or held job at once (a brief review by one `cure:architect` run on `sonnet`, in one message; a handoff with `change: wiring` gets none), runs `cure:goal` for each, prints a 3-line summary, then runs `cure-job approve --by auto` for every job after it settles each choice by its recommended option and fixes the prelaunch checks it can, and `cure-job launch` for an `approved` job. `launch` refuses a run-1 job that is not `approved`. It asks a job's blockers when the owning session is unreachable. Handles lost, stalled, blocked, invalid and needs-input jobs, and tells the origin session when a job finishes. Has `memory: user`, `model: inherit` and the `Agent` tool limited to `cure:architect`, which it starts for the launch check. |
 | `orchestrator` | The session agent of a Light or Full job run. Its system prompt carries `skills/goal/rules.md` (the "All tiers" and "Light and Full" sections) and `skills/goal/short-holds.md` (the short-hold claim protocol), which context compaction does not drop. The exit protocol is in the job's goal file. `scripts/lint-plugin.py` fails when a copy differs from its file. Tools: `Read`, `Grep`, `Glob`, `Bash`, `Agent`, `Skill`, `SendMessage`; no `Edit` or `Write`, so it edits no code. It writes the ledger and retrospective with `Bash` heredocs. It runs every git write and pull request of the job itself. |
 
 Start the dispatcher once per machine:
@@ -124,7 +124,7 @@ claude --bg --name dispatcher --agent cure:dispatcher --settings '{"crossSession
 
 | Requirement | Detail |
 |---|---|
-| Questions | Blockers are answered in the dispatcher session (attach from `claude agents`). A message does not answer them. |
+| Questions | Blockers are answered in the dispatcher session (attach from `claude agents`). A message does not answer them. A `user choice:` line (a question about what the user chose in their own words) is shown to the user and never settled. |
 | Workspace trust | Each repository a job runs in must have been opened in Claude Code once to accept the trust prompt. Otherwise `cure-job launch` fails with "Workspace not trusted". |
 | Configuration | See [plugins/cure/README.md](plugins/cure/README.md). |
 

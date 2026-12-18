@@ -116,9 +116,51 @@ to critique. Choose **BRIEF REVIEW** when the caller's `Task:` line says so.
 
 Keep it proportional: a small component gets a few paragraphs, not a treatise.
 
+#### First design step of a job
+
+Applies only to `architect`, and only when the brief's `Task:` line is `Task: CONSULT, first design
+step.` Every other consult, and every consult of `designer`, keeps the form above. Nothing is built
+yet, and every element has to earn its place.
+
+- The user's own quoted words bind. Never drop or replace what they chose. When a smaller solution
+  makes it unnecessary, keep it in the plan and raise a question in section 6.
+- A user's approval of a document covers the document, not each element in it. An element a session
+  invented stays open to challenge, also in an approved document.
+- A line without the user's quoted words is a proposal, under whatever heading it stands. A checked
+  fact under Settled binds as a fact.
+
+Write these six sections in this order. They replace the CONSULT list's restated problem, rejected
+alternatives and risks; the state, reasons, paths and external-fact lists and the line estimate stay
+required. The 1000-word limit does not count those kept lists:
+
+1. **Need.** The need behind the request in one or two sentences, and the smallest solution that
+   meets it. Work it out from the need alone, as if the user had chosen nothing, and name every
+   element the user chose that it does without.
+2. **What already does this.** For the whole request and for each part: the tool the project already
+   runs, or a ready product, that does the work, and what it does not cover. Own code, store, role or
+   procedure stays only for what is left uncovered.
+3. **Elements kept.** A table: each component, script, store, rule, role, procedure or document of
+   the plan, and the requirement or concrete scenario that breaks without it. Then the
+   Recommendation. The plan keeps every element the user chose.
+4. **Not to build.** Each element of the brief you would leave out, what is lost, and the number of
+   each done-when item that names it. Name every stated requirement or failure case that loses its cover.
+5. **What will not work.** Never empty. Each entry is a step, claim or check of the plan that fails as
+   written, and ends with its source: the file and line, or the documentation link, that you opened in
+   this run. A claim without a source is no entry: list it apart under "Not confirmed" after the
+   entries. When you find no entry, say what you checked.
+6. **Questions only the user can answer.** One line each, ready to forward:
+   `user choice: <the user's words>; smaller: <the solution>; loses: <what>; options: <a> | <b>; recommended: <a>`.
+   One line for each user-chosen element that the smallest solution of section 1 does without, also
+   when you recommend keeping the choice; the largest element comes first. Write "none" when there
+   is none. Do not answer one yourself.
+
+Read public documentation with WebFetch and WebSearch, or with `curl -sSL` when you have no web tool.
+Put no project, product, host, person or ticket name and no text of the brief into a query or a URL.
+A denied call is final: list the claim under "Not confirmed" and do not retry it another way.
+
 ### BRIEF REVIEW — "can a job build from this brief?"
 
-The target is a job handoff, before any code. Read it and the repository conventions it cites. Judge it at your altitude against spec-driven development (https://github.com/github/spec-kit/blob/main/spec-driven.md) and design-document review (https://www.industrialempathy.com/posts/design-docs-at-google/), from the text. Each failing line is one finding, on one line:
+The target is a job handoff, before any code. Read it and the repository conventions it cites. One `architect` run covers class and component level by the criteria table only. Load no `checklist-design.md` and no `patterns-design.md`. Judge it against spec-driven development (https://github.com/github/spec-kit/blob/main/spec-driven.md) and design-document review (https://www.industrialempathy.com/posts/design-docs-at-google/), from the text. Each failing line is one finding, on one line:
 
 `brief: <criterion>: «<the brief's words>» — <what the practice requires, with its source>. Fix: <the change>.`
 
@@ -133,8 +175,9 @@ The criteria name sections of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`;
 | `done when` | a `## Done when` item names no command, observable result or threshold (`skills/dispatch/SKILL.md`: numbered checks the job can run and show; spec-kit: requirements testable, success criteria measurable) |
 | `clarification` | the brief leaves open a choice the repository's own files settle |
 | `alternatives` | a proposal picks a mechanism and its `Reason:` names no alternative it rejected |
+| `contradiction` | two lines of the brief, or a line and a file it cites, cannot both hold; or a `## Done when` check cannot pass in the order the work is done, because it needs a later merge, deployment or release. Quote both sides |
 
-Read with Read, Grep and Glob only. In the dispatcher's session a plugin hook denies every other tool except SubagentHandback, which delivers the report; a denied call is final, so do not retry it another way. Raise nothing on the outcome or on what a decision decides: they are the user's. No skeleton and no severity: each finding is applied before the job starts. Return the findings in your reply, then the terminator line `Brief review: <date>; <designer|architect>; findings: <n>`, then the reading footer.
+Read with Read, Grep and Glob only. In the dispatcher's session a plugin hook denies every other tool except SubagentHandback, which delivers the report; a denied call is final, so do not retry it another way. Raise nothing on the outcome or on what a decision decides: they are the user's. Two decisions that contradict each other are the exception: name the pair, not the winner. No skeleton and no severity: each finding is applied before the job starts. Return the findings in your reply, then the terminator line `Brief review: <date>; architect; findings: <n>`, then the reading footer.
 
 ### REVIEW — "what is wrong with this?"
 

@@ -33,12 +33,14 @@ def test_the_dispatcher_starts_the_brief_review_by_the_task_line_core_md_selects
     assert "Task: BRIEF REVIEW." in read("knowledge/dispatcher/flows.md")
     core = read("knowledge/design-advisor/core.md")
     assert "Choose **BRIEF REVIEW** when the caller's `Task:` line says so" in core
-    assert "Brief review: <date>; <designer|architect>; findings: <n>" in core
+    assert "Brief review: <date>; architect; findings: <n>" in core
+    assert "Task: CONSULT, first design step." in read("agents/architect.md")
 
 
 def test_the_dispatcher_completes_a_report_by_its_terminator_and_asks_route_origin_blockers_as_questions():
     flows = read("knowledge/dispatcher/flows.md")
-    assert "`Brief review: <date>; <designer|architect>;`" in flows
+    assert "`Brief review: <date>; architect;`" in flows
+    assert "description `brief review architect <job id>`" in flows and "`model: sonnet`" in flows
     assert "kind `question`" in read("knowledge/dispatcher/actions.md")
 
 
@@ -97,11 +99,11 @@ def test_solo_runs_the_pr_skill_whole():
     assert "in Solo, run it whole" in git
 
 
-def test_brief_review_task_appears_only_in_the_core_and_the_flows():
+def test_brief_review_task_appears_only_in_the_architect_the_core_and_the_flows():
     holders = sorted(str(path.relative_to(PLUGIN_ROOT)) for path in PLUGIN_ROOT.rglob("*")
                      if path.is_file() and "cli" not in path.relative_to(PLUGIN_ROOT).parts[:1]
                      and "BRIEF REVIEW" in path.read_text(encoding="utf-8", errors="ignore"))
-    assert holders == ["knowledge/design-advisor/core.md", "knowledge/dispatcher/flows.md"]
+    assert holders == ["agents/architect.md", "knowledge/design-advisor/core.md", "knowledge/dispatcher/flows.md"]
 
 
 @pytest.mark.parametrize("name", RULES)
@@ -113,9 +115,9 @@ def test_goal_rules_hold_no_launch_check_not_completed_bullet(name):
 def test_the_dispatcher_starts_agents_through_check_started_and_never_runs_an_absolute_cure_job():
     text = read("agents/dispatcher.md")
     assert ("Run `cure-job check-started <id> <agents>` for each surviving element and read its exit. Then, in one "
-            "message, make every Agent call, all with `run_in_background: true`, only for the agents a "
+            "message, make every Agent call, all with `run_in_background: true` and `model: sonnet`, only for the agents a "
             "`check-started` that exited 0 recorded.") in text
-    assert "`args.agents` absent (an older `cure-job`) means `designer` and `architect`" in text
+    assert "`args.agents` absent (an older `cure-job`) means `architect`" in text
     assert ("print `restart the dispatcher: goal.md of <id> was written by cure <v>`. "
             "Never run a `cure-job` by absolute path.") in text
 
@@ -163,3 +165,8 @@ def test_the_check_started_refusal_for_a_run_with_no_line_is_documented_in_cli_m
             "`not completed` line before starting it again`)") in read("knowledge/dispatcher/cli.md")
     assert ("Before `check-started` for an agent whose earlier start is lost or older than 15 minutes, write that "
             "run's `not completed` line (`flows.md` step 1c)") in read("agents/dispatcher.md")
+
+
+@pytest.mark.parametrize("name", ["agents/dispatcher.md", *RULES])
+def test_the_user_choice_message_names_the_job(name):
+    assert "`user choice: job <id>`" in read(name)

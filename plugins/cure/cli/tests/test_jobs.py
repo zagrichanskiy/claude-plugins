@@ -697,7 +697,7 @@ def test_check_started_refuses_an_unknown_job_and_a_job_with_a_run(jobs, clock):
 
 def test_checks_lost_writes_its_events_while_it_holds_the_store_lock(jobs, clock, monkeypatch):
     job_id = new_job(jobs, clock)
-    jobs.check_started(job_id, ["designer"])
+    jobs.check_started(job_id, ["architect"])
     held = []
     append = jobs.store.append_event
 
@@ -715,4 +715,4 @@ def test_checks_lost_writes_its_events_while_it_holds_the_store_lock(jobs, clock
     monkeypatch.setattr(jobs.store, "append_event", spy)
     assert jobs.checks_lost() == [job_id]
     assert held == [True]
-    assert jobs.store.load(job_id).launch.starts("designer")[0].lost is True
+    assert jobs.store.load(job_id).launch.starts("architect")[0].lost is True
