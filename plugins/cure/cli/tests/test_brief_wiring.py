@@ -185,3 +185,25 @@ def test_the_user_choice_message_prefix_is_named_by_its_receivers(name):
                                   "knowledge/dispatcher/actions.md", "skills/dispatch/SKILL.md"])
 def test_the_not_built_line_kind_is_named(name):
     assert "not built:" in read(name)
+
+
+QUESTION_FILES = ["knowledge/design-advisor/core.md", *RULES]
+
+
+@pytest.mark.parametrize("name", QUESTION_FILES)
+def test_the_user_choice_question_rule_is_the_same_in_each_prompt_that_holds_it(name):
+    text = read(name)
+    assert ("whole component, service, program, store or role that has its own upkeep, or a large share of the "
+            "job's work, about a third or more. Wording, the number of diagrams, document placement, names and "
+            "settings never qualify") in text
+    assert ("`user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; "
+            "options: <a> | <b>; recommended: <a>`") in text
+    assert ("`not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; "
+            "loses: <what>`") in text
+    assert re.search(r"at most three[^.]*the largest saving first", text, re.I)
+
+
+def test_ask_input_never_forwards_shows_or_settles_a_user_choice_or_not_built_line():
+    text = read("knowledge/dispatcher/actions.md")
+    assert text.count("never forward, show or settle it here") >= 2
+    assert "`user choice:` or `not built:` item was shown by `report`" in text

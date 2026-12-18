@@ -124,7 +124,7 @@ claude --bg --name dispatcher --agent cure:dispatcher --settings '{"crossSession
 
 | Requirement | Detail |
 |---|---|
-| Questions | Blockers are answered in the dispatcher session (attach from `claude agents`). A message does not answer them. A `user choice:` line (a question about what the user chose in their own words) is shown to the user and never settled. |
+| Questions | Blockers are answered in the dispatcher session (attach from `claude agents`). A message does not answer them. At most three `user choice:` lines per job (questions about what the user chose in their own words) are shown to the user; none is settled and none needs an answer. |
 | Workspace trust | Each repository a job runs in must have been opened in Claude Code once to accept the trust prompt. Otherwise `cure-job launch` fails with "Workspace not trusted". |
 | Configuration | See [plugins/cure/README.md](plugins/cure/README.md). |
 

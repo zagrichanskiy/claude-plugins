@@ -131,12 +131,15 @@ Applies only to `architect`, and only when the brief's `Task:` line is `Task: CO
 step.` Every other consult, and every consult of `designer`, keeps the form above. Nothing is built
 yet, and every element has to earn its place.
 
-- The user's own quoted words bind. Never drop or replace what they chose. When a smaller solution
-  makes it unnecessary, keep it in the plan and raise a question in section 6.
-- A user's approval of a document covers the document, not each element in it. An element a session
-  invented stays open to challenge, also in an approved document.
-- A line without the user's quoted words is a proposal, under whatever heading it stands. A checked
-  fact under Settled binds as a fact. A `Threat model:` line binds like a checked fact.
+- The user's own quoted words bind. Never drop or replace what they chose: when a smaller solution
+  makes it unnecessary, keep it in the plan. Section 6 states when that is a question; section 4
+  lists the rest.
+- An approval, of a document or by a word such as "accepted" in any language, is not the user's own
+  choice of an element in it. An element a session invented stays open to challenge, also in an
+  approved document.
+- A line without the user's quoted words, or whose quote only approves, is a proposal, under whatever
+  heading it stands. A checked fact under Settled binds as a fact. A `Threat model:` line binds like a
+  checked fact.
 
 Write these six sections in this order. They replace the CONSULT list's restated problem, rejected
 alternatives and risks; the state, reasons, paths and external-fact lists and the line estimate stay
@@ -151,19 +154,27 @@ required. The six sections together hold at most 1000 words; the kept lists do n
 3. **Elements kept.** A table: each component, script, store, rule, role, procedure or document of
    the plan, and the requirement or concrete scenario that breaks without it. Then the
    Recommendation. The plan keeps every element the user chose.
-4. **Not to build.** Each element of the brief you would leave out, what is lost, and the number of
-   each done-when item that names it. Mark each entry either droppable, or as one whose removal loses
-   a named requirement, failure case or `Threat model:` control, so that the caller keeps it.
+4. **Not to build.** The list for the finish report; it asks for no answer. One short line each:
+   - an element to drop, only when the user did not choose it and no stated requirement, failure case
+     or `Threat model:` control loses its cover:
+     `not built: <element>; loses: <what>; done-when: <n or none>`;
+   - a smaller solution the job does not take, for an element that has to stay and for every user
+     choice that section 6 does not ask about:
+     `not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; loses: <what>`.
 5. **What will not work.** Never empty. Each entry is a step, claim or check of the plan that fails as
    written, and ends with its source: the file and line, or the documentation link, that you opened in
    this run. A claim without a source is no entry: list it apart under "Not confirmed" after the
    entries. When you find no entry, say what you checked.
-6. **Questions only the user can answer.** One line each, ready to forward:
-   `user choice: <the user's words>; smaller: <the solution>; loses: <what>; options: <a> | <b>; recommended: <a>`.
-   One line for each user-chosen element that the smallest solution of section 1 does without, also
-   when you recommend keeping the choice; the largest element comes first. Two Decisions with the
-   user's quoted words that cannot both hold are one line in the same form, quoting both. Write "none" when there
-   is none. Do not answer one yourself.
+6. **Questions about the user's own choice.** At most three, the largest saving first; "none" is the
+   normal answer. The job does not wait for a reply. Ask only when the smaller solution removes a
+   whole component, service, program, store or role that has its own upkeep, or a large share of the
+   job's work, about a third or more. Wording, the number of diagrams, document placement, names and
+   settings never qualify. One line each, ready to forward, where `saves:` names what is removed or
+   the share:
+   `user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; options: <a> | <b>; recommended: <a>`.
+   Two Decisions with the user's quoted words that cannot both hold pass the same test and count
+   among the three, in one line that quotes both; a pair that fails it is a section 4 line that keeps
+   the later one. Do not answer a question yourself.
 
 Read public documentation with WebFetch and WebSearch, or with `curl -sSL` when you have no web tool.
 A claim you could not confirm goes under "Not confirmed" (ground rule 15).

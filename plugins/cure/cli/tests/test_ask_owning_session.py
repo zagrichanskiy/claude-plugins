@@ -497,7 +497,7 @@ def test_an_owner_is_reachable_by_a_pid_of_any_of_its_live_entries(h, tmp_path):
     assert routes(h) == {"ask-approval": "origin"}
 
 
-CHOICE = ("user choice: which store; smaller: a file; loses: queries; options: a file | a database; "
+CHOICE = ("user choice: which store; smaller: a file; saves: a database; loses: queries; options: a file | a database; "
           "recommended: a file")
 
 

@@ -89,13 +89,11 @@ describes. The goal never deletes the job directory.
 
 Record each fork in `<job>/goal.md`.
 
-- A fork that would change or drop what a Decision quotes keeps the Decision: the smaller option
-  becomes a step of the design step, and the run sends it as a `user choice:` line (`rules.md` "All
-  tiers"). The job does not
-  stop, also when its origin is missing or unreachable. Between two
-  Decisions, change neither: the later one holds, and the design step raises the pair as a
-  `user choice:` question. A goal with no first design step makes work item 1 hold each step this
-  bullet gives to the design step; the run itself writes and sends the `user choice:` line there.
+- A fork that would change or drop what a Decision quotes keeps the Decision. Between two Decisions,
+  change neither: the later one holds. The smaller option or the pair becomes a step of the design
+  step, and `rules.md` "The user's own choice" states whether the run sends it as a question or lists
+  it at the finish. The job does not stop. A goal with no first design step makes work item 1 hold
+  each step this bullet gives to the design step, and the run applies that rule itself.
 - A fork with options is settled here and never asked: a policy in
   `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md` that covers it goes under Decisions as
   `(policy)`, `Source: question-policies.md, <policy>`; any other goes under Proposals as
@@ -166,7 +164,7 @@ with the `notify:` line `finish` printed; (3) the final message. The `finish` co
 and the `SendMessage` or its error are in the transcript before the final message. The final message
 restates each done-when item with its evidence (after a split, an item a moved work item owns has the branch of its part as its evidence, as `size-check.md` states; an item that names a dropped element has its `not built:` line as its evidence, only when the element is a means and the item's requirement is still met). An item is unproven only when its proof is
 unavailable (a device, a login, a manual check), never when its check ran and failed; give a reason
-for each. `finish --status done` and `failed` carry each `user choice:` and `not built:` line as one `--question`, and the final
+for each. `finish --status done` and `failed` carry each unanswered `user choice:` line and each `not built:` line as one `--question`, and the final
 message repeats it. Keep the goal file and the retrospective; list the retrospective with
 `--retro`. Never touch the job directory.
 
@@ -179,7 +177,7 @@ twice as counted in (a); and (d) the final message starts with `failed:`.
 
 Also done when a question is open that the owning session cannot receive (`ask` failed or the send failed), with no clean-up: the ledger and the
 working files stay, the session stays alive, and `finish` runs with `--status needs-input`, one
-`--question` per question and one `--kept` per kept file, and no `user choice:` line; the final message starts with
+`--question` per question and one `--kept` per kept file, and no `user choice:` or `not built:` line; the final message starts with
 `needs-input:`. A resumed run reads Decisions, Proposals and Settled: when it holds an answer, the questions of the earlier
 `needs-input:` exit are closed and the run continues from the ledger at the work item that stopped.
 When it holds none, the final message starts with `no-answer:`, the run calls no `finish`, and the
