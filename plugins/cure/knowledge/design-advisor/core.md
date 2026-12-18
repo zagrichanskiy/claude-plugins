@@ -162,7 +162,7 @@ required. The six sections together hold at most 1000 words; the kept lists do n
    - a smaller solution the job does not take: one line for each component, service, program, store
      or role in the table of section 3 that a smaller solution could replace, merge into another one
      or leave out, also when it has to stay, except one that section 6 asks about; and one line for
-     every user choice that section 6 does not ask about:
+     every user choice that has a smaller solution and that section 6 does not ask about:
      `not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; loses: <what>`.
 5. **What will not work.** Never empty. Each entry is a step, claim or check of the plan that fails as
    written, and ends with its source: the file and line, or the documentation link, that you opened in

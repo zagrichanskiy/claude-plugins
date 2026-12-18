@@ -230,3 +230,8 @@ def test_a_question_message_leaves_out_user_choice_and_not_built_items():
 def test_awaiting_answer_shows_a_user_choice_line_and_never_settles_it():
     assert "for `awaiting-answer` show it to the user, quoted, with the job id, and never settle it" in read(
         "knowledge/dispatcher/actions.md")
+
+
+def test_a_misplaced_user_choice_line_is_answered_at_once_only_when_no_other_line_is_held():
+    assert ("When the message holds no other line, send that answer at once and say that the job goes on; "
+            "otherwise it goes in the one answer that carries the other lines") in read("skills/dispatch/SKILL.md")
