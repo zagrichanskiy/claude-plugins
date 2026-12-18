@@ -366,24 +366,25 @@ def error_of(capsys):
 
 def test_check_started_appends_the_agents_once_and_the_time(h, tmp_path):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer", "designer", "architect") == 0
+    assert h.run("check-started", job_id, "architect", "architect") == 0
     event = json.loads(event_lines(h, job_id)[0])
-    assert (event["event"], event["agents"], event["at"]) == ("check-started", ["designer", "architect"],
+    assert (event["event"], event["agents"], event["at"]) == ("check-started", ["architect"],
                                                              format_local(h.clock()))
 
 
 def test_check_started_refuses_a_job_that_is_not_waiting_for_its_approval(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
     h.approve(job_id)
-    assert h.run("check-started", job_id, "designer") == 1
+    assert h.run("check-started", job_id, "architect") == 1
     assert "check-started needs queued, held or awaiting-approval" in error_of(capsys)
     assert event_lines(h, job_id)[0].startswith('{"event":"approved"')
 
 
-def test_check_started_refuses_an_agent_outside_the_launch_check(h, tmp_path):
+@pytest.mark.parametrize("agent", ["reviewer", "designer"])
+def test_check_started_refuses_an_agent_outside_the_launch_check(h, tmp_path, agent):
     job_id = queue_job(h, tmp_path)
     with pytest.raises(SystemExit):
-        h.run("check-started", job_id, "reviewer")
+        h.run("check-started", job_id, agent)
     assert event_lines(h, job_id) == []
 
 
@@ -391,48 +392,45 @@ def test_next_offers_rerun_check_before_a_start_and_not_for_an_agent_inside_its_
     job_id = queue_job(h, tmp_path)
     goal_file(h, job_id).write_text("goal", encoding="utf-8")
     assert next_actions(h)[job_id] == ["rerun-check"]
-    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     assert next_actions(h)[job_id] == []
     h.clock.advance(timedelta(minutes=16))
     assert next_actions(h)[job_id] == ["rerun-check"]
 
 
-def test_next_offers_ask_approval_once_both_agents_have_a_line(h, tmp_path):
+def test_next_offers_ask_approval_once_the_architect_has_a_line(h, tmp_path):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     goal_file(h, job_id).write_text(CHECKED_GOAL, encoding="utf-8")
     assert next_actions(h)[job_id] == ["ask-approval"]
 
 
 def test_a_job_with_no_start_events_and_a_not_completed_line_is_still_offered_one_rerun(h, tmp_path):
     job_id = queue_job(h, tmp_path)
-    goal_file(h, job_id).write_text("## Settled\nBrief review: d; designer; not completed: x\n"
-                                    + "Brief review: d; architect; findings: 0\n", encoding="utf-8")
+    goal_file(h, job_id).write_text("## Settled\nBrief review: d; architect; not completed: x\n", encoding="utf-8")
     assert next_actions(h)[job_id] == ["rerun-check"]
 
 
 def test_approve_by_auto_waits_for_a_running_check_before_any_other_refusal(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
     assert h.run("check-started", job_id, "architect") == 0
-    h.clock.advance(timedelta(minutes=16))
-    assert h.run("check-started", job_id, "designer") == 0
     goal_file(h, job_id).write_text("goal", encoding="utf-8")
     assert h.run("approve", job_id, "--by", "auto") == 1
-    assert f"the launch check of designer {RUNNING}" in error_of(capsys)
+    assert f"the launch check of architect {RUNNING}" in error_of(capsys)
 
 
 def test_approve_by_auto_asks_for_the_line_of_a_run_that_has_none_before_the_missing_check(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     h.clock.advance(timedelta(minutes=16))
     goal_file(h, job_id).write_text("goal", encoding="utf-8")
     assert h.run("approve", job_id, "--by", "auto") == 1
-    assert f"the launch check of designer {UNWRITTEN}" in error_of(capsys)
+    assert f"the launch check of architect {UNWRITTEN}" in error_of(capsys)
 
 
 def test_approve_by_auto_passes_once_the_unwritten_runs_have_their_lines(h, tmp_path):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     h.clock.advance(timedelta(minutes=16))
     goal_file(h, job_id).write_text(CHECKED_GOAL, encoding="utf-8")
     assert h.run("approve", job_id, "--by", "auto") == 0
@@ -445,7 +443,7 @@ def test_approve_by_auto_passes_a_wiring_goal_without_check_lines_and_refuses_a_
     assert next_actions(h)[wiring] == ["ask-approval"]
     assert h.run("approve", wiring, "--by", "auto") == 0
     assert h.run("approve", design, "--by", "auto") == 1
-    assert "no launch check line for designer, architect" in error_of(capsys)
+    assert "no launch check line for architect" in error_of(capsys)
 
 
 @pytest.mark.parametrize("version, code", [("9999.0.0", 1), (OWN, 0), ("0.0.1", 0), ("main", 0)])
@@ -483,7 +481,7 @@ def test_resume_refuses_a_goal_that_names_a_newer_cure_before_any_resume(h, tmp_
     assert h.claude.resumed == []
 
 
-LOST_LINES = "## Settled\nBrief review: d; designer; not completed: no report before the dispatcher restarted\n"
+LOST_LINES = "## Settled\nBrief review: d; architect; not completed: no report before the dispatcher restarted\n"
 
 
 def start_lines(h, job_id):
@@ -492,16 +490,16 @@ def start_lines(h, job_id):
 
 def test_check_started_records_the_not_completed_lines_written_so_far_per_agent(h, tmp_path):
     job_id = queue_job(h, tmp_path)
-    goal_file(h, job_id).write_text("## Settled\nBrief review: d; designer; not completed: x\n", encoding="utf-8")
-    assert h.run("check-started", job_id, "designer", "architect") == 0
-    assert start_lines(h, job_id)[0]["failures"] == [1, 0]
+    goal_file(h, job_id).write_text("## Settled\nBrief review: d; architect; not completed: x\n", encoding="utf-8")
+    assert h.run("check-started", job_id, "architect") == 0
+    assert start_lines(h, job_id)[0]["failures"] == [1]
 
 
 def test_checks_lost_ends_every_running_start_once_and_a_new_start_reads_running_again(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
     idle = queue_job(h, tmp_path)
     goal_file(h, job_id).write_text("goal", encoding="utf-8")
-    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     h.lines.clear()
     assert h.run("checks-lost") == 0
     assert h.lines == [job_id]
@@ -511,39 +509,97 @@ def test_checks_lost_ends_every_running_start_once_and_a_new_start_reads_running
     assert h.run("checks-lost") == 0
     assert (h.lines, event_lines(h, job_id), event_lines(h, idle)) == ([], lines, [])
     goal_file(h, job_id).write_text(LOST_LINES, encoding="utf-8")
-    assert h.run("check-started", job_id, "designer") == 0
-    assert next_actions(h)[job_id] == ["rerun-check"]
+    assert h.run("check-started", job_id, "architect") == 0
+    assert next_actions(h)[job_id] == []
     h.clock.advance(timedelta(minutes=1))
     assert h.run("approve", job_id, "--by", "auto") == 1
-    assert f"the launch check of designer {RUNNING}" in error_of(capsys)
+    assert f"the launch check of architect {RUNNING}" in error_of(capsys)
 
 
 def test_approve_by_auto_asks_for_a_line_for_a_start_that_checks_lost_ended(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer", "architect") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     assert h.run("checks-lost") == 0
     goal_file(h, job_id).write_text("goal", encoding="utf-8")
     assert h.run("approve", job_id, "--by", "auto") == 1
-    assert f"the launch check of designer, architect {UNWRITTEN}" in error_of(capsys)
+    assert f"the launch check of architect {UNWRITTEN}" in error_of(capsys)
 
 
 def test_check_started_refuses_an_agent_whose_lost_run_has_no_line_and_writes_nothing(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     assert h.run("checks-lost") == 0
     before = event_lines(h, job_id)
-    assert h.run("check-started", job_id, "designer", "architect") == 1
-    assert (f"job {job_id}: the launch check of designer has a run with no line; write its `not completed` line "
+    assert h.run("check-started", job_id, "architect") == 1
+    assert (f"job {job_id}: the launch check of architect has a run with no line; write its `not completed` line "
             "before starting it again") in error_of(capsys)
     assert event_lines(h, job_id) == before
 
 
 def test_a_restart_after_the_line_is_written_reads_running_and_approve_by_auto_refuses_it(h, tmp_path, capsys):
     job_id = queue_job(h, tmp_path)
-    assert h.run("check-started", job_id, "designer") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     assert h.run("checks-lost") == 0
     goal_file(h, job_id).write_text(LOST_LINES, encoding="utf-8")
-    assert h.run("check-started", job_id, "designer") == 0
+    assert h.run("check-started", job_id, "architect") == 0
     assert start_lines(h, job_id)[-1]["failures"] == [1]
     assert h.run("approve", job_id, "--by", "auto") == 1
-    assert f"the launch check of designer {RUNNING}" in error_of(capsys)
+    assert f"the launch check of architect {RUNNING}" in error_of(capsys)
+
+
+DESIGNER_LINE = "## Settled\nBrief review: d; designer; findings: 0\n"
+
+
+def waiting_job(h, tmp_path, state):
+    if state == "awaiting-approval":
+        return queue_job(h, tmp_path)
+    blocker = h.new(tmp_path)
+    h.approve(blocker)
+    return h.new(tmp_path, after=blocker)
+
+
+def old_designer_start(h, job_id):
+    line = {"event": "check-started", "agents": ["designer"], "failures": [0], "at": format_local(h.clock())}
+    with (h.root / "jobs" / job_id / "dispatch.jsonl").open("a", encoding="utf-8") as events:
+        events.write(json.dumps(line, separators=(",", ":")) + "\n")
+
+
+def test_approve_by_auto_passes_a_goal_with_only_the_architect_line(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text(CHECKED_GOAL, encoding="utf-8")
+    assert next_actions(h)[job_id] == ["ask-approval"]
+    assert h.run("approve", job_id, "--by", "auto") == 0
+
+
+@pytest.mark.parametrize("state", ["held", "awaiting-approval"])
+def test_a_waiting_job_with_only_the_designer_line_is_offered_architect_and_then_approved(h, tmp_path, state):
+    job_id = waiting_job(h, tmp_path, state)
+    goal_file(h, job_id).write_text(DESIGNER_LINE, encoding="utf-8")
+    assert rows(h)[job_id]["state"] == state
+    h.lines.clear()
+    assert h.run("next", "--json") == 0
+    item = next(entry for entry in json.loads(h.lines[0]) if entry["id"] == job_id)
+    assert (item["actions"], item["args"][0]["agents"]) == (["rerun-check"], ["architect"])
+    assert h.run("approve", job_id, "--by", "auto") == 1
+    goal_file(h, job_id).write_text(DESIGNER_LINE + "Brief review: d; architect; findings: 0\n", encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "auto") == 0
+
+
+@pytest.mark.parametrize("minutes, lost", [(5, False), (16, False), (5, True)])
+def test_a_designer_start_of_an_older_cure_does_not_keep_a_job_refused(h, tmp_path, minutes, lost):
+    job_id = queue_job(h, tmp_path)
+    old_designer_start(h, job_id)
+    if lost:
+        assert h.run("checks-lost") == 0
+    h.clock.advance(timedelta(minutes=minutes))
+    goal_file(h, job_id).write_text(CHECKED_GOAL, encoding="utf-8")
+    assert next_actions(h)[job_id] == ["ask-approval"]
+    assert h.run("approve", job_id, "--by", "auto") == 0
+
+
+def test_a_designer_line_that_says_not_completed_asks_for_no_rerun(h, tmp_path):
+    job_id = queue_job(h, tmp_path)
+    goal_file(h, job_id).write_text("## Settled\nBrief review: d; designer; not completed: x\n"
+                                    + "Brief review: d; architect; findings: 0\n", encoding="utf-8")
+    assert next_actions(h)[job_id] == ["ask-approval"]
+    assert h.run("approve", job_id, "--by", "auto") == 0

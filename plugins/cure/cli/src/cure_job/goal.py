@@ -40,7 +40,7 @@ _TIER_LINE = re.compile(r"^(?:[-*] )?Tier: (\w+)\b", re.MULTILINE)
 _SETTLED_START = re.compile(r"^(?:Settled:|##[ \t]+Settled\b.*)[ \t]*$", re.MULTILINE)
 _SETTLED_END = re.compile(r"^(?:#{1,2}[ \t]|(?:Decisions|Proposals|Settled):[ \t]*$)", re.MULTILINE)
 
-LAUNCH_AGENTS = ("designer", "architect")
+LAUNCH_AGENTS = ("architect",)
 #: The runs after which an agent of the launch check is spent: approval no longer waits for it.
 LAUNCH_RUNS = 2
 LAUNCH_LEASE = timedelta(minutes=15)
@@ -134,7 +134,7 @@ def launch_check(text: str) -> LaunchCheck:
                 failed[agent] += 1
             else:
                 complete.add(agent)
-    return LaunchCheck(frozenset(complete), tuple((agent, failed[agent]) for agent in LAUNCH_AGENTS if failed[agent]))
+    return LaunchCheck(frozenset(complete), tuple(failed.items()))
 
 
 def writer_version(text: str) -> str | None:

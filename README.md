@@ -104,7 +104,7 @@ the project's conventions, test command and run command from the repo.
 
 | Agent | Description |
 |---|---|
-| `dispatcher` | Scans the job queue (`cure-job prune`, then `cure-job next --json`: one element per job with its ordered actions) on start and on every wake-up message, starts the launch check of every queued or held job at once (a brief review by `cure:designer` and `cure:architect`, in one message; a handoff with `change: wiring` gets none), runs `cure:goal` for each, prints a 3-line summary, then runs `cure-job approve --by auto` for every job after it settles each choice by its recommended option and fixes the prelaunch checks it can, and `cure-job launch` for an `approved` job. `launch` refuses a run-1 job that is not `approved`. It asks a job's blockers when the owning session is unreachable. Handles lost, stalled, blocked, invalid and needs-input jobs, and tells the origin session when a job finishes. Has `memory: user`, `model: inherit` and the `Agent` tool limited to `cure:designer` and `cure:architect`, which it starts for the launch check. |
+| `dispatcher` | Scans the job queue (`cure-job prune`, then `cure-job next --json`: one element per job with its ordered actions) on start and on every wake-up message, starts the launch check of every queued or held job at once (a brief review by one `cure:architect` run on `sonnet`, in one message; a handoff with `change: wiring` gets none), runs `cure:goal` for each, prints a 3-line summary, then runs `cure-job approve --by auto` for every job after it settles each choice by its recommended option and fixes the prelaunch checks it can, and `cure-job launch` for an `approved` job. `launch` refuses a run-1 job that is not `approved`. It asks a job's blockers when the owning session is unreachable. Handles lost, stalled, blocked, invalid and needs-input jobs, and tells the origin session when a job finishes. Has `memory: user`, `model: inherit` and the `Agent` tool limited to `cure:architect`, which it starts for the launch check. |
 | `orchestrator` | The session agent of a Light or Full job run. Its system prompt carries `skills/goal/rules.md` (the "All tiers" and "Light and Full" sections) and `skills/goal/short-holds.md` (the short-hold claim protocol), which context compaction does not drop. The exit protocol is in the job's goal file. `scripts/lint-plugin.py` fails when a copy differs from its file. Tools: `Read`, `Grep`, `Glob`, `Bash`, `Agent`, `Skill`, `SendMessage`; no `Edit` or `Write`, so it edits no code. It writes the ledger and retrospective with `Bash` heredocs. It runs every git write and pull request of the job itself. |
 
 Start the dispatcher once per machine:
@@ -124,7 +124,7 @@ claude --bg --name dispatcher --agent cure:dispatcher --settings '{"crossSession
 
 | Requirement | Detail |
 |---|---|
-| Questions | Blockers are answered in the dispatcher session (attach from `claude agents`). A message does not answer them. |
+| Questions | Blockers are answered in the dispatcher session (attach from `claude agents`). A message does not answer them. At most three `user choice:` lines per job (questions about what the user chose in their own words) are shown to the user; none is settled and none needs an answer. |
 | Workspace trust | Each repository a job runs in must have been opened in Claude Code once to accept the trust prompt. Otherwise `cure-job launch` fails with "Workspace not trusted". |
 | Configuration | See [plugins/cure/README.md](plugins/cure/README.md). |
 
@@ -157,7 +157,7 @@ actions, any detail the user explicitly asks for, and every reply made while a s
 its own reply format is in use, however the skill was started.
 
 **Hooks** — `plugins/cure/hooks/hooks.json`, the reminder and `flat-artifact-check` enforce the `Flat` rules on identifiers and
-soft-offer closers (the reminder also restates the reply-length rule). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the `cure:designer` and `cure:architect` brief reviews to Read, Grep, Glob and SubagentHandback. The output style carries the
+soft-offer closers (the reminder also restates the reply-length rule). A second `PreToolUse` hook, `brief-review-read-only.sh`, limits the brief review (one `cure:architect` run; also a `cure:designer` run an older session started) to Read, Grep, Glob and SubagentHandback. The output style carries the
 length and identifier rules in full. Names go on identifiers the user knows or can open (tickets,
 PRs, issues, controls, sections, requirement ids). In a reply, an id the user cannot open and has
 not seen (review finding numbers, ledger item numbers, a job's internal step or work-item numbers)

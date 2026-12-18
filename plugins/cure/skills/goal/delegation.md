@@ -9,11 +9,12 @@ ticket is Light or Full.
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | Implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, retrospective. |
-| Full | A large or risky change | `designer` or `architect` consult, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md`, `verifier`, retrospective. |
+| Light | A modest change with contained risk | The first design step when its rule asks for it, implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, retrospective. |
+| Full | A large or risky change | `architect` first design step, `designer` consult when the job writes code, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md`, `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.
-- A job whose `delivery` is `pr` is Light or Full.
+- A job whose `delivery` is `pr` is Light or Full. A goal that writes a new or substantially rewritten
+  document (`fresh-reader.md`) is Light or Full.
 - Light has N review rounds (N: `review-policy.md`) and no live-verification gate. A repository's
   `CLAUDE.md` may set a higher count; it replaces `reviews.Light` before the min (`review-policy.md`).
 - Read N once: `<plugin-root>/bin/cure-job config get reviews.<tier>`. Write N = min(`reviews.<tier>`, or the higher
@@ -21,8 +22,8 @@ ticket is Light or Full.
   Bounds of `reviews.<tier>`: Solo 0 (default 0), Light 1 to 3 (default 2), Full 2 to 3 (default 3). The CLI
   rejects other values; the min caps a `CLAUDE.md` count at 3. Never copy a cap from a handoff or a design source. In a direct run the user's
   own statement may set it.
-- A review round is one reviewer pass, as `rules.md` "Light and Full" defines. A work item with a
-  fresh-reader check adds its passes, as `fresh-reader.md` defines.
+- A review round is one reviewer pass, as `rules.md` "Light and Full" defines. A new or substantially rewritten
+  document adds its fresh-reader passes, as `fresh-reader.md` defines.
 
 `<review cause>` of the failure exit:
 
@@ -67,7 +68,9 @@ A Solo goal differs from the template:
   except a behaviour defect (a bug, a security hole or data loss), which the job fixes. The orchestrator commits each round's fixes with
   explicit paths, new files included, before the re-check. A pushed branch gets new commits only (`git.md`). The PR's rounds count across jobs
   (`review-policy.md`).
-- Consultation: `designer` answers class-level questions, `architect` component-level ones. A step that consults both starts them in one message. Record
+- First design step: `rules.md` "Light and Full" states when it runs, who is consulted and in what
+  order.
+- Consultation (a mid-job consult answers only its own question): `designer` answers class-level questions, `architect` component-level ones. A mid-job step that consults both starts them in one message. Record
   the answer before the implementer starts. A class flagged in 2 consecutive review rounds gets a
   `designer` consult before an implementer touches it again; round-1 triage and the PR's first
   review round count as consecutive. A fix or design in a risky area gets a consult before its

@@ -67,7 +67,7 @@ exists only in a shipped file.
 - A Settled statement is a fact or run line the goal rests on. A decision of the user goes under Decisions, a choice of the session under Proposals.
 - An analysis goal that reads a design document names the document's branch or commit under Settled
   when the checkout that holds it is not on its default branch.
-- A work item that runs a fresh-reader check over a document set cites `fresh-reader.md`.
+- A goal that writes a new or substantially rewritten document has a work item that cites `fresh-reader.md`.
   Its passes share the round limit N with the reviewer pass. Round 1 reads each whole
   document, one pass per document. Rounds 2..N re-check the previous round's findings and the lines
   changed since.

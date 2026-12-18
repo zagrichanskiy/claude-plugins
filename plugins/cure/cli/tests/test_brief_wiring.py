@@ -33,12 +33,14 @@ def test_the_dispatcher_starts_the_brief_review_by_the_task_line_core_md_selects
     assert "Task: BRIEF REVIEW." in read("knowledge/dispatcher/flows.md")
     core = read("knowledge/design-advisor/core.md")
     assert "Choose **BRIEF REVIEW** when the caller's `Task:` line says so" in core
-    assert "Brief review: <date>; <designer|architect>; findings: <n>" in core
+    assert "Brief review: <date>; architect; findings: <n>" in core
+    assert "Task: CONSULT, first design step." in read("agents/architect.md")
 
 
 def test_the_dispatcher_completes_a_report_by_its_terminator_and_asks_route_origin_blockers_as_questions():
     flows = read("knowledge/dispatcher/flows.md")
-    assert "`Brief review: <date>; <designer|architect>;`" in flows
+    assert "`Brief review: <date>; architect;`" in flows
+    assert "description `brief review architect <job id>`" in flows and "`model: sonnet`" in flows
     assert "kind `question`" in read("knowledge/dispatcher/actions.md")
 
 
@@ -97,11 +99,11 @@ def test_solo_runs_the_pr_skill_whole():
     assert "in Solo, run it whole" in git
 
 
-def test_brief_review_task_appears_only_in_the_core_and_the_flows():
+def test_brief_review_task_appears_only_in_the_architect_the_core_and_the_flows():
     holders = sorted(str(path.relative_to(PLUGIN_ROOT)) for path in PLUGIN_ROOT.rglob("*")
                      if path.is_file() and "cli" not in path.relative_to(PLUGIN_ROOT).parts[:1]
                      and "BRIEF REVIEW" in path.read_text(encoding="utf-8", errors="ignore"))
-    assert holders == ["knowledge/design-advisor/core.md", "knowledge/dispatcher/flows.md"]
+    assert holders == ["agents/architect.md", "knowledge/design-advisor/core.md", "knowledge/dispatcher/flows.md"]
 
 
 @pytest.mark.parametrize("name", RULES)
@@ -113,9 +115,9 @@ def test_goal_rules_hold_no_launch_check_not_completed_bullet(name):
 def test_the_dispatcher_starts_agents_through_check_started_and_never_runs_an_absolute_cure_job():
     text = read("agents/dispatcher.md")
     assert ("Run `cure-job check-started <id> <agents>` for each surviving element and read its exit. Then, in one "
-            "message, make every Agent call, all with `run_in_background: true`, only for the agents a "
+            "message, make every Agent call, all with `run_in_background: true` and `model: sonnet`, only for the agents a "
             "`check-started` that exited 0 recorded.") in text
-    assert "`args.agents` absent (an older `cure-job`) means `designer` and `architect`" in text
+    assert "`args.agents` absent (an older `cure-job`) means `architect`" in text
     assert ("print `restart the dispatcher: goal.md of <id> was written by cure <v>`. "
             "Never run a `cure-job` by absolute path.") in text
 
@@ -163,3 +165,73 @@ def test_the_check_started_refusal_for_a_run_with_no_line_is_documented_in_cli_m
             "`not completed` line before starting it again`)") in read("knowledge/dispatcher/cli.md")
     assert ("Before `check-started` for an agent whose earlier start is lost or older than 15 minutes, write that "
             "run's `not completed` line (`flows.md` step 1c)") in read("agents/dispatcher.md")
+
+
+FIRST_LINE = ("user choice: job <id>; show each line to the user, quoted; do not settle it; send only the user's "
+              "own words back, first line \"answer: job <id>\"")
+
+
+@pytest.mark.parametrize("name", RULES)
+def test_the_user_choice_message_opens_with_its_fixed_first_line(name):
+    assert f"first line is exactly `{FIRST_LINE}`" in read(name)
+
+
+@pytest.mark.parametrize("name", ["agents/dispatcher.md", "skills/dispatch/SKILL.md"])
+def test_the_user_choice_message_prefix_is_named_by_its_receivers(name):
+    assert "`user choice: job <id>`" in read(name)
+
+
+@pytest.mark.parametrize("name", ["skills/goal/rules.md", "agents/dispatcher.md", "knowledge/dispatcher/messages.md",
+                                  "knowledge/dispatcher/actions.md", "skills/dispatch/SKILL.md"])
+def test_the_not_built_line_kind_is_named(name):
+    assert "not built:" in read(name)
+
+
+QUESTION_FILES = ["knowledge/design-advisor/core.md", *RULES]
+
+
+@pytest.mark.parametrize("name", QUESTION_FILES)
+def test_the_user_choice_question_rule_is_the_same_in_each_prompt_that_holds_it(name):
+    text = read(name)
+    assert ("whole component, service, program, store or role that has its own upkeep, or a large share of the "
+            "job's work, about a third or more. Wording, the number of diagrams, document placement, names and "
+            "settings never qualify") in text
+    assert ("`user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; "
+            "options: <a> | <b>; recommended: <a>`") in text
+    assert ("`not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; "
+            "loses: <what>`") in text
+    assert re.search(r"at most three[^.]*the largest saving first", text, re.I)
+
+
+def test_ask_input_never_forwards_shows_or_settles_a_user_choice_or_not_built_line():
+    text = read("knowledge/dispatcher/actions.md")
+    assert text.count("never forward, show or settle it here") >= 2
+    assert "`user choice:` or `not built:` item was shown by `report`" in text
+
+
+@pytest.mark.parametrize("name", RULES)
+def test_the_user_choice_rule_counts_every_run_and_records_the_not_built_line(name):
+    text = read(name)
+    assert 'by a word such as "accepted" in any language, is not such a choice; a reply to a `user choice:` question is' in text
+    assert "Every consult, review round and run of the job counts toward the three" in text
+    assert "A later run that no longer has the earlier runs' record sends none" in text
+    assert "recorded in the ledger (Solo: the transcript) when it is settled" in text
+
+
+def test_core_md_says_an_approval_is_not_the_users_own_choice():
+    assert 'by a word such as "accepted" in any language, is not the user\'s own choice' in read(
+        "knowledge/design-advisor/core.md")
+
+
+def test_a_question_message_leaves_out_user_choice_and_not_built_items():
+    assert "except a `user choice:` or `not built:` item" in read("knowledge/dispatcher/messages.md")
+
+
+def test_awaiting_answer_shows_a_user_choice_line_and_never_settles_it():
+    assert "for `awaiting-answer` show it to the user, quoted, with the job id, and never settle it" in read(
+        "knowledge/dispatcher/actions.md")
+
+
+def test_a_misplaced_user_choice_line_is_answered_at_once_only_when_no_other_line_is_held():
+    assert ("When the message holds no other line, send that answer at once and say that the job goes on; "
+            "otherwise it goes in the one answer that carries the other lines") in read("skills/dispatch/SKILL.md")

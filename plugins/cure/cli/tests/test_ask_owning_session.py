@@ -495,3 +495,31 @@ def test_an_owner_is_reachable_by_a_pid_of_any_of_its_live_entries(h, tmp_path):
     (h.root / "jobs" / job_id / "goal.md").write_text(CHECKED_GOAL, encoding="utf-8")
     reachable_owner(h, (1, ORIGIN_PID))
     assert routes(h) == {"ask-approval": "origin"}
+
+
+CHOICE = ("user choice: which store; smaller: a file; saves: a database; loses: queries; options: a file | a database; "
+          "recommended: a file")
+
+
+@pytest.mark.parametrize("status", ["done", "failed"])
+@pytest.mark.parametrize("origin, reachable, route", [(ORIGIN, True, "origin"), (ORIGIN, False, "dispatcher"),
+                                                      (None, True, "dispatcher")])
+def test_a_finished_job_with_a_question_is_reported_and_asks_nothing(h, tmp_path, monkeypatch, status, origin,
+                                                                      reachable, route):
+    job_id = asking_job(h, tmp_path, monkeypatch, reachable=reachable, origin=origin)
+    assert h.run("finish", job_id, "--status", status, "--question", CHOICE) == 0
+    assert CHOICE in (h.root / "jobs" / job_id / "result.md").read_text(encoding="utf-8")
+    [item] = _next(h)
+    assert item["actions"] == ["report", "remove-sessions"]
+    assert item["args"][0] == {"route": route}
+
+
+def test_a_done_job_with_an_unproven_item_and_a_choice_line_is_needs_input_and_asks_with_the_line(h, tmp_path,
+                                                                                               monkeypatch):
+    job_id = asking_job(h, tmp_path, monkeypatch)
+    assert h.run("finish", job_id, "--status", "done", "--unproven", "2", "--question", CHOICE) == 0
+    assert CHOICE in (h.root / "jobs" / job_id / "result.md").read_text(encoding="utf-8")
+    assert row(h, job_id)["state"] == "needs-input"
+    [item] = _next(h)
+    assert item["actions"] == ["report", "ask-input"]
+    assert item["args"] == [{"route": "origin"}, {"route": "origin"}]

@@ -1,4 +1,4 @@
-"""The launch check starts designer and architect, none of the removed names remains, and size never stops a job."""
+"""The launch check starts architect, none of the removed names remains, and size never stops a job."""
 from __future__ import annotations
 
 import re
@@ -24,10 +24,10 @@ def block(text, start, bullet=False):
     return "\n".join(lines[first:end])
 
 
-def test_dispatcher_may_start_only_the_two_brief_reviewers():
+def test_dispatcher_may_start_only_the_architect():
     line = next(line for line in read("agents/dispatcher.md").splitlines() if line.startswith("tools:"))
     match = re.search(r"Agent\(([^)]*)\)", line)
-    assert match and match.group(1).replace(" ", "").split(",") == ["cure:designer", "cure:architect"]
+    assert match and match.group(1).replace(" ", "").split(",") == ["cure:architect"]
     assert not re.search(r"\bAgent\b(?!\()", line)
 
 

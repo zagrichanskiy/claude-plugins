@@ -18,7 +18,7 @@ NEEDS_INPUT_RESULT = "---\nstatus: needs-input\nquestion: which branch?\n---\n"
 NOW = datetime(2026, 10, 13, 18, 0, 0, tzinfo=timezone.utc)
 REPO = "/work/video-core"
 GOAL_DIGEST = digest(b"goal")
-CHECKED_GOAL = "goal\n## Settled\nBrief review: d; designer; findings: 0\nBrief review: d; architect; findings: 0\n"
+CHECKED_GOAL = "goal\n## Settled\nBrief review: d; architect; findings: 0\n"
 
 
 def settings_args(job_id: str, plugin_root: Path = PLUGIN_ROOT, branch: str | None = None,

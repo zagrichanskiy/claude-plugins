@@ -6,9 +6,10 @@ in this mode.
 ## Input
 
 - The job directory is the handoff's directory. The job id is that directory's name.
-- Read the handoff file as the conversation. The launch check is the brief review by `designer` and `architect`. The caller passes the reports of the agents that ran (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. When the caller passes no report, write no `Brief review:` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. When `goal.md` exists, edit it: apply every report passed in one edit, as "Questions" states, and add each
+- Read the handoff file as the conversation. The launch check is one brief review by `architect` on `sonnet`. The caller passes the report of the agent that ran (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. When the caller passes no report, write no `Brief review:` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. When `goal.md` exists, edit it: apply the report passed in one edit, as "Questions" states, and add each
   line under Settled beside the earlier `not completed` line. A `brief:` fix whose quoted text is no
-  longer in `goal.md` becomes a step of the design step.
+  longer in `goal.md` becomes a step of the design step (work item 1 when the goal has none, as
+  "Questions" states for a fork).
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
   (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, run lines of `## Settled` Settled. The sections `## Decisions`, `## Proposals`, `## Settled`, `## Work`, `## Done when`, `## Tools` and `## Open` are used as this file states; a section not among them is not copied into the goal. A `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
   Resource risk, Checked) goes under Proposals with `Reason: as written; handoff in the old form`.
@@ -88,6 +89,12 @@ describes. The goal never deletes the job directory.
 
 Record each fork in `<job>/goal.md`.
 
+- A fork that would change or drop what a Decision quotes keeps the Decision. Between two Decisions,
+  change neither; `rules.md` "The user's own choice" states which holds. The smaller option or the
+  pair becomes a step of the design step, and `rules.md` "The user's own choice" states whether the
+  run sends it as a question or lists it at the finish. The job does not stop. A goal with no first
+  design step makes work item 1 hold each step this bullet gives to the design step, and the run
+  applies that rule itself.
 - A fork with options is settled here and never asked: a policy in
   `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md` that covers it goes under Decisions as
   `(policy)`, `Source: question-policies.md, <policy>`; any other goes under Proposals as
@@ -99,10 +106,9 @@ Record each fork in `<job>/goal.md`.
   Proposals with `Reason: brief review: made for <scope>`. A fix that needs work (a source to open,
   a command to run) becomes a step of work item 1 or of the design step, never an edit of
   Decisions. Copy each line under Proposals ending `Settled: applied.` Copy
-  each agent's `Brief review:` line under Settled word for word, one per agent. When two `brief:`
-  lines quote the same text with different fixes, apply neither; add a step to the design step that
-  names both. The fixes get no confirmation pass: the job's review rounds judge the result, at no
-  extra pair of Opus runs per job.
+  the `Brief review:` line under Settled word for word. When two `brief:`
+  lines quote the same text with different fixes, apply neither; add a step to the design step (work item 1 when the goal has none, as above) that
+  names both. The fixes get no confirmation pass: the job's review rounds judge the result.
 - A `not completed` line of the brief review goes under Settled word for
   word, beside any earlier one for the same agent: each line is one run, and `cure-job` counts them.
 - A blocker (`rules.md` "Asking") is one `- ` item under a heading spelled exactly `## Open`,
@@ -157,9 +163,10 @@ Every exit runs in this order: (1) `<plugin-root>/bin/cure-job finish <id> --sta
 (`<plugin-root>/bin/cure-job finish --help` lists the options; never write `result.md` yourself); (2) `SendMessage`
 with the `notify:` line `finish` printed; (3) the final message. The `finish` command, its output
 and the `SendMessage` or its error are in the transcript before the final message. The final message
-restates each done-when item with its evidence (after a split, an item a moved work item owns has the branch of its part as its evidence, as `size-check.md` states). An item is unproven only when its proof is
+restates each done-when item with its evidence (after a split, an item a moved work item owns has the branch of its part as its evidence, as `size-check.md` states; an item that names a dropped element has its `not built:` line as its evidence, only when the element is a means and the item's requirement is still met). An item is unproven only when its proof is
 unavailable (a device, a login, a manual check), never when its check ran and failed; give a reason
-for each. Keep the goal file and the retrospective; list the retrospective with
+for each. `finish --status done` and `failed` carry each unanswered `user choice:` line and each `not built:` line as one `--question`, and the final
+message repeats it. Keep the goal file and the retrospective; list the retrospective with
 `--retro`. Never touch the job directory.
 
 Also done when (a) <turns> turns have passed, or <rounds> rounds ended on a measured failure, or
@@ -171,7 +178,7 @@ twice as counted in (a); and (d) the final message starts with `failed:`.
 
 Also done when a question is open that the owning session cannot receive (`ask` failed or the send failed), with no clean-up: the ledger and the
 working files stay, the session stays alive, and `finish` runs with `--status needs-input`, one
-`--question` per question and one `--kept` per kept file; the final message starts with
+`--question` per question and one `--kept` per kept file, and no `user choice:` or `not built:` line; the final message starts with
 `needs-input:`. A resumed run reads Decisions, Proposals and Settled: when it holds an answer, the questions of the earlier
 `needs-input:` exit are closed and the run continues from the ledger at the work item that stopped.
 When it holds none, the final message starts with `no-answer:`, the run calls no `finish`, and the
