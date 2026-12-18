@@ -44,7 +44,8 @@ The orchestrator reads no source and does not compare.
 ## Rounds
 
 - Review round k holds the reviewer pass and the fresh-reader passes. Both share the limit N.
-- Round 1 runs one pass per document. Each pass reads the whole document, not the diff.
+- Round 1 runs one pass per document. Each pass reads the whole document, not the diff. The first
+  pass of a document follows the rules of round 1, whichever round it runs in.
 - The changed lines of round k (k ≥ 2) are those of `git diff <commit round k-1 read>..HEAD` over
   the document set.
 - Rounds 2..N run one pass per document that has a changed line or a finding of the previous round,

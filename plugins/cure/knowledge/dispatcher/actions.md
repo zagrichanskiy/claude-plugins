@@ -16,7 +16,7 @@ Route `origin`: send the question to the owning session (`SendMessage` to the or
 
 Condition: `needs-input` or `awaiting-answer` with an unreachable origin, not `ask-timeout` (`args`: `route` `dispatcher`, `question`).
 
-Route `origin`: settle each `question` item that `flows.md` "Asking" settles; send the rest to the owning session (`SendMessage` to the origin, kind `question`), run `cure-job requested <id> --action ask-input`, and stop. When nothing is left, or when the owning session's answers arrive as a message naming the job id, continue as in "Answer and resume". Route `dispatcher`:
+Route `origin`: settle each `question` item that `flows.md` "Asking" settles; send the rest to the owning session (`SendMessage` to the origin, kind `question`), run `cure-job requested <id> --action ask-input`, and stop. A `user choice:` or `not built:` item keeps its prefix in the forwarded lines, is shown and never settled, and does not hold the resume. When nothing else is left, or when the owning session's answers arrive as a message naming the job id, continue as in "Answer and resume". Route `dispatcher`:
 
 1. Read `result.md`, or `args.question` for `awaiting-answer`. Name the job's owning session and ticket in every question to the user.
 2. A `question` item that starts with `user choice:` or `not built:` (`finish --status done --unproven` puts the job in `needs-input`, so it can arrive here) is shown to the user, quoted, with the job id. Never settle it as `(recommended)` or `(policy)`. It does not hold the resume. A `question` item that starts with `auto-mode denied:` is shown with the command and the allow rule it names; the answers are: the rule is added (resume), or abandon. Never settle it as `(recommended)` or `(policy)`.

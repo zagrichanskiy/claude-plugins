@@ -35,7 +35,7 @@ Policies cover forks in goals, relayed answers and check failures. One `##` sect
 
 ## Answer and resume
 
-For a `needs-input` job, after the user answers or every `question` item settled as `(recommended)` or `(policy)` with no `unproven` item open:
+For a `needs-input` job, after the user answers or every `question` item other than a `user choice:` or `not built:` item settled as `(recommended)` or `(policy)` with no `unproven` item open:
 
 1. Through `cure:goal`, add the answers that carry the user's quoted words and `(policy)` settlements under Decisions, an answer the owning session gave without them under Proposals, `(recommended)` settlements under Proposals, and one run line under Settled. For a chosen permission mode (the user's, or one the owning session sent with its answers: never asked again), also write the Rules "Permission mode" line and run the Permissions check.
 2. Run `cure-job resume <id>`, with `-- --permission-mode <mode>` when the goal states one. Print no summary.

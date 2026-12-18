@@ -8,7 +8,8 @@ in this mode.
 - The job directory is the handoff's directory. The job id is that directory's name.
 - Read the handoff file as the conversation. The launch check is one brief review by `architect` on `sonnet`. The caller passes the report of the agent that ran (`brief:` lines and the `Brief review:` line), or in place of a report its `not completed` line. When the caller passes no report, write no `Brief review:` line. Copy a Proposal's `Reason:` as written, its rejected alternative included; `SKILL.md` "Keep rejected options out of the file" applies to options the goal writer itself rejected. When `goal.md` exists, edit it: apply the report passed in one edit, as "Questions" states, and add each
   line under Settled beside the earlier `not completed` line. A `brief:` fix whose quoted text is no
-  longer in `goal.md` becomes a step of the design step.
+  longer in `goal.md` becomes a step of the design step (work item 1 when the goal has none, as
+  "Questions" states for a fork).
 - Sort the handoff into the goal's blocks (`SKILL.md` "What goes in it"): `## Decisions` lines
   (those with `Source:`) become Decisions, `## Proposals` lines and `## Decisions` lines without `Source:` Proposals, run lines of `## Settled` Settled. The sections `## Decisions`, `## Proposals`, `## Settled`, `## Work`, `## Done when`, `## Tools` and `## Open` are used as this file states; a section not among them is not copied into the goal. A `## Settled` line that is not a run line (Estimate, Split, Split cap, Base, Stacked on, Branch,
   Resource risk, Checked) goes under Proposals with `Reason: as written; handoff in the old form`.
@@ -90,10 +91,11 @@ Record each fork in `<job>/goal.md`.
 
 - A fork that would change or drop what a Decision quotes keeps the Decision: the smaller option
   becomes a step of the design step, and the run sends it as a `user choice:` line (`rules.md` "All
-  tiers"). A goal with no first design step makes that step part of work item 1. The job does not
+  tiers"). The job does not
   stop, also when its origin is missing or unreachable. Between two
   Decisions, change neither: the later one holds, and the design step raises the pair as a
-  `user choice:` question.
+  `user choice:` question. A goal with no first design step makes work item 1 hold each step this
+  bullet gives to the design step; the run itself writes and sends the `user choice:` line there.
 - A fork with options is settled here and never asked: a policy in
   `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md` that covers it goes under Decisions as
   `(policy)`, `Source: question-policies.md, <policy>`; any other goes under Proposals as
@@ -106,7 +108,7 @@ Record each fork in `<job>/goal.md`.
   a command to run) becomes a step of work item 1 or of the design step, never an edit of
   Decisions. Copy each line under Proposals ending `Settled: applied.` Copy
   the `Brief review:` line under Settled word for word. When two `brief:`
-  lines quote the same text with different fixes, apply neither; add a step to the design step that
+  lines quote the same text with different fixes, apply neither; add a step to the design step (work item 1 when the goal has none, as above) that
   names both. The fixes get no confirmation pass: the job's review rounds judge the result.
 - A `not completed` line of the brief review goes under Settled word for
   word, beside any earlier one for the same agent: each line is one run, and `cure-job` counts them.
