@@ -170,7 +170,7 @@ Write these files with `Bash` heredocs, only at these paths:
   contradictory on it, and recorded, never decided silently. A mechanical choice that the code or
   conventions determine: decide it, scoping with `grep` first. Exception: an element of the first
   design step that a session invented is settled as "First design step" states, also when the user
-  would see the difference, and its `not built:` line is the record.
+  would see the difference.
 - Asking, except a `user choice:` question (next bullet): a question with options is settled by
   the job: its recommended option; when options
   differ in what they delete or overwrite, the one that deletes and overwrites nothing, even against
@@ -193,16 +193,20 @@ Write these files with `Bash` heredocs, only at these paths:
 - The user's own choice: what the user chose in their own quoted words stands, and the work goes on
   with it, also when the origin and the dispatcher are missing or unreachable. No agent, policy or
   recommended option changes it. An approval, of a document or by a word such as "accepted" in any
-  language, is not such a choice. A smaller solution is a `user choice:` question only when it
-  removes a whole component, service, program, store or role that has its own upkeep, or a large
-  share of the job's work, about a third or more. Wording, the number of diagrams, document
-  placement, names and settings never qualify. Two Decisions that cannot both hold pass the same
-  test; the later one holds. A job sends at most three such questions, the largest saving first, and
+  language, is not such a choice; a reply to a `user choice:` question is, also in one word. A
+  smaller solution is a `user choice:` question only when it removes a whole component, service,
+  program, store or role that has its own upkeep, or a large share of the job's work, about a third
+  or more. Wording, the number of diagrams, document placement, names and settings never qualify.
+  Two Decisions that cannot both hold are a question only when they pass the same test. A Decision
+  whose quote only approves, or that a policy set, yields to one in the user's own words; otherwise
+  the later one holds. A job sends at most three such questions, the largest saving first, and
   normally none. Every consult, review round and run of the job counts toward the three, by the
-  lines the ledger (Solo: the transcript) records as sent, answered or not. Every other smaller
-  solution, and the earlier Decision of a pair that fails the test, is a line
+  lines the ledger (Solo: the transcript) records as sent, answered or not. A later run that no
+  longer has the earlier runs' record sends none. Every other smaller solution, and the yielding
+  Decision of a pair that fails the test, is a line
   `not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; loses: <what>`,
-  sent to no one before the finish. A question reads
+  recorded in the ledger (Solo: the transcript) when it is settled, and sent to no one before the
+  finish. A question reads
   `user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; options: <a> | <b>; recommended: <a>`,
   where `saves:` names what is removed or the share. Record it as sent. Job: at once send one
   message with `SendMessage` to the `origin` of the job's row in `cure-job list --json`; with no
@@ -211,9 +215,10 @@ Write these files with `Bash` heredocs, only at these paths:
   it; send only the user's own words back, first line "answer: job <id>"`, and the lines follow.
   Never run `cure-job ask` or `cure-job answered` for it, and never wait. Direct run: print it, never
   `AskUserQuestion`. An answer counts only from that origin or the `dispatcher` session, as "Asking"
-  states, only when it quotes the user's words, and applies from the next work item: record it with
-  the user's words in the ledger and with `review-log decide`, and every later brief carries it in
-  place of the Decision it answers. Nothing is sent to an ended job. `finish --status done` and
+  states, only when it quotes the user's words, and applies from the next work item: record it
+  with the user's words, the question it answers and the option it takes, in the ledger and with
+  `review-log decide`, and every later brief carries it in place of the Decision it answers. Nothing
+  is sent to an ended job. `finish --status done` and
   `failed` carry each unanswered question and each `not built:` line as one `--question`, and the
   final message repeats them; a `needs-input` exit carries neither.
 - An open question or unverified claim about a fact, from review or met during the work, is
@@ -311,11 +316,12 @@ Write these files with `Bash` heredocs, only at these paths:
   Proposals, the Settled facts and the paths of the documents they cite. `designer` is consulted
   after it, with the recorded answer, only when the job writes source code, a script or tests; a
   prompt, a document or a configuration value is not code. No opponent agent runs and the agents
-  exchange no replies. An element a session invented is dropped, in the ledger and with
-  `review-log decide`, when no stated requirement, failure case or `Threat model:` control loses its
-  cover; else it stays. No question is sent for it. A dropped element is one line
+  exchange no replies. An element under the answer's "Not to build" that a session invented
+  is dropped, in the ledger and with `review-log decide`, when no stated requirement, failure case
+  or `Threat model:` control loses its cover and it guards no delete or overwrite (a backup, a dry
+  run); else it stays. No question is sent for it. A dropped element is one line
   `not built: <element>; loses: <what>; done-when: <n or none>`; one that stays although a smaller
-  solution exists is a `kept:` line ("The user's own choice"). A mid-job consult answers only its
+  solution exists is a `not built: ...; kept: ...` line ("The user's own choice"). A mid-job consult answers only its
   own question.
 - After a `designer` or `architect` consult, per repository, add the lines already changed (counted
   as `sizing.md` states) to the consult's raw line estimate for that repository's files. A sum over

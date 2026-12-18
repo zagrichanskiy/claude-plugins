@@ -137,7 +137,7 @@ yet, and every element has to earn its place.
 - An approval, of a document or by a word such as "accepted" in any language, is not the user's own
   choice of an element in it. An element a session invented stays open to challenge, also in an
   approved document.
-- A line without the user's quoted words, or whose quote only approves, is a proposal, under whatever
+- A line without the user's quoted words, or whose quote only approves (a reply to a `user choice:` question is not such a quote), is a proposal, under whatever
   heading it stands. A checked fact under Settled binds as a fact. A `Threat model:` line binds like a
   checked fact.
 
@@ -156,7 +156,8 @@ required. The six sections together hold at most 1000 words; the kept lists do n
    Recommendation. The plan keeps every element the user chose.
 4. **Not to build.** The list for the finish report; it asks for no answer. One short line each:
    - an element to drop, only when the user did not choose it and no stated requirement, failure case
-     or `Threat model:` control loses its cover:
+     or `Threat model:` control loses its cover and it guards no delete or overwrite (a backup, a dry
+     run):
      `not built: <element>; loses: <what>; done-when: <n or none>`;
    - a smaller solution the job does not take, for an element that has to stay and for every user
      choice that section 6 does not ask about:
@@ -172,7 +173,7 @@ required. The six sections together hold at most 1000 words; the kept lists do n
    settings never qualify. One line each, ready to forward, where `saves:` names what is removed or
    the share:
    `user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; options: <a> | <b>; recommended: <a>`.
-   Two Decisions with the user's quoted words that cannot both hold pass the same test and count
+   Two Decisions with the user's quoted words that cannot both hold must pass the same test and count
    among the three, in one line that quotes both; a pair that fails it is a section 4 line that keeps
    the later one. Do not answer a question yourself.
 

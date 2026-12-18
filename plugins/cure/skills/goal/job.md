@@ -90,10 +90,11 @@ describes. The goal never deletes the job directory.
 Record each fork in `<job>/goal.md`.
 
 - A fork that would change or drop what a Decision quotes keeps the Decision. Between two Decisions,
-  change neither: the later one holds. The smaller option or the pair becomes a step of the design
-  step, and `rules.md` "The user's own choice" states whether the run sends it as a question or lists
-  it at the finish. The job does not stop. A goal with no first design step makes work item 1 hold
-  each step this bullet gives to the design step, and the run applies that rule itself.
+  change neither; `rules.md` "The user's own choice" states which holds. The smaller option or the
+  pair becomes a step of the design step, and `rules.md` "The user's own choice" states whether the
+  run sends it as a question or lists it at the finish. The job does not stop. A goal with no first
+  design step makes work item 1 hold each step this bullet gives to the design step, and the run
+  applies that rule itself.
 - A fork with options is settled here and never asked: a policy in
   `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md` that covers it goes under Decisions as
   `(policy)`, `Source: question-policies.md, <policy>`; any other goes under Proposals as

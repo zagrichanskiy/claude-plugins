@@ -207,3 +207,26 @@ def test_ask_input_never_forwards_shows_or_settles_a_user_choice_or_not_built_li
     text = read("knowledge/dispatcher/actions.md")
     assert text.count("never forward, show or settle it here") >= 2
     assert "`user choice:` or `not built:` item was shown by `report`" in text
+
+
+@pytest.mark.parametrize("name", RULES)
+def test_the_user_choice_rule_counts_every_run_and_records_the_not_built_line(name):
+    text = read(name)
+    assert 'by a word such as "accepted" in any language, is not such a choice; a reply to a `user choice:` question is' in text
+    assert "Every consult, review round and run of the job counts toward the three" in text
+    assert "A later run that no longer has the earlier runs' record sends none" in text
+    assert "recorded in the ledger (Solo: the transcript) when it is settled" in text
+
+
+def test_core_md_says_an_approval_is_not_the_users_own_choice():
+    assert 'by a word such as "accepted" in any language, is not the user\'s own choice' in read(
+        "knowledge/design-advisor/core.md")
+
+
+def test_a_question_message_leaves_out_user_choice_and_not_built_items():
+    assert "except a `user choice:` or `not built:` item" in read("knowledge/dispatcher/messages.md")
+
+
+def test_awaiting_answer_shows_a_user_choice_line_and_never_settles_it():
+    assert "for `awaiting-answer` show it to the user, quoted, with the job id, and never settle it" in read(
+        "knowledge/dispatcher/actions.md")
