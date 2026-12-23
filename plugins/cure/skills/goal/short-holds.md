@@ -7,21 +7,19 @@ the end of the step. `claim` and `release` accept no other name: one exits 2 and
 
 | Item | Rule |
 |---|---|
-| Single claimant | One claimant per job: the session that dispatches agents. That is the orchestrator in Light and Full, and the worker in Solo. |
-| Dispatched agents | A dispatched agent never runs `claim` or `release`. |
-| When to claim | Before each bench step, and before each step that runs a command that takes `bitbake.lock` (`bitbake`, `devtool`, `kas`). The claimant claims before it dispatches an agent for the step. |
-| What to claim | Every short hold the step needs, in one call per step, all or none: `<plugin-root>/bin/cure-job claim <id> --wait <short-hold.wait-seconds> device:bench build:<absolute path>`. When one resource is held by another job, none is granted. |
-| `build:` name | The worker fills it at claim time: the absolute bitbake TOPDIR (the directory that holds `bitbake.lock`) of the build the step runs. The handoff never names a `build:` resource. A relative path is refused. A symlink or `..` path is stored as its realpath. Equal names conflict. |
-| Asking | Release every short hold before `cure-job ask`. After the answer, claim again before the step that needs it. |
-| One hold at a time | While the run holds a short hold, it releases that hold before it claims anything else. A claim that names a resource the run does not hold exits 1 with `release <held> first`. Name every resource of the step in the first claim. |
-| Hold | Keep the holds across the consecutive commands of the step. Do not release and claim again between two bitbake commands. |
+| Single claimant | One claimant per job: the session that dispatches agents (Light and Full: the orchestrator; Solo: the worker). A dispatched agent never runs `claim` or `release`. |
+| When to claim | Before each bench step and each step that runs a command that takes `bitbake.lock` (`bitbake`, `devtool`, `kas`), before dispatching an agent for it. |
+| What to claim | Every short hold of the step in one call, all or none: `<plugin-root>/bin/cure-job claim <id> --wait <short-hold.wait-seconds> device:bench build:<absolute path>`. |
+| `build:` name | The worker fills it at claim time: the absolute bitbake TOPDIR (the directory that holds `bitbake.lock`) of the build the step runs. The handoff never names a `build:` resource. A relative path is refused. |
+| One hold at a time | A run that holds a short hold releases it before it claims anything else. |
+| Hold | Keep the holds across the consecutive commands of the step, between two bitbake commands too. |
 | When to release | At the end of the step, on success or failure, after the agent returns: `<plugin-root>/bin/cure-job release <id> <resource>`, once per resource. |
-| Foreground | Run the claim in the foreground with a Bash timeout of 600000 ms. Never run it in the background. If the tool times out anyway, run `release` for every resource named in that claim before anything else, then claim again. |
-| Wait per call | Read `short-hold.wait-seconds` once per run with `<plugin-root>/bin/cure-job config get short-hold.wait-seconds` (default 540) and pass it as `--wait`. Its ceiling of 540 is fixed. |
-| Held by another job | `claim --wait` polls every 10 s, for at most the `--wait` seconds, and exits 0 when it holds every resource. On timeout it exits 1 with `error: <resource> is held by <holder id>` on stderr. Call it again. |
-| Claim refused | Exit 1 at once, without waiting. Act on the Action column below: most messages end the step as `failed:`; the `release <held> first` refusal is retried after `release`. `--wait` outside 0..540 exits 2 (`invalid seconds` or `is outside 0..540`) and is not retried. |
-| Wait budget | Wait for short holds for at most `short-hold.wait-total-minutes` minutes in total over all calls (default 120; read it with `<plugin-root>/bin/cure-job config get short-hold.wait-total-minutes`). Each run starts a new budget: a resume after `needs-input:` is a new run. When the budget is spent, ask as "Asking" states, with the question "short-hold timeout: <resource> held by <holder id>". The answer "wait again" starts a new wait budget in the same run. |
-| Foreign edits | Before each build claim, run `git -C <repo> status --porcelain` for each repository that another open job names in `<plugin-root>/bin/cure-job list --json`. Record each dirty one with that job's id: in the ledger in Light and Full, in the final message in Solo (Solo has no ledger). A build failure on another job's edits is named before fix rounds are spent on it. Where verify allows, build the job's own recipes instead of the image. Name the foreign edits as the cause in the retrospective. A job in a workspace slot skips this check: no other job or session writes in its slot. |
+| Foreground | Run the claim in the foreground with a Bash timeout of 600000 ms. If the tool times out anyway, run `release` for every resource named in that claim before anything else, then claim again. |
+| Wait per call | `--wait` is `<plugin-root>/bin/cure-job config get short-hold.wait-seconds` (default 540, ceiling 540), read once per run. |
+| Held by another job | `claim --wait` polls until it holds every resource. On timeout it exits 1 with `error: <resource> is held by <holder id>` on stderr. Call it again. |
+| Claim refused | Exit 1 at once, without waiting; act as the table below states. `--wait` outside 0..540 exits 2 (`invalid seconds` or `is outside 0..540`) and is not retried. |
+| Wait budget | At most `short-hold.wait-total-minutes` minutes over all calls of a run (`config get`, default 120); a resume after `needs-input:` is a new run. When it is spent, ask as "Asking" states: "short-hold timeout: <resource> held by <holder id>". The answer "wait again" starts a new budget. |
+| Foreign edits | Before each build claim, run `git -C <repo> status --porcelain` for each repository that another open job names in `<plugin-root>/bin/cure-job list --json`. Record each dirty one with that job's id (Solo: in the final message). Name a build failure on another job's edits before fix rounds are spent on it, and in the retrospective. Where verify allows, build the job's own recipes instead of the image. A job in a workspace slot skips this check. |
 | Scope | A claim counts only while its run is the latest run and `result.md` does not exist. A finish, a `needs-input` exit, a resume or a relaunch drops it. |
 
 `claim` stderr messages (each starts with `error: `):

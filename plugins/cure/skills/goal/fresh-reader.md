@@ -50,10 +50,10 @@ The orchestrator reads no source and does not compare.
   the document set.
 - Rounds 2..N run one pass per document that has a changed line or a finding of the previous round,
   and compare only the sections with a changed line or an earlier finding.
-- The reader reads whole documents and gets no briefing on earlier findings.
 - The orchestrator sorts the findings by line. A finding of the previous round and a finding on a
   changed line belong to the round.
 - Any other finding is a new topic: it belongs to the round only when it is a behaviour defect. The
   orchestrator drops a new topic that is not one.
-- The reader's brief carries no Decisions or Settled list. The orchestrator drops a reader finding
-  that a Decision answers.
+- The reader reads whole documents. Its brief carries no earlier findings, Decisions or Settled
+  list, table or conversation. The orchestrator drops a reader finding that a Decision or the user's
+  own words answer.

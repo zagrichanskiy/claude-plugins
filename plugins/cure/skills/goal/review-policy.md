@@ -30,10 +30,11 @@ match, no word boundaries):
 auth|secret|token|credential|passw|crypt|tls|ssl|rbac|permission|key|chmod|sudo|subprocess|exec|pickle|deserial|jwt|oauth|ssh|cors|csrf
 ```
 
-A full review also adds `security-expert` whenever the goal's Settled states `Threat model:`.
+A full review also adds `security-expert` whenever the run states a `Threat model:`.
 
-- A full review is the review of a PR's whole change, or of a later job's own new commits on the PR. It
-  runs the set above, carries no `Round:` line and counts as one round.
+- A full review is the review of a PR's whole change, or of a later job's own new commits on the PR: the
+  first round of a PR and of each later job's new work. It runs once per PR for the PR's whole change,
+  runs the set above, carries no `Round:` line and counts as one round, numbered `rounds_used` + 1.
 - A round with a `Round:` line dispatches `reviewer`, `designer`, `architect`, the prose reviewer, and each
   other roster agent with an open finding. The model adds no agent and drops none. These agents re-check only
   the previous round's fixes and findings.
@@ -57,7 +58,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 | `round --job <id> --base <reviewed-base> --through <commit> --report <agent>=<path> ...` | The round's merged findings are written. `--report` carries each agent's report; `through` is the commit that holds the reviewed change and none of its fixes. A repeat of the last round adds nothing |
 | `pushed --through <commit>` | After the push |
 | `decide --context <text> --decision <text> [--supersedes <id>]` | A row of a round; it prints its id |
-| `grant --rounds <k> --source <quote>` | A `Review rounds:` Decision quoted verbatim from the handoff or the goal; never for a round the job wants itself |
+| `grant --rounds <k> --source <quote>` | A `Review rounds:` line quoted verbatim from the handoff or the goal (Settled, `## Answers` or a Decision); never for a round the job wants itself |
 | `open-findings --file <path>` | The stop |
 | `close` | The PR is merged or closed |
 | `status [--expect-existing] [--json]` | Work item 1, the budget gate |
@@ -67,15 +68,15 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   not amended. Until that commit exists, the round's diff file adds `git diff HEAD` and
   `git diff --no-index /dev/null <file>` for each untracked file. A resumed job repeats a round whose
   `round` call did not run.
-- A row binds every reviewer, in one wording used for rows only (the brief's `Decision log:` line,
-  `reviewer.md`, `core.md` "REVIEW"): do not raise or reverse it, except a behaviour defect (a bug, a security
-  hole or data loss) in a scenario the row did not consider; cite the row. A Decision of the goal has no
-  such exception. Such a defect supersedes the row by a new row (`--supersedes`) that cites the old one. Any
+- A row binds every reviewer (the brief's `Decision log:` line, `reviewer.md`, `core.md` "REVIEW"): do
+  not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario
+  the row did not consider; cite the row. A Decision of the goal, or the user's own words, has no such
+  exception. Such a defect supersedes the row by a new row (`--supersedes`) that cites the old one. Any
   other finding that contradicts a row is dropped.
 - Budget gate. The sequence, run in this order: `review-log attach-pr` when a log exists for the branch of an
   open PR; `review-log status --repo <owner/repo> --pr <n> --expect-existing` (an open PR) or `--branch
   <branch>`; `review-log adopt --repo <owner/repo> --pr <n>` on exit 4; `review-log grant` for each
-  `Review rounds:` Decision of the handoff or the goal (once per source); `status` again. The last `status`
+  `Review rounds:` line of the handoff or the goal (once per source); `status` again. The last `status`
   returns the one definition of "budget spent":
 
   | Exit | State | Meaning |
@@ -87,11 +88,11 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   | 1 | error | Take the failure exit |
 
   A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job on a
-  spent budget is refused, whether its work is fixes of logged findings or new work; only a user
-  `Review rounds:` Decision raises the budget. A `delivery: commit` job keys its log by branch.
-  The refusal is a report with the open findings (`open_findings` of `status --json`), never a question. Only a user Decision `Review rounds: <k> more. Scope:
-  PR #<n>. Source: «…»` adds rounds (`grant`). The first granted round is a full review when the job's work is
-  new, else a re-check.
+  spent budget is refused, whether its work is fixes of logged findings or new work. The refusal is a
+  report with the open findings (`open_findings` of `status --json`), never a question. Only a user's line
+  `Review rounds: <k> more. Scope: PR #<n>. Source: «…»` adds rounds (`grant`). The first granted round is
+  a full review when the job's work is new, else a re-check. A `delivery: commit` job keys its log by
+  branch.
 - `cure:split` `apply`: part 1 keeps the parent's log (its branch is the parent's). Parts 2..n run
   `review-log fork --repo <owner/repo> (--from-pr <n> | --from-branch <branch>) --branch <part branch>`, which
   copies every parent event (init or adopt, grants, rounds, decisions, report files), then `attach-pr` when the
@@ -99,9 +100,8 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 ## Rounds across jobs
 
-- `limit` is min(`reviews.<tier>`, or the higher Light count of the repository's `CLAUDE.md`, 3) rounds,
-  a full review included; `init --limit` writes it. Later jobs use the logged value. No other count
-  applies.
+- `init --limit` writes `limit` (`delegation.md` "Agent tier"), a full review included. Later jobs use
+  the logged value. No other count applies.
 - Range: the change under review. For a PR's whole change it is `git log -p --first-parent --no-merges
   <base-ref>..HEAD`; for a later round or a later job's own commits it is the same with
   `<reviewed-through>..HEAD` (`last_through` of `status --json`). Then `git log --remerge-diff -1 <merge>` for
@@ -111,8 +111,6 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   files of a round's change are the paths of the `diff --git` headers of that Diff file. Work item 1 runs
   `git merge-base --is-ancestor <reviewed-through> origin/<branch>`; on failure the rounds still count and the
   diff base is `last_pushed_through`.
-- A full review is the first round of a PR and of each later job's new work; its number is `rounds_used` + 1.
-  It runs once per PR for the PR's whole change.
 - Rounds 2..N dispatch the agents of "Roster". Each gets `Previous: <its own r<k>-<agent>.md>`. The change under review is the caller's `Target: <range>` and its `Diff:` file.
 - A job with several PRs counts per PR. Round k dispatches for the PRs with k <= `limit`; a PR whose
   budget is spent gets the confirmation pass only.
@@ -121,12 +119,14 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 ## Boundary
 
-- Goal Settled: `Components:` `<path globs of the ticket's components, tests included>` and
-  `Threat model:` `<the attacker and the trust boundaries of those components on the base>`. In a full
-  review `security-expert` validates the `Threat model:` line against the change and the base; a disagreement
-  is a finding. The line binds as decision row D1 (`review-log decide`) only after that validation. Without
-  the line, its statement of the boundary becomes D1.
-- The goal writer's `Components:` includes the repository's version and lock files the work must touch.
+- `Components:` `<path globs of the ticket's components, tests included>` and `Threat model:` `<the
+  attacker and the trust boundaries of those components on the base>` are stated by the plan in a job
+  run (`rules.md`) and under Settled in a direct run. In a full review `security-expert` validates the
+  `Threat model:` line against the change and the base; a disagreement is a finding. The line binds as
+  decision row D1 (`review-log decide`) only after that validation. Without the line, its statement of
+  the boundary becomes D1.
+- `Components:` follows the accepted plan and includes the repository's version and lock files the
+  work must touch.
 - After each writing agent the session lists `git diff --name-only HEAD` plus
   `git ls-files --others --exclude-standard` (the agent's uncommitted output only) and checks the paths
   against `Components:`. A path outside it, tracked or untracked, is reported and left out of the staged
@@ -142,21 +142,14 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 ## Size budget
 
-- `Estimate: ~N changed lines, M files` is the budget (M is the goal's value when present, else the consult's
-  count recorded in the ledger); tests and lock files count (`sizing.md`). `split.limit` is the split trigger.
-- A diff over N lines: drop the changes unrelated to the ticket first, never the tests; when the PR diff is
-  still over `split.limit`, `cure:split` cuts it (stacked parts, by files, horizontal or vertical). The reason goes to
-  a retrospective `Wn` row and the PR body.
-- Files over M: a `Wn` row and the PR body state the reason.
-- A dependency is refused as `sizing.md` states.
+- The `Estimate:` line of Settled is the budget; tests and lock files count (`sizing.md`). A diff over it:
+  drop the changes unrelated to the ticket first, never the tests. `size-check.md` states the rest.
 
 ## Tests
 
 - Tests cover only the code the change writes. A service deployed from a third-party chart or package is
   verified by the deployer's health checks plus one smoke test, not by tests of the vendor's or the
-  platform's behaviour. Examples: Flux `wait` health checks
-  (https://fluxcd.io/flux/components/kustomize/kustomizations/#wait and #health-checks) and the `helm test` smoke
-  test (https://helm.sh/docs/topics/chart_tests/); no tool is required.
+  platform's behaviour. No tool is required.
 - In a full review `designer` refuses a test of vendor or platform behaviour (a `MUST-FIX` in its assessment).
 
 ## Stop

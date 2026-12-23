@@ -2,6 +2,8 @@
 
 ## Done-when items
 
+A job run takes the fixed items of `job.md` "Goal content"; these rules bind what it fills in.
+
 The evaluator cannot check a claim the transcript does not contain. `The gadget works` fails; `ip
 addr show usb0 reports 192.168.140.1/24` passes.
 
@@ -16,8 +18,8 @@ addr show usb0 reports 192.168.140.1/24` passes.
   sets them up, or work item 1 checks them. Work item 1 checks every executable a done-when command
   starts with, except one that a work item builds or installs, one check each (`gh auth status`,
   `claude --version`, `python3 --version`).
-- Work item 1 runs each done-when check on the base, where it must fail. The goal marks a check of a
-  state the base already meets on the item itself, for example "holds on the base".
+- The goal marks a done-when check of a state the base already meets on the item itself, for example
+  "holds on the base".
 - An item that measures replies to a fixed prompt set never asks about state the run changes, such as
   the branch's commits. It states samples per prompt and the pass threshold, for example 3 runs, all
   pass.
@@ -29,9 +31,6 @@ addr show usb0 reports 192.168.140.1/24` passes.
 - A command that can run over 120 s states its Bash timeout in its work item (the default is
   120000 ms).
 - An item that claims a reboot proves it with `/proc/uptime` after the cycle below 120 s.
-- Every template, Solo included, has an item that the job created or appended no
-  `.notes/*backlog*.md`: `ls -l --time-style=full-iso <repo>/.notes/*backlog*.md` shows no file
-  with an mtime after `<start>`, the timestamp work item 1 printed.
 - An item about a skill's question round names a non-interactive test path that shows it unattended.
 - A static criterion (an expected value, threshold or prompt set that does not depend on the run's
   output) is written once, in the briefs file, before measurement round 1. Changing it restarts the
@@ -43,16 +42,13 @@ addr show usb0 reports 192.168.140.1/24` passes.
 
 ## Exits
 
-End with the exits of the mode file. The failure exit is a conjunction: a failure cause holds, the
-retrospective's summary naming the cause is in the transcript, and the final message starts with
-`failed:`. A Solo goal has no retrospective clause.
-Print the summary; the evaluator reads the transcript only. No exit clause depends on text that
-exists only in a shipped file.
+End with the exits of the mode file. The evaluator reads the transcript only: no exit clause depends
+on text that exists only in a shipped file.
 
 ## Clean-up
 
 - Copy the clean-up work item and its done-when item from the template and fill only the path slots.
-  Never shorten or merge them.
+  Never shorten or merge them; save characters in Context or the work steps.
 - Light and Full: write the ledger path in full in both, even when Context names it, and write out
   each deleted working file.
 - Write every temporary file or directory a work item creates outside version control (a copy, a run
@@ -60,14 +56,10 @@ exists only in a shipped file.
   path goes in the clean-up item and in its done-when `ls`. The kept files and what the goal builds
   or delivers are excluded.
 - The work item says the goal file and the retrospective are kept.
-- Save characters in Context or the work steps.
 
 ## Settled
 
-- A Settled statement is a fact or run line the goal rests on. A decision of the user goes under Decisions, a choice of the session under Proposals.
 - An analysis goal that reads a design document names the document's branch or commit under Settled
   when the checkout that holds it is not on its default branch.
-- A goal that writes a new or substantially rewritten document has a work item that cites `fresh-reader.md`.
-  Its passes share the round limit N with the reviewer pass. Round 1 reads each whole
-  document, one pass per document. Rounds 2..N re-check the previous round's findings and the lines
-  changed since.
+- A goal that writes a new or substantially rewritten document has a work item that cites
+  `fresh-reader.md`.

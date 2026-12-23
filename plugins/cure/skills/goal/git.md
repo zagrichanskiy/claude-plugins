@@ -8,9 +8,10 @@ without its trailing `/skills/goal/git.md`.
 
 - Every command is `git -C <repo> ...`. Stage with explicit paths, never `git add -A` or `git add .`.
 - Run each `git push`, `gh pr edit` and `gh api` as its own Bash call, starting with the command.
-- Never `git reset --hard` or `--merge`, `git switch --discard-changes`, `-f` or `-C`, `git checkout -f` or `-B`, or
-  `git worktree`; the launch set denies them. Never force-push: the launch set denies `--force`, `--force-with-lease` and `--force-if-includes`. A pushed
-  branch of a job gets new commits only.
+- Never `git reset --hard` or `--merge`, `git switch --discard-changes`, `-f` or `-C`, `git checkout
+  -f` or `-B`, `git worktree` or a force push (`--force`, `--force-with-lease`,
+  `--force-if-includes`); the launch set denies them. A pushed branch of a job gets new commits
+  only.
 - Record the tip of every branch you create.
 - Keep output short: no diff; a `rebase --exec` log goes under `.notes/` and the ledger gets the pass
   or the failing commit.

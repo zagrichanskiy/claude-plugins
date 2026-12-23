@@ -20,6 +20,8 @@ Question policies: `${XDG_CONFIG_HOME:-~/.config}/cure/question-policies.md`, be
 
 After updating cure, run `cure-job config init` once.
 
+Upgrading to 0.105.0: restart the dispatcher after the upgrade. A running older dispatcher calls commands that no longer exist.
+
 Safe mode: a config error puts `cure-job` in safe mode. A config error is a bad value, an unknown key, a removed key, an unparsable file, or a `config.json` at the old location `${CURE_JOB_ROOT:-~/.claude/cure}/config.json` while the new path is missing (`config.json found at the old location <path>; run cure-job config init`).
 
 | Command | In safe mode |

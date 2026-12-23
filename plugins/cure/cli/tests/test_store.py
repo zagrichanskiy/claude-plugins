@@ -8,7 +8,6 @@ import pytest
 
 from cure_job.errors import HandoffError, StoreError, UnknownJob
 from cure_job.events import Claim, Closed, SessionStarted
-from cure_job.goal import LAUNCH_AGENTS
 from cure_job.job_id import MAX_SUFFIX, ends_in_run_marker, make_id, with_suffix
 from cure_job.result import ResultStatus
 from cure_job.store import JobStore
@@ -271,14 +270,3 @@ def test_read_goal_without_a_goal_file_raises_unknown_job(store):
     job_id = store.create(BASE, render)
     with pytest.raises(UnknownJob):
         store.read_goal(job_id)
-
-
-@pytest.mark.parametrize("goal, rerun", [
-    ("## Settled\nBrief review: 2026-12-15; architect; not completed: x\n", ("architect",)),
-    ("## Settled\n" + "Brief review: 2026-12-15; architect; not completed: x\n" * 2, ()),
-    ("", ()),
-])
-def test_load_reads_the_launch_check_lines_from_the_goal(store, goal, rerun):
-    store.create(BASE, render)
-    store.goal_path(BASE).write_text(goal, encoding="utf-8")
-    assert store.load(BASE).launch.rerun(LAUNCH_AGENTS, NOW) == rerun

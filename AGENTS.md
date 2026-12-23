@@ -70,18 +70,6 @@ The reading footer each agent ends with (`Read: N files in full, M sampled; dige
 is the only measurement of whether this keeps working. Do not remove it from `core.md` or the agent
 files.
 
-## The brief reviewers' read-only limit is a hook keyed on the dispatcher's session
-
-`hooks/brief-review-read-only.sh` denies `cure:architect`, and a `cure:designer` run an older session started, every tool but Read,
-Grep and Glob while they run inside the dispatcher's session, where no one answers a permission
-prompt. Hook input names only the subagent's type, never the session's `--agent` (hooks page,
-common input fields), so the hook records each session whose main thread is `cure:dispatcher`
-under `${CLAUDE_PLUGIN_DATA}/dispatcher-sessions/<session_id>` and matches a subagent's
-`session_id` against it. An environment variable in the dispatcher's `--settings` was rejected:
-`cure-job launch` starts job sessions from the dispatcher's shell, and they could inherit it.
-`disallowedTools` was rejected: it applies to every run of the agent, and both agents write
-documents.
-
 ## Advisor and reviewer knowledge is loaded by mode and by language, never all
 
 `designer` and `architect` each read `core.md`, their mode's checklist and pattern catalogue, and
@@ -129,15 +117,15 @@ The earlier findings are deliberately not given to the agents. That would be a t
 ## Goals that edit cure's own prompts
 
 These rules apply to a goal written for this repository whose work changes a prompt under
-`plugins/cure/`. All tiers follow them. Cure reads a repository's `CLAUDE.md`, not this file, so a
-goal for this repository names `AGENTS.md`.
+`plugins/cure/`. All tiers follow them. Cure reads a repository's `CLAUDE.md`, not this file, so
+`## Sources` of a handoff for this repository names `AGENTS.md`, and a direct goal names it.
 
 | Change | Rule |
 |---|---|
-| How a job is launched or resumed | The goal names `agents/dispatcher.md` and `knowledge/dispatcher/flows.md` in the work item that makes the change. |
-| A format a run session follows | The goal names `skills/goal/rules.md` or `skills/goal/short-holds.md`, and its copy in `agents/orchestrator.md`, in the work item that makes the change. |
-| A step added to the dispatcher | A statement under Decisions or Settled in the goal names each `cure-job next` action (a row of the Actions table in `agents/dispatcher.md`) whose procedure runs the step. |
-| A rule, step or term moved, deleted or reassigned | The work item lists every file that holds it, found by a grep over the whole repository, README files included. |
+| How a job is launched or resumed | The plan names `agents/dispatcher.md` and `knowledge/dispatcher/flows.md` in the step that makes the change. |
+| A format a run session follows | The plan names `skills/goal/rules.md` or `skills/goal/short-holds.md`, and its copy in `agents/orchestrator.md`, in the step that makes the change. |
+| A step added to the dispatcher | The plan names each `cure-job next` action (a row of the Actions table in `agents/dispatcher.md`) whose procedure runs the step. |
+| A rule, step or term moved, deleted or reassigned | The plan's step lists every file that holds it, found by a grep over the whole repository, README files included. |
 
 ## Git writes run in the job's main session
 
