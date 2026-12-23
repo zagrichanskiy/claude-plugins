@@ -2,7 +2,7 @@
 
 ## Writing a split
 
-Create the tickets, link them, rewrite the original ticket, then run `cure-job new` for each part in order, each with `after` set as in "Part handoffs" of `split.md`.
+Quote nothing of the conversation in a ticket. Create the tickets, link them, rewrite the original ticket, then run `cure-job new` for each part in order, each with `after` set as in "Part handoffs" of `split.md`.
 
 ## Rewrite
 
@@ -23,5 +23,5 @@ Only with the effective `delivery: pr` and a split. Create tickets for parts 2 t
 | `split.tracker` is `github` (default), `gh auth status` succeeds, and the session ticket is `#N`, `owner/repo#N` or a github.com issue URL, or there is none and `hasIssuesEnabled` is true for the delivering repository | `gh issue create --repo <owner/repo> --title "<outcome of the part>" --body-file - <<'BODY'`. The body is complete on its own: what the part does, its scope (commands, options, files, formats) and its acceptance criteria. It has no "Split from" line and no reference to another ticket. GitHub carries no link between the tickets. |
 | `split.tracker` is `jira` and the session has a Jira command or MCP tool | Create each ticket with the session's Jira command or MCP tool. The project comes from the session ticket. The description follows the same rule. A Jira issue link carries the relation. |
 | `split.tracker` is `clickup` and the session has the ClickUp MCP tools | Create each ticket with `mcp__clickup__clickup_create_task` in the list of the session ticket. The description follows the same rule. A ClickUp dependency (`mcp__clickup__clickup_add_task_dependency`) carries the relation. |
-| No tracker the skill can write to, `gh auth status` fails, or issues are disabled (checked before any create) | Create no ticket and do not split: write one handoff with the Estimate line, as the no-usable-tracker rule in `split.md` says. The report names the check. The skill never logs in and never reads or stores a token. |
+| No tracker the skill can write to, `gh auth status` fails, or issues are disabled (checked before any create) | Create no ticket and do not split: write one handoff with the Estimate line and name the check in the report. The skill never logs in and never reads or stores a token. |
 | A create or `cure-job new` fails after the checks above passed | Stop. Tell the user the ids of the tickets and jobs already created. Part 1 is queued and the dispatcher may launch it on its next wake or at once. Parts after part 1 wait on their `after:` chain. The user closes the created jobs with `cure-job close <id>`; for a running job, `cure-job stop <id>` first. |

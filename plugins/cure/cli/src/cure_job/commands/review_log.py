@@ -115,7 +115,7 @@ class ReviewLogCommand(Command):
     def _add_grant(self, sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--rounds", required=True, type=_positive, metavar="K", help="the rounds to add")
         sub.add_argument("--source", required=True, type=line_arg, metavar="QUOTE",
-                         help="the Source quote of the user's Review rounds Decision")
+                         help="the user's Review rounds: line or Decision, quoted")
 
     def _add_open_findings(self, sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--file", required=True, type=Path, metavar="PATH", help="the open findings, one per line")

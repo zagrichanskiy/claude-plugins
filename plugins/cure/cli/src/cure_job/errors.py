@@ -16,6 +16,10 @@ class HandoffError(CureJobError):
     """Handoff text, or a stored ``handoff.md``, is invalid."""
 
 
+class ConversationError(CureJobError):
+    """A session transcript cannot be found or read, or holds no message of the user."""
+
+
 class UnknownJob(CureJobError):
     """No ``jobs/<id>/handoff.md`` exists."""
 

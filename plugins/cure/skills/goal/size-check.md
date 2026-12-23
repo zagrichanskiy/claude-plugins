@@ -18,14 +18,14 @@ work first.
 - When any repository's diff passes `split.factor` × its estimate, or its changed files pass M (only a retrospective row and the PR body; it does not decide the split): add a `Wn` row (why the diff
   grew) and a proposal (the fix to the rule or skill) to the job's retrospective file. State the
   reason in the PR body too. The retrospective work item completes that file.
-- Call `cure:split` for each repository whose PR diff passes the cap, one call per repository, when
-  `<plugin-root>/bin/cure-job list --json` shows no job whose `after` is this job, and the PR diff
-  passes the cap (`split.limit`: the Settled line "Split cap", else
-  `<plugin-root>/bin/cure-job config get split.limit`). Otherwise the `Wn` row names the unmet
-  condition, the retrospective is written and the job delivers its single branch.
-- Compute R = PR diff − cap. A PR diff over the cap always runs `cure:split`, whatever the job's own diff.
+- Call `cure:split` for each repository where the PR diff passes the cap (`split.limit`: the Settled
+  line "Split cap", else `<plugin-root>/bin/cure-job config get split.limit`), one call per
+  repository, whatever the job's own diff, when `<plugin-root>/bin/cure-job list --json` shows no
+  job whose `after` is this job. Otherwise the `Wn` row names the unmet condition, the retrospective
+  is written and the job delivers its single branch.
+- Compute R = PR diff − cap.
 - The call passes the repository, the branch, the base ref, the base commit item 1 recorded, the
-  estimate, the delivery, the cap, R, the part tickets earlier calls of this job created (part number and id) and the job's work items (each with files and tests).
+  estimate, the delivery, the cap, R, the part tickets earlier calls of this job created (part number and id) and the plan's steps (each with files and tests).
   `cure:split` cuts the PR diff into as many parts as the cap needs. Record the tip of `<branch>`
   before the call.
 - `pr`: the push and the pull requests are those of `cure:split`. When it stops before it pushes
@@ -43,7 +43,7 @@ work first.
 - `cure:split` stops at its check 4 (a part of the chain is still over the cap after one re-cut): it
   has changed no branch. The job adds a `Wn` row naming the overrun in changed lines and delivers
   its single branch.
-- After a successful split, re-run each done-when check that a moved work item owns on the branch of
-  the part the split report maps the item to (`qa` for a test run). The item counts as delivered
+- After a successful split, re-run each done-when check that a moved plan step owns on the branch of
+  the part the split report maps the step to (`qa` for a test run). The item counts as delivered
   when the check passes there, and the final message names that branch as evidence. A check on
   `<branch>` that fails only because the work moved is not a failure cause.

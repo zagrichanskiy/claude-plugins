@@ -63,13 +63,10 @@ def actions(view: JobView | None, row: Mapping[str, object], config: Config = Co
         found.append(Action("close-successor", {"after": view.after.id, "after-state": view.after.state.value}))
     elif state is State.QUEUED or (state is State.HELD and not record.has_goal):
         if view.after is None or view.after.goal:
-            found.append(Action("draft", {"agents": list(view.launch_pending)}))
+            found.append(Action("draft"))
     elif state is State.AWAITING_APPROVAL or (state is State.HELD and not record.approved):
         if settled and (view.after is None or view.after.state is not PredecessorGone.INVALID):
-            if view.launch_pending:
-                found.append(Action("rerun-check", {"agents": list(view.launch_pending)}))
-            elif not view.launch_running:
-                found.append(Action("ask-approval", route))
+            found.append(Action("ask-approval", route))
     elif state is State.APPROVED:
         if settled:
             found.append(Action("launch"))

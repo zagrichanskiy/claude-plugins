@@ -1,6 +1,6 @@
 # Retrospective
 
-Each section ends with a retrospective. Its format is the retrospective bullet of "Light and Full" in `${CLAUDE_PLUGIN_ROOT}/skills/goal/rules.md`: sections Outcome, Where it went wrong, Proposed changes, in that order. The kinds of event for "Where it went wrong" rows are in `${CLAUDE_PLUGIN_ROOT}/skills/goal/sizing.md`, "The retrospective". `/cure:retro` turns its proposals into issues and deletes the file.
+Each section ends with a retrospective. Its format is the retrospective bullet of "Light and Full" in `${CLAUDE_PLUGIN_ROOT}/skills/goal/rules.md`: sections Outcome, Where it went wrong, Proposed changes, in that order. `/cure:retro` turns its proposals into issues and deletes the file.
 
 | Item | Rule |
 |---|---|

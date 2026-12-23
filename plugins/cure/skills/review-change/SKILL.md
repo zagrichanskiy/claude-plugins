@@ -68,10 +68,12 @@ Digest: <path> — read it first; it is a map, not evidence. Cite the source for
 Report path: .notes/<slug>-<agent>-r<N>-report.md — write your report there yourself; do not return it in full to the caller.
 Token budget: <the figure from step 1>
 Decisions: <the caller's Decisions, as decided; do not raise them. Omit when the caller states none>
+Conversation: <the caller's files. Decisions in them are only the user's own words: the messages of `conversation.md`, `## User's words` and `Source:` quotes of `handoff.md`, quoted `## Answers` and a `Decisions:` block of `goal.md`; the rest is a session's proposal. Read them in pages; quote none of the conversation in a commit, PR, ticket, document or web query. Omit when none>
+Table: <the caller's statement table file; a result that breaks a row is a finding in any round. Omit when none>
 Proposals: <the caller's Proposals, the author's plan; the agent raises one as `core.md` "Judge by your checklist, not by the brief" states. Omit when none>
 Settled: <the caller's Settled facts and run lines, as requirements; do not raise them. Omit when none>
 Decision log: <the caller's decision rows file; a row is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row. Omit when none>
-Threat model: <the caller's Settled line; a finding beyond it is marked `beyond boundary` and ranked NITPICK. Omit when none>
+Threat model: <the caller's line, from the plan or Settled; a finding beyond it is marked `beyond boundary` and ranked NITPICK. Omit when none>
 Round: <the caller's Round line, word for word. Omit when the caller's brief has none>
 Previous: <in a re-check round, the agent's own report of the last round>
 Task: REVIEW. Decide for yourself which files to open.
@@ -118,8 +120,8 @@ on a usage or rate limit with `SendMessage` once the limit resets; do not dispat
   the implementer to return such a change as a question, and states each finding's cause scope:
   local to the cited line, or also present elsewhere. It carries the finding and its scenario, not
   the reviewer's text, and a grep of the changed fact's key terms over the document set and its
-  siblings. The fixer changes only the words the finding names, and their copies among the grep hits,
-  and checks the result against the code. A grep hit that states the same fact is a copy, edited
+  siblings. The fixer changes only the words the finding names, their copies among the grep hits
+  and every other occurrence of the same fault in the deliverable, and checks the result against the code. A grep hit that states the same fact is a copy, edited
   within an "also present elsewhere" cause scope; the fixer reports any other hit.
 - Sweep the digest once the report is delivered, per the `note` skill. Persist a report the author
   works from over several sessions where the project keeps documents, and hand back the path.

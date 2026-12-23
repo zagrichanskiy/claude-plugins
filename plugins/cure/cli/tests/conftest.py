@@ -25,6 +25,8 @@ def isolated_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_CLAUDE_STATE", str(state))
     monkeypatch.delenv("PYTHONPATH", raising=False)
     monkeypatch.delenv("CLAUDE_CODE_MESSAGING_SOCKET", raising=False)
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
 
 
 @pytest.fixture(autouse=True)
