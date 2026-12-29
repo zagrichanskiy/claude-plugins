@@ -280,6 +280,7 @@ def assert_denied(command, cwd):
         f"cat > a.md <<EOF{BODY}cat >> a.md <<EOF{BODY}git commit -m Fix",
         f"tee a.md > /dev/null <<EOF{BODY}gh pr create --title Fix --body Done",
         f"git commit -F gone.md && cat >> led.md <<EOF{BODY}",
+        f"cat > a.md <<EOF{BODY}ls *.txt; git commit -m Fix",
     ],
 )
 def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
@@ -337,10 +338,45 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
         'A=(-F new); git commit "${A[@]}"',
         'gh pr create --title Fix --body "$(cat new)"',
         "url=$(gh pr create --title Fix --body-file new)",
+        'git commit -F "$(ls ne*)"',
+        "git commit -F *w",
+        "git commit -F./n?w",
+        "git commit -F*w",
+        "git commit -F [n]ew",
+        "git commit -F n{ew,}",
+        "git commit -F n{a..f}w",
+        'P=n; git commit -F $P*',
+        "cat ne* | git commit -F -",
+        "mv n* msg; git commit -F msg",
+        "git add n* > msg; git commit -F msg",
+        "ls new | xargs cat | git commit -F -",
+        "wc new > msg; git commit -F msg",
+        'git commit -m "$(cat new)"',
+        "git commit -m ok; git commit --amend -F new",
     ],
 )
 def test_a_heredoc_file_that_the_command_uses_again_is_denied(use, tmp_path):
     assert_denied(f"cat > new <<EOF{BODY}{use}", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        "git add new 2>/dev/null",
+        "git add n*",
+        "git diff --stat new",
+        "git -C . status new",
+        "wc -l new 2>&1",
+        "ls new >/dev/null 2>&1",
+        "test -f new",
+        "[ -f new ]",
+        "chmod +x new",
+        "git commit new -m ok",
+        "git commit -m 'Fix it' -- new",
+    ],
+)
+def test_a_heredoc_file_that_the_command_only_stages_or_inspects_passes(use, tmp_path):
+    assert_passes(f"cat > new <<EOF{BODY}{use} && git commit -m Fix", tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -379,6 +415,11 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(target, tmp_pa
         f"cat > w.sh <<S\n{COMMIT}\nS\nenv K=1 ./w.sh",
         f"cat > w.py <<S\n{COMMIT}\nS\npython3 w.py",
         f"cat > w.sh <<S\n{COMMIT}\nS\nssh h 'bash -s' < w.sh",
+        f"cat > w.sh <<S\n{COMMIT}\nS\n. ./w.sh",
+        f"cat > w.sh <<S\n{COMMIT}\nS\nchmod +x w.sh; ./w.sh",
+        f"cat > w.sh <<S\n{COMMIT}\nS\n./w*",
+        f"cat > w.sh <<S\n{COMMIT}\nS\necho w.sh | xargs bash",
+        f"cat > w.sh <<S\n{COMMIT}\nS\nfind . -name 'w*' -exec sh {{}} ';'",
         "bash <<S\ngit commit -F msg\nS\n",
         "cat > w.sh <<S\ngit commit -F msg\nS\nbash w.sh",
         f"cat > new <<EOF{BODY}bash <<S\ngit commit -F new\nS\n",

@@ -34,7 +34,8 @@ case "$tool" in
       my $used = $shown;
       1 while $used =~ s/(?<head>(?:$publish)[^;&|<>\n]*?\s(?:-[mb]|--message|--title|--body)(?:=|\s*))(?:\x27[^\x27\$`\x01]*\x27|"(?:[^"\\\$`\x01]|\\.)*")/$+{head}_/s;
       my $path = qr/["\x27]?([^\s"\x27|<>()\$`*?\[{~]+)["\x27]?/;
-      my @part = grep { !/^\s*git(?:\s+-C\s+\S+)?\s+add\s[^|<>&(`]*$/ } split /;|&&|\|\||\n/, $used;
+      my $harmless = qr/^\s*(?:git(?:\s+-C\s+\S+)?\s+(?:add|status|diff\s+--stat|commit(?=.*\s-[a-z]*m\s*[^\s"\x27\$]))|wc|ls|test|\[|chmod)\s[^|<>&()`]*(?:[12]?>\s*\/dev\/null\s*|2>&1\s*)*$/;
+      my @part = grep { !/$harmless/ } split /;|&&|\|\||\n/, $used;
       my %write;
       for my $n (0 .. $#part) {
         my @mark = $part[$n] =~ /\x01(\d+)\x01/g or next;
@@ -52,10 +53,25 @@ case "$tool" in
           next;
         }
         my ($name) = $target[$i] =~ m{([^/]*)$};
-        my $others = join "\n", @part[grep { ($write{$_} // "") ne $target[$i] } 0 .. $#part], @body[grep { $_ != $i } 0 .. $#body];
+        my $others = join "\n", @part[grep { ($write{$_} // "") ne $target[$i] } 0 .. $#part];
+        $others =~ s{[^\s;&|()<>`="\x27]+}{
+          my $word = my $glob = $&;
+          if ($glob =~ /[*?\[]|\{[^{}]*(?:,|\.\.)/) {
+            $glob =~ s/\\|^-\w*F//g;
+            $glob =~ s/\$\{?\w+\}?/*/g;
+            1 while $glob =~ s/\{[^{}]*(?:,|\.\.)[^{}]*\}/*/;
+            $glob =~ s/\[[^\]]+\]/?/g;
+            $glob =~ s/^.*\///;
+            $glob =~ tr/*//s;
+            $glob = join "", map { $_ eq "*" ? ".*" : $_ eq "?" ? "." : quotemeta } split //, $glob;
+            $word = $name if $name =~ /^$glob$/;
+          }
+          $word
+        }ge;
+        $others = join "\n", $others, @body[grep { $_ != $i } 0 .. $#body];
         $checked[$i] = index($others, $name) >= 0;
-        $script[$i] = $others =~ m{(?:^|[\s(|/"\x27])(?:(?:ba|da|z)?sh|ssh|source|\.|python[\d.]*|node|perl|ruby)\s(?:[^\n]*[\s/"\x27])?\Q$name\E(?!\w)}m
-          || $others =~ m{(?:^|[(|])\s*(?:(?:env|nohup|sudo|exec|time|timeout\s+\S+|then|do|else|!|\w+=\S*)\s+)*["\x27]?(?:[^\s"\x27]*/)?\Q$name\E(?=["\x27\s)]|$)}m;
+        $script[$i] = $checked[$i] && $others =~ m{(?:^|[\s(|/"\x27])(?:(?:ba|da|z)?sh|ssh|source|python[\d.]*|node|perl|ruby)(?:["\x27\s)]|$)}m
+          || $others =~ m{(?:^|[(|])\s*(?:(?:\.|env|nohup|sudo|exec|time|timeout\s+\S+|then|do|else|!|\w+=\S*)\s+)*["\x27]?(?:[^\s"\x27]*/)?\Q$name\E(?=["\x27\s)]|$)}m;
       }
       my @run = @body[grep { $script[$_] } 0 .. $#body];
       exit unless join("\n", $shown, @run) =~ /$publish/;
