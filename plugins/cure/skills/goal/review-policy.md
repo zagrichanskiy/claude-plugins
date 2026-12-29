@@ -89,8 +89,13 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
   A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job on a
   spent budget is refused, whether its work is fixes of logged findings or new work. The refusal is a
-  report with the open findings (`open_findings` of `status --json`), never a question. Only a user's line
-  `Review rounds: <k> more. Scope: PR #<n>. Source: «…»` adds rounds (`grant`). The first granted round is
+  report with each open finding and its class (`open_findings` of `status --json`; "Stop"; for a file
+  without classes, from the finding's text), never a question. Only a line `Review rounds: 2 more. Scope:
+  PR #<n>, finding <id> of round <k>. Source: «…»` adds rounds (`grant`, with the whole line as
+  `--source`). The finding is an open false statement or behaviour defect; one seen after the stop is named
+  in a few words in place of the id. `Source:` quotes the user, a standing rule in their `CLAUDE.md`
+  included. For any other open finding no line is written, no round starts, and the user gets the list. The
+  user's own words that name another number or reason hold. The first granted round is
   a full review when the job's work is new, else a re-check. A `delivery: commit` job keys its log by
   branch.
 - `cure:split` `apply`: part 1 keeps the parent's log (its branch is the parent's). Parts 2..n run
@@ -149,8 +154,18 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 ## Stop
 
-A `MUST-FIX` or `SHOULD-CONSIDER` still open after round `limit` and its confirmation ends the job. Under
-`delivery: pr` the job pushes its new commits first. It takes the failure exit with each open finding as
-`<id>: <rank>: <file:line>: <why it is open>` in the retrospective Outcome, the final message, the
-`finish` report and `review-log open-findings --file <path>`. It starts no further round, never calls the
-change clean and asks no question.
+A finding is open when it is a `MUST-FIX` or `SHOULD-CONSIDER` that remains after round `limit` and its
+confirmation. The confirmation brief asks the agent that keeps it open for its class; a finding without
+one counts as a behaviour defect.
+
+| Class | Meaning | The job |
+|---|---|---|
+| `false statement` | A text says what the code, the configuration, its source or the user's words contradict | fails: under `delivery: pr` it pushes its new commits, then takes the failure exit |
+| `behaviour defect` | A bug, a security hole or data loss | fails, as above |
+| `other` | Every other finding | delivers and ends `done`, unless a done-when item fails |
+
+Every open finding, of any class, is one line `<id>: <rank>: <class>: <file:line>: <why it is open>` in
+the retrospective Outcome, the final message and `review-log open-findings --file <path>`, and in a job
+one `finish --question` of the form `not built: fix of <id> (<file:line>): <the finding>; loses: <what>;
+done-when: <n or none>`. No further round starts, the change is never called clean and no question is
+asked.

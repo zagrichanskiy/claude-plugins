@@ -40,7 +40,8 @@ a tag and does not gate the round.
   (wrong, misleading, or forbidden by the repository's rules, such as a comment that narrates the
   implementation) is `MUST-FIX`. Content the reader does not need is `SHOULD-CONSIDER`. Form only is
   `NITPICK`. A claim the reviewer cannot verify goes to the implementer to check; when it cannot be
-  checked, it is a question.
+  checked, it is a question. An unexplained term is form only, unless `skills/goal/fresh-reader.md`
+  ranks it higher.
 - Carry the `enhancement` tag from the agent that raised it. Never assign it to a finding the agent
   tagged with a severity: that call belongs to the agent that read the source.
 - List every `NITPICK` and every `enhancement` in the report, apart from the severity sections. The

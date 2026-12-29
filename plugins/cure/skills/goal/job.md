@@ -38,7 +38,7 @@ in this mode.
   job. A scope `device: <name>` matches a handoff whose `device` value is `<name>`. A scope `repo:
   <path>` matches a handoff whose `repos` lists `<path>`. Never shorten or drop a `Resource risk:`
   line to save characters.
-- Find each repository's PR by `gh pr list --head <branch> --state open --json number`, else key its log by branch. When the budget gate of `review-policy.md` "Review log" refuses the job, write no goal and return `review budget spent: PR #<n>; open: <ids>`. With several repositories, write no goal only when it refuses every PR.
+- Find each repository's PR by `gh pr list --head <branch> --state open --json number`, else key its log by branch. When the budget gate of `review-policy.md` "Review log" refuses the job, write no goal and return `review budget spent: PR #<n>; open: <id> (<class>), …`. With several repositories, write no goal only when it refuses every PR.
 
 ## Base per repository
 
@@ -74,7 +74,9 @@ Done when:
 2. The outcome is shown by the command, rendered page or verifier check the plan names (Solo: the
    session).
 3. The repository's tests, linters and skill checks pass: `<commands>`. Holds on the base.
-4. (Light and Full) The first design step is answered and the review rounds end satisfied.
+4. (Light and Full) The first design step is answered. After the last review round no false statement
+   and no behaviour defect is open, and each other open `MUST-FIX` or `SHOULD-CONSIDER` is listed in the
+   final message and in the shown `finish`.
 
 The delivery check, the retrospective, clean-up and `finish` items follow, as in "Anatomy". The plan
 path is `.notes/<slug>-plan.md` beside the ledger, a working file that the clean-up item deletes.

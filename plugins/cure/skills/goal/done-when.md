@@ -28,6 +28,8 @@ addr show usb0 reports 192.168.140.1/24` passes.
   check after any code change".
 - An item that counts text states the unit, the grep root, whether the match is case-sensitive and
   whether blank lines count.
+- An item on the review rounds asks that no false statement and no behaviour defect is open and that
+  each other open `MUST-FIX` or `SHOULD-CONSIDER` is listed, never that no `SHOULD-CONSIDER` is open.
 - A command that can run over 120 s states its Bash timeout in its work item (the default is
   120000 ms).
 - An item that claims a reboot proves it with `/proc/uptime` after the cycle below 120 s.

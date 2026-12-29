@@ -300,8 +300,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   included. The last round confirms its own fixes; the confirmation is part of round N, not a new
   round. A fix made by the main session in a direct run needs a reviewer re-check; other fixes a
   re-check or a grep can confirm. The re-check covers only the fixed lines and its brief carries the
-  `Round:` line. Every reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open
-  after that confirmation ends the job as `review-policy.md` "Stop" states. Every `NITPICK` and
+  `Round:` line. Every reviewer sees the latest commit. What is still open
+  after that confirmation follows `review-policy.md` "Stop". Every `NITPICK` and
   `enhancement` is fixed with the round's fixes, except a finding marked `beyond boundary`
   (`review-policy.md` "Boundary"). Those of the last round are fixed in one fix pass that `qa` and
   lint verify, with no further round.
@@ -346,7 +346,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   the repository's rules, such as a comment that narrates the implementation) is `MUST-FIX`. Content
   the reader does not need is `SHOULD-CONSIDER`. A finding on form only is `NITPICK`. A claim the
   reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question. In rounds 2..N a new prose finding on text no fix
-  changed is kept only when the text is wrong or misleading.
+  changed is kept only when the text is wrong or misleading. An unexplained term is form only, unless
+  `fresh-reader.md` ranks it higher.
 - Fresh-reader check: for a new or substantially rewritten document, follow
   `<plugin-root>/skills/goal/fresh-reader.md`, which states which files count, when they are
   measured and how its passes join each round; read it again after a compaction before the item
@@ -354,7 +355,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
 - When a failure cause holds: stop, write the retrospective with the cause and what is left, print its
   summary, keep the ledger, take the failure exit.
 - The retrospective is `~/.claude/retros/<date>-<repo>-<slug>.md`, never in `.notes/`, with these
-  sections, in this order, and no others: Outcome (`met`, or `failed: <cause>, what is left`);
+  sections, in this order, and no others: Outcome (`met`, with each open finding, or `failed: <cause>, what is left`);
   "Where it went wrong" (one row per event, `W1…Wn`, each citing its evidence, a turn, agent,
   finding id or command: rework, a stale fact in the goal file, a stop, a permission prompt, a round
   that found only `NITPICK`); Proposed changes. No measurements: `cure-job finish` records a job's

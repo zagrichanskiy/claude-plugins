@@ -26,7 +26,7 @@ ticket is Light or Full.
 
 | Tier | `<review cause>` |
 |---|---|
-| Light, Full | a `MUST-FIX` or `SHOULD-CONSIDER` is open after the fixes of review round <N> and their confirmation (N: `review-policy.md`) |
+| Light, Full | a false statement or a behaviour defect (a bug, a security hole or data loss) is open after the fixes of review round <N> and their confirmation (N: `review-policy.md`) |
 | Solo | none |
 
 A Solo goal differs from the template:

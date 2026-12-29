@@ -237,8 +237,8 @@ attachment points still get named.
   contract, a cutover that cannot be staged or reverted.
 - **SHOULD-CONSIDER** — a real cost that one component can absorb later: missing observability, a
   pattern half-applied where a degraded path still exists, an unstated but non-critical attribute.
-- **NITPICK** — document hygiene, except the term, name-collision and extensibility items of §11,
-  which rank SHOULD-CONSIDER.
+- **NITPICK** — document hygiene, an undefined term included; the name-collision and extensibility
+  items of §11 rank SHOULD-CONSIDER.
 
 ## Review skeleton — architecture mode
 

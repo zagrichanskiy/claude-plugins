@@ -107,6 +107,17 @@ def test_size_check_item_needs_no_estimate():
     assert "estimate" not in line
 
 
+def test_only_a_false_statement_or_a_behaviour_defect_is_a_review_cause():
+    row = next(line for line in read("skills/goal/delegation.md").splitlines() if line.startswith("| Light, Full |")
+               and "review round <N>" in line)
+    assert "a false statement or a behaviour defect" in row and "SHOULD-CONSIDER" not in row
+
+
+def test_the_job_done_when_on_review_rounds_asks_no_satisfied_round():
+    item = block(read("skills/goal/job.md"), "4. (Light and Full) The first design step is answered")
+    assert "no false statement" in item and "satisfied" not in item
+
+
 def test_the_dispatcher_flows_run_cure_job_by_no_full_path():
     assert "CLAUDE_PLUGIN_ROOT}/bin/cure-job" not in read("knowledge/dispatcher/flows.md")
 

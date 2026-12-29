@@ -33,13 +33,13 @@ The reader:
 2. lists each term the document uses and does not explain;
 3. lists each rule without an example and each pair of terms that name one thing.
 
-The author agent of the document compares each retelling with its section and returns each mismatch.
-The orchestrator reads no source and does not compare.
+The author agent of the document compares each retelling with its section and returns each mismatch
+and the unexplained term that caused it, if one did. The orchestrator reads no source and does not compare.
 
 | Result | Rank | Consequence |
 |---|---|---|
-| Wrong retelling; unexplained term | `SHOULD-CONSIDER` | Fixed in the round; open after round N it fails the job |
-| Every other item | `suggestion`, no severity | The author applies or declines it; nothing waits |
+| Wrong retelling, one that an unexplained term caused included | `SHOULD-CONSIDER` | Fixed in the round; open after round N it follows `review-policy.md` "Stop" |
+| Unexplained term with a right retelling; every other item | `suggestion`, no severity | The author applies or declines it; nothing waits |
 
 ## Rounds
 

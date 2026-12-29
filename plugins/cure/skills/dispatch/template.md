@@ -30,7 +30,7 @@ At most one page: what the session thinks is wanted and what it proposed. It nam
 - Resource risk: <resource>: <the user's words>. Omit when the user said nothing.
 - Branch: <why this branch>. Omit for other work.
 - Checked: <fact>; command: `<read-only command>`; at <ISO time>. Omit when the work relies on no live state.
-- Review rounds: <k> more. Scope: PR #<n>. Source: «the user's words». Omit unless the user granted rounds.
+- Review rounds: 2 more. Scope: PR #<n>, finding <id> of round <k>. Source: «the user's words». Omit unless such a finding is open and the user's words grant rounds.
 - Estimate: ~N changed lines (N counts the lines this job changes, without an existing branch diff). A job with several repositories has one line per repository: "Estimate: ~N changed lines in <repo>". A split part also has "Split: part k of n".
 
 ## Tools
