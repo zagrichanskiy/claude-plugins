@@ -109,10 +109,10 @@ started. Verification alone runs here, through the repository's verify agent, in
 the head of the job's pushed PR branch (fetched first), removed afterwards. Run the budget gate first
 (`review-policy.md` "Review log", the key as `job.md` finds it); when it refuses, start no job. A code
 change goes to a new job with the finished job's `ticket` and PR `branch` and `delivery: pr`. A `not
-built:` line is no gap: start no job for it.
+built:` line is no gap and starts no job, except one of class `false statement` or `behaviour defect`.
 
-On such a refusal, and on a `budget` message: with an open false statement or behaviour defect and the
-user's words for a grant, queue the job again with the `Review rounds:` line (`review-policy.md` "Review
+On such a refusal, on a `budget` message, and on a `failed` report that holds such a line: with an open
+false statement or behaviour defect and the user's words for a grant, queue the job again with the `Review rounds:` line (`review-policy.md` "Review
 log"). Without the words, tell the user that the PR's review budget is spent and name the grant. For any
 other open finding only show the list.
 

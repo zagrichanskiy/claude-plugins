@@ -143,14 +143,14 @@ def test_pushed_marks_the_round_through_the_commit_and_every_earlier_round(log):
     assert (state.pushed, state.last_pushed_through, state.last_through) == (2, C, D)
 
 
-def test_pushed_of_a_descendant_marks_the_last_round_and_records_the_commit(log):
+def test_pushed_of_a_descendant_marks_the_last_round(log):
     log.init(3)
     log.record_round(JOB, A, B, {})
     log.record_round(JOB, B, C, {})
     asked = []
     log.mark_pushed(D, lambda *pair: asked.append(pair) or True)
     assert asked == [(C, D)]
-    assert (events(log)[-1]["through"], events(log)[-1]["commit"]) == (C, D)
+    assert {key: value for key, value in events(log)[-1].items() if key != "at"} == {"event": "pushed", "through": C}
     assert (log.state().pushed, log.state().last_pushed_through) == (2, C)
 
 
@@ -186,11 +186,12 @@ def test_a_round_after_a_descendant_push_keeps_its_number_and_can_be_pushed(log)
     assert log.state().last_pushed_through == D
 
 
-def test_a_pushed_event_without_a_commit_is_read(log):
+@pytest.mark.parametrize("extra", [{}, {"commit": C}])
+def test_a_pushed_event_with_or_without_a_commit_is_read(log, extra):
     log.init(3)
     log.record_round(JOB, A, B, {})
     with open(log.dir / "log.jsonl", "a", encoding="utf-8") as sink:
-        sink.write(json.dumps({"event": "pushed", "through": B, "at": "2026-01-01T00:00:00Z"}) + "\n")
+        sink.write(json.dumps({"event": "pushed", "through": B, **extra, "at": "2026-01-01T00:00:00Z"}) + "\n")
     assert log.state().last_pushed_through == B
 
 
@@ -340,6 +341,18 @@ def test_status_json_carries_every_key_and_the_decisions(h, tmp_path):
     assert (data["last_through"], data["last_pushed_through"], data["open_findings_after_round"]) == (B, B, 1)
     assert data["decisions"] == [{"id": "D1", "context": "c", "decision": "d", "supersedes": None}]
     assert data["open_findings"].endswith("open-findings.md") and data["dir"].endswith("branch-b")
+
+
+def test_status_shows_no_open_findings_of_a_stop_that_later_rounds_superseded(h, log, tmp_path):
+    log.init(1)
+    log.record_round(JOB, A, B, {})
+    log.record_open_findings(report(tmp_path))
+    log.grant(2, "s")
+    assert status(h, "--branch", "feat/x")[1]["open_findings_after_round"] == 1
+    log.record_round(JOB, B, C, {})
+    log.record_round(JOB, C, D, {})
+    data = status(h, "--branch", "feat/x")[1]
+    assert (data["open_findings"], data["open_findings_after_round"]) == (None, None)
 
 
 def test_a_refused_round_through_the_command_line_exits_one(h, capsys):
@@ -694,7 +707,7 @@ def pushed(h, log, tmp_path):
     log.record_round(JOB, A, git(repo, "rev-parse", "HEAD"), {})
 
     def run(commit, checkout=repo):
-        return h.run("review-log", "pushed", "--repo", REPO, "--branch", "feat/x", "--through", commit,
+        return h.run("review-log", "pushed", "--repo", REPO, "--branch", "feat/x", "--commit", commit,
                      "--checkout", str(checkout))
 
     run.repo = repo
@@ -718,7 +731,7 @@ def test_pushed_through_the_command_line_accepts_an_abbreviated_hash(pushed, log
 
 def test_pushed_through_the_command_line_defaults_to_the_current_directory(pushed, h, log, monkeypatch):
     monkeypatch.chdir(pushed.repo)
-    assert h.run("review-log", "pushed", "--repo", REPO, "--branch", "feat/x", "--through", commit(pushed.repo)) == 0
+    assert h.run("review-log", "pushed", "--repo", REPO, "--branch", "feat/x", "--commit", commit(pushed.repo)) == 0
     assert log.state().pushed == 1
 
 

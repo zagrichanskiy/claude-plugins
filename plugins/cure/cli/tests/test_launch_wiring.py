@@ -129,10 +129,14 @@ def test_the_architect_pass_over_the_design_is_dispatched_as_core_reads_it():
         assert task in read(name), name
 
 
-@pytest.mark.parametrize("name", ["skills/goal/rules.md", "skills/architecture-doc/retrospective.md",
-                                  "knowledge/dispatcher/messages.md"])
+@pytest.mark.parametrize("name", ["skills/goal/rules.md", "skills/architecture-doc/retrospective.md"])
 def test_a_retrospective_proposes_at_most_one_row(name):
     assert "at most one row" in " ".join(read(name).split())
+
+
+def test_the_dispatcher_cites_the_retrospective_format_and_keeps_one_row():
+    text = read("knowledge/dispatcher/messages.md")
+    assert "retrospective bullet" in text and "one row in total" in text
 
 
 def test_the_dispatcher_flows_run_cure_job_by_no_full_path():

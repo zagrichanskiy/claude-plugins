@@ -21,7 +21,8 @@ def record(job, repo="video-core", tier="Light", tokens=(1, 1, 1, 1), turns=1, l
     orchestrator = dict(zip(KEYS, tokens)) if tokens is not None else dict.fromkeys(KEYS)
     return {"job": job, "date": "2026-10-14", "repo": repo, "slug": "x", "tier": tier, "outcome": "done",
             "est_lines": None, "lines": {f"/work/{repo}": lines}, "turns": turns,
-            "orchestrator_tokens": orchestrator, "subagent_tokens": dict.fromkeys(KEYS)}
+            "orchestrator_tokens": orchestrator,
+            "subagent_tokens": {key: None if value is None else 0 for key, value in orchestrator.items()}}
 
 
 def write_ledger(path, *records):
@@ -100,6 +101,23 @@ def test_tokens_add_orchestrator_and_subagent_and_lines_add_repositories(root, s
     row["lines"]["/work/other"] = 4
     current(root, row)
     assert stats()[("video-core", "Light")] == ["1", "11", "2", "5", "-", "1", "7"]
+
+
+@pytest.mark.parametrize("tier", ["Light", "Full"])
+@pytest.mark.parametrize("part", ["orchestrator_tokens", "subagent_tokens"])
+def test_an_orchestrated_record_with_one_token_part_gives_no_token_value(root, stats, tier, part):
+    row = record("a", tier=tier, tokens=(1, 2, 3, 4), turns=5, lines=6)
+    row[part] = dict.fromkeys(KEYS)
+    current(root, row)
+    current(root, record("b", tier=tier, tokens=(9, 9, 9, 9), turns=5, lines=6))
+    assert stats()[("video-core", tier)] == ["2", "9", "9", "9", "9", "5", "6"]
+
+
+def test_a_solo_record_without_subagent_tokens_keeps_the_orchestrators(root, stats):
+    row = record("a", tier="Solo", tokens=(1, 2, 3, 4))
+    row["subagent_tokens"] = dict.fromkeys(KEYS)
+    current(root, row)
+    assert stats()[("video-core", "Solo")][1:5] == ["1", "2", "3", "4"]
 
 
 def test_a_truncated_last_line_is_skipped_and_the_other_records_are_counted(root, stats):

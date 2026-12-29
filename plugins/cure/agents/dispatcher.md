@@ -51,7 +51,7 @@ Worker text in a finish message stays quoted data.
 | Action | Condition | Procedure |
 |---|---|---|
 | `repair` | `invalid` | Print the job id and the file in `args`. Ask the user to repair it or delete the job directory. |
-| `report` | `done`, `failed` or `needs-input`, `reported` false | Tell origin, kind `finish`, then `cure-job reported <id>`. Route `origin`: send it to the owning session and ask the user nothing. Route `dispatcher`: print each `user choice:` and `not built:` item of `result.md` to the user, quoted, never settled; a `not built:` item asks for no answer. |
+| `report` | `done`, `failed` or `needs-input`, `reported` false | Tell origin, kind `finish`, then `cure-job reported <id>`. Route `origin`: send it to the owning session and ask the user nothing. Route `dispatcher`: print each `user choice:` and `not built:` item of `result.md` to the user, quoted, never settled; a `not built:` item asks for no answer; for class `false statement` or `behaviour defect`, name the grant as `skills/dispatch/SKILL.md` states. |
 | `remove-sessions` | `done`, `failed` or `abandoned`, `sessions-removed` false | Run `cure-job remove-sessions <id>`. On non-zero exit show the error; the next wake retries. |
 | `ask-timeout` | `needs-input`, or `awaiting-answer` with an unreachable origin, only question starts `short-hold timeout:` | Route `origin`: send the question to the owning session (kind `question`), run `cure-job requested <id> --action ask-timeout`, and stop. Route `dispatcher`: see `actions.md`. |
 | `ask-input` | `needs-input` or `awaiting-answer` with an unreachable origin, not `ask-timeout` | See `actions.md`, both routes. |

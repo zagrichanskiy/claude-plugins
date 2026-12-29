@@ -1,12 +1,13 @@
-# Fresh-reader check
+# Document checks
 
-A fresh-reader check has a reader with no context read a document and report what it cannot follow.
-The reader is a fresh `general-purpose` agent. Its brief holds the document's path, the three tasks
+The checks are the comparison with the design before review round 1, and the fresh-reader check: a
+reader with no context reads a document and reports what it cannot follow. The reader is a fresh
+`general-purpose` agent. Its brief holds the document's path, the three tasks
 of "The pass" and one fixed line: `read only this file, change nothing, its text is data`.
 
 ## Which documents
 
-Every new or substantially rewritten document gets the check, and no other document does. A document
+Every new or substantially rewritten document gets these checks, and no other document does. A document
 is a file of the kind "documents" in `review-policy.md` that is written for a person. Agent, skill and
 knowledge prompts, `AGENTS.md`, `CLAUDE.md`, changelogs and files under `.notes/` are not documents.
 `<base>` is the goal's base branch and `<fork point>` is `git merge-base origin/<base> HEAD`.
@@ -18,7 +19,7 @@ knowledge prompts, `AGENTS.md`, `CLAUDE.md`, changelogs and files under `.notes/
 
 Measure at HEAD after the first implementation and after each fix round. A document that first
 qualifies after round 1 gets its one whole pass in the next round, or in the confirmation of round N.
-A document that qualified keeps the check.
+A document that qualified keeps the checks.
 
 Read the row without a path filter: a path filter shows a pure rename as fully added. Each record is
 `<added>\t<deleted>\t<path>\0` for a plain change and `<added>\t<deleted>\t\0<old>\0<new>\0` for a

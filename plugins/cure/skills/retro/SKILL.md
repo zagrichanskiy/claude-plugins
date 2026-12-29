@@ -28,11 +28,13 @@ Create, mark and delete nothing before step 6.
 ## 2. Read the events
 
 - Read "Where it went wrong" and Proposed changes of each retrospective.
-- An event is a `Wn` row without a mark; in a legacy file without such rows, a proposal without one.
-- A mark is `[<date>: issue #N]`, `[<date>: by hand]` or `[<date>: dropped]`, at the end of the row's last cell or of the legacy proposal. A marked event is never counted again, so a problem that returns after its issue closed starts again at zero from new files.
+- An event is a `Wn` row without a decision mark; in a legacy file without such rows, a proposal without one.
+- A mark stands at the end of the row's last cell or of the legacy proposal. A decision mark is `[<date>: issue #N]`, `[<date>: by hand]` or `[<date>: dropped]`. An event with one is never counted again, so a problem that returns after its issue closed starts again at zero from new files.
+- `[seen: <slug>]`, a short kebab-case name of the problem, is no decision: the event still counts.
 
 ## 3. Group and check
 
+- Start from the `seen` marks: events with one slug are one problem. A later run may replace a `seen` mark.
 - A problem is the events with one cause, so that one rule change would have prevented each. Its count is the number of different retrospective files, not of rows. Keep every source in `Seen in`.
 - Count three or more: the problem is promoted. Its change comes from the sources' proposals; without one, write it, starting `replace "<rule>" in "<section>":`, `remove "<rule>" in "<section>"` or `add, no rule exists:`.
 - Count below three: the problem is not promoted and its files are kept.
@@ -64,14 +66,15 @@ Show the promoted problems in one table:
 | Proposed action | `create`, `drop` or `by hand` |
 
 - Propose `drop` only for a change the target holds, an open issue or `not a target`.
-- Show the problems below three that hold a data loss or a security event in a second table `| Problem | Seen in | Evidence |`; give the others as one count.
+- Show the problems below three that hold a data loss or a security event in a second table `| Problem | Seen in | Evidence |`; list the others one line each, `<slug> (<count>)`.
 - List the retrospectives to be deleted below the tables.
-- The user may override any row, `not a target` included, take a problem below three as `create`, or `drop` it. Take the overrides, then ask for one confirmation.
+- The user may override any row, `not a target` included, take a problem below three as `create`, or `drop` it. Take the overrides, show each row the user added or changed, then ask for one confirmation. When the user declines, create, mark and delete nothing.
 
 ## 6. Execute
 
 - Create each accepted issue with `gh issue create`. The body is self-contained: copy the evidence, do not link to the retrospective.
-- Append the mark to every event of each decided problem: issue created, dropped, or marked by hand.
-- A failed `gh issue create` leaves the events of that problem unmarked.
-- Delete a retrospective only when all its events are marked, or it has none.
+- Append the decision mark to every event of each decided problem: issue created, dropped, or marked by hand. It replaces a `seen` mark.
+- Append `[seen: <slug>]` to each event of a problem below three that stays undecided.
+- A failed `gh issue create` leaves the events of that problem undecided.
+- Delete a retrospective only when all its events carry a decision mark, or it has none.
 - Print the created issue numbers and the deleted files.

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import statistics
 
+from ..kinds import ORCHESTRATED_TIERS
 from ..ledger import TOKEN_TYPES
 from ..providers.jobs import JobsProvider
 from .base import Command
@@ -56,7 +57,11 @@ def _field(row: dict, key: str) -> dict:
 
 
 def _tokens(row: dict, kind: str) -> int | None:
-    return _sum([_number(_field(row, key).get(kind)) for key in ("orchestrator_tokens", "subagent_tokens")])
+    parts = [{field: _number(_field(row, key).get(field)) for field in TOKEN_TYPES}
+             for key in ("orchestrator_tokens", "subagent_tokens")]
+    if row.get("tier") in ORCHESTRATED_TIERS and any(_sum(list(part.values())) is None for part in parts):
+        return None
+    return _sum([part[kind] for part in parts])
 
 
 def _lines(row: dict) -> int | None:

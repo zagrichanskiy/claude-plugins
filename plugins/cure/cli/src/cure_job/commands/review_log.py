@@ -28,7 +28,7 @@ _ACTIONS = {
     "close": (_KEY, "mark the log of a merged or closed pull request closed; it is not counted"),
     "round": (f"{_KEY} --job ID --base SHA --through SHA [--report AGENT=PATH]...",
               "append one round and copy each report as r<k>-<agent>.md; a repeat of the last round adds nothing"),
-    "pushed": (f"{_KEY} --through SHA [--checkout PATH]",
+    "pushed": (f"{_KEY} --commit SHA [--checkout PATH]",
                "mark the round through SHA, or the last round when SHA descends from its commit, and every earlier "
                "round pushed"),
     "decide": (f"{_KEY} --context TEXT --decision TEXT [--supersedes ID]", "append a decision row; print its id"),
@@ -109,7 +109,7 @@ class ReviewLogCommand(Command):
                          help="a report to copy; repeat per agent")
 
     def _add_pushed(self, sub: argparse.ArgumentParser) -> None:
-        sub.add_argument("--through", required=True, metavar="SHA",
+        sub.add_argument("--commit", "--through", required=True, metavar="SHA",
                          help="the pushed commit: a round's through commit, or one that descends from the last round's")
         sub.add_argument("--checkout", default=".", metavar="PATH",
                          help="a checkout that holds the commits (default: the current directory)")
@@ -153,7 +153,7 @@ class ReviewLogCommand(Command):
         elif action == "round":
             self.cli.out(f"round {log.record_round(args.job, args.base, args.through, dict(args.report))}")
         elif action == "pushed":
-            log.mark_pushed(args.through, functools.partial(worktree.git.is_ancestor, args.checkout))
+            log.mark_pushed(args.commit, functools.partial(worktree.git.is_ancestor, args.checkout))
         elif action == "decide":
             self.cli.out(log.decide(args.context, args.decision, args.supersedes))
         elif action == "grant":
@@ -171,7 +171,7 @@ class ReviewLogCommand(Command):
             name, code = "closed", CLOSED
         else:
             name, code = ("spent", SPENT) if state.spent else ("open", OPEN)
-        found = state is not None and state.open_findings_after is not None
+        found = state is not None and state.open_findings_after == state.rounds_used
         fields = {
             "key": str(log.key), "state": name, "limit": state.limit if state else None,
             "rounds_used": state.rounds_used if state else 0, "spent": code in (SPENT, MISSING),

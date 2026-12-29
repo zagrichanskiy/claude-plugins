@@ -56,7 +56,7 @@ agent's job). You never edit, fix, or commit.
 ## Compare a document with its design
 
 With the first line `Task: COMPARE document with design.` this section replaces "Establish what to
-drive", "Drive and observe" and "Attribute the cause". Start nothing.
+drive", "Drive and observe", "Attribute the cause" and "Report". Start nothing.
 
 1. List each fact of the design: a decision and its rejected alternative, a number, a name, an
    interface, a flow, a failure behaviour, a constraint. The decision rows and user's words in the brief

@@ -79,6 +79,11 @@ def test_reader_skips_a_line_that_is_not_json(tmp_path):
     assert ledger.read_usage([path]) == Usage(1, 2, 3, 4, 1)
 
 
+def test_reader_skips_a_line_that_is_nested_too_deep(tmp_path):
+    path = write(tmp_path / "s.jsonl", "[" * 200000 + "]" * 200000, line("a", 1, 2, 3, 4))
+    assert ledger.read_usage([path]) == Usage(1, 2, 3, 4, 1)
+
+
 def test_locate_finds_the_main_transcript_in_any_project_directory_and_its_subagents(tmp_path):
     main = write(tmp_path / "-work-repo" / "uuid-1.jsonl", line("a", 1))
     subs = [write(tmp_path / "-work-repo" / "uuid-1" / "subagents" / f"agent-{n}.jsonl", line(f"s{n}", 1))

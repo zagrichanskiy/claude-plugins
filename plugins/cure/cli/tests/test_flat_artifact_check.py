@@ -281,6 +281,16 @@ def assert_denied(command, cwd):
         f"tee a.md > /dev/null <<EOF{BODY}gh pr create --title Fix --body Done",
         f"git commit -F gone.md && cat >> led.md <<EOF{BODY}",
         f"cat > a.md <<EOF{BODY}ls *.txt; git commit -m Fix",
+        f'cat > a.md <<EOF{BODY}git add a.md && git commit -m "$(cat <<\'B\'\nUpdate a.md\nB\n)"',
+        f"cat > a.md <<EOF{BODY}git add a.md && git commit -F - <<B\nUpdate a.md\nB\n",
+        f"cat > a.md <<EOF{BODY}cat <<B | git commit -F -\nUpdate a.md\nB\n",
+        f"cat > a.md <<EOF{BODY}git add a.md && git commit -am 'Update a.md'",
+        f'cat > a.md <<EOF{BODY}V=2; git commit -m "Update a.md to $V"',
+        f"cat > ~/.notes/a.md <<EOF{BODY}git commit -m Fix",
+        f"cat > $HOME/a.md <<EOF{BODY}git commit -m Fix",
+        f'cat > "$D/a.md" <<EOF{BODY}git commit -m Fix',
+        f'tee -a "${{D}}"/a.md >/dev/null <<EOF{BODY}git commit -m Fix',
+        f"cat > a.md <<EOF{BODY}for i in 1 2; do gh issue create --title T$i --body-file $i; done",
     ],
 )
 def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
@@ -309,6 +319,22 @@ def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
         f"cat <<EOF | sed s/a/b/ > new{BODY}git commit -F new",
         f"{{ cat <<EOF{BODY}}} > new; git commit -F new",
         f"cd D && cat > new <<EOF{BODY}cd .. && git commit -F D/new",
+        f"cat > .git/MERGE_MSG <<EOF{BODY}git commit --no-edit",
+        f"cat > $G/MERGE_MSG <<EOF{BODY}git commit --no-edit",
+        f"{{\ncat > /dev/stdout <<EOF{BODY}}} | git commit -F -",
+        f"{{\ntee log.md <<EOF{BODY}}} | git commit -F -",
+        f"(\ntee log.md <<EOF{BODY}) | gh pr create --title Fix -F -",
+        f"{{\ntee log.md <<EOF{BODY}}} > msg; git commit -F msg",
+        f"for i in 1; do\ntee log.md <<EOF{BODY}done | git commit -F -",
+        f"tee log.md <<EOF |{BODY}git commit -F -",
+        f'cat > "$D/new" <<EOF{BODY}git commit -F "$D/new"',
+        f"git commit -m '\ncat > a.md <<EOF{BODY}'",
+        f'git commit -m "\ncat > a.md <<EOF{BODY}"',
+        f'gh pr create --title Fix --body "Run\ntee a.md <<EOF{BODY}done"',
+        f"gh pr create --body Done --title='\ncat > a.md <<EOF{BODY}'",
+        f'M="\ncat > a.md <<EOF{BODY}"; git commit -m "$M"',
+        f"# cat > a.md <<EOF\n{COMMIT}\nEOF",
+        f"true # cat > a.md <<EOF\n{COMMIT}\nEOF",
     ],
 )
 def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
@@ -353,6 +379,11 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
         "wc new > msg; git commit -F msg",
         'git commit -m "$(cat new)"',
         "git commit -m ok; git commit --amend -F new",
+        "for i in w; do git commit -F ne$i; done",
+        'git commit -F "$D/n${i}w"',
+        "git commit -F n${i%.*}w",
+        "bash <<S\ngit commit -F ne$i\nS",
+        'git commit -m "$(cat <<M | sed -f new\nFix\nM\n)"',
     ],
 )
 def test_a_heredoc_file_that_the_command_uses_again_is_denied(use, tmp_path):
@@ -420,6 +451,12 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(target, tmp_pa
         f"cat > w.sh <<S\n{COMMIT}\nS\n./w*",
         f"cat > w.sh <<S\n{COMMIT}\nS\necho w.sh | xargs bash",
         f"cat > w.sh <<S\n{COMMIT}\nS\nfind . -name 'w*' -exec sh {{}} ';'",
+        *(f"cat > w.sh <<S\n{COMMIT}\nS\n{run}" for run in (
+            "if ./w.sh; then echo ok; fi", "{ ./w.sh; }", "nice ./w.sh", "sudo -u me ./w.sh", "env -u X ./w.sh",
+            "timeout -k 5 60 ./w.sh", "uv run w.sh", "fish w.sh")),
+        f"fish <<S\n{COMMIT}\nS\n",
+        f"cat <<S |\n{COMMIT}\nS\nbash",
+        f"{{\ncat <<S\n{COMMIT}\nS\n}} | sh",
         "bash <<S\ngit commit -F msg\nS\n",
         "cat > w.sh <<S\ngit commit -F msg\nS\nbash w.sh",
         f"cat > new <<EOF{BODY}bash <<S\ngit commit -F new\nS\n",
@@ -442,11 +479,46 @@ def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
         f"cd D && cat > msg <<EOF{CLEAN}cd .. && git commit -F msg",
         f"git commit -F msg && cat > msg <<EOF{CLEAN}",
         f"test -s msg || cat > msg <<EOF{CLEAN}git commit -F msg",
+        f"test ! -s msg && cat > msg <<EOF{CLEAN}git commit -F msg",
+        f"test ! -s msg &&\ncat > msg <<EOF{CLEAN}git commit -F msg",
+        f"if test ! -s msg; then\ncat > msg <<EOF{CLEAN}fi\ngit commit -F msg",
+        f"for i in $L; do\ncat > msg <<EOF{CLEAN}done\ngit commit -F msg",
+        f"while read l; do\ncat > msg <<EOF{CLEAN}done\ngit commit -F msg",
+        f"cat > msg <<EOF{CLEAN}git checkout msg; git commit -F msg",
     ],
 )
 def test_a_message_file_on_disk_is_checked_when_the_overwrite_may_not_reach_it(command, tmp_path):
     (tmp_path / "msg").write_text("Closes PR #1\n")
     assert_denied(command, tmp_path)
+
+
+def test_an_overwrite_after_an_unrelated_condition_is_unconditional(tmp_path):
+    (tmp_path / "msg").write_text("Closes PR #1\n")
+    assert_passes(f"test -d x && echo ok; cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
+
+
+def test_a_large_command_gets_the_normal_check(tmp_path):
+    filler = "fix the parser\n" * 10000
+
+    assert_passes(f"cat > a.md <<EOF\n{filler}{BODY}git commit -m Fix", tmp_path)
+    assert_denied(f"git commit -F - <<EOF\n{filler}{BODY}", tmp_path)
+    assert_denied(f"git commit -m '{filler}Closes PR #1'", tmp_path)
+
+
+def test_a_fenced_sample_heredoc_in_a_body_passes(tmp_path):
+    assert_passes(f"gh pr create --title Fix --body '```\ncat > a.md <<EOF{BODY}```'", tmp_path)
+
+
+@pytest.mark.parametrize("program", [None, "die;\n"])
+def test_a_command_is_checked_whole_when_the_message_program_fails(program, tmp_path):
+    hook = shutil.copy(HOOK, tmp_path)
+    if program:
+        (tmp_path / "message-text.pl").write_text(program)
+    payload = {"tool_name": "Bash", "tool_input": {"command": COMMIT}}
+    result = subprocess.run(["sh", hook], input=json.dumps(payload), capture_output=True, text=True, check=False)
+
+    assert result.returncode == 0
+    assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 def test_a_command_with_an_open_quote_is_checked_whole(tmp_path):

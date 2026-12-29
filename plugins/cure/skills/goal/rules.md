@@ -265,7 +265,7 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   Decisions with their quotes, the Proposals, the Settled facts and the paths of the documents they
   cite. `designer` is consulted after it, with the recorded answer, only when the job writes source
   code, a script or tests; a prompt, a document or a configuration value is not code. `designer`
-  writes its answer to `.notes/<slug>-design.md`. Then `architect` reads it once, in a brief that starts
+  writes its answer to `.notes/<slug>-design.md`, a working file that the clean-up item deletes. Then `architect` reads it once, in a brief that starts
   `Task: REVIEW, design before code.` and carries that path, the first design step's answer and the
   requirements of "Brief constraints". The author of the design corrects the file once, or records in the
   ledger why a finding does not hold, and the implementation starts: no second pass, no exchange, no

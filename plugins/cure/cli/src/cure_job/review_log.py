@@ -178,7 +178,7 @@ class ReviewLog:
                                          f"{last}, the commit of the last round")
                 index = len(state.rounds)
             if index > state.pushed:
-                self._append({"event": "pushed", "through": state.rounds[index - 1].through, "commit": commit})
+                self._append({"event": "pushed", "through": state.rounds[index - 1].through})
 
     def decide(self, context: str, decision: str, supersedes: str | None = None) -> str:
         for text in (context, decision):

@@ -44,7 +44,7 @@ def read_usage(paths: Iterable[Path], *, include_sidechain: bool = False) -> Usa
         for number, text in enumerate(lines):
             try:
                 entry = json.loads(text)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             assistant = isinstance(entry, dict) and entry.get("type") == "assistant"
             counted = assistant and (include_sidechain or not entry.get("isSidechain"))

@@ -56,7 +56,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 | `adopt` | An open PR with no log (gate exit 4): creates the log spent; `grant` can then raise it |
 | `attach-pr --branch <branch> --pr <n>` | The session creates the PR; a no-op when no log exists |
 | `round --job <id> --base <reviewed-base> --through <commit> --report <agent>=<path> ...` | The round's merged findings are written. `--report` carries each agent's report; `through` is the commit that holds the reviewed change and none of its fixes. A repeat of the last round adds nothing |
-| `pushed --through <HEAD> --checkout <worktree>` | After the push |
+| `pushed --commit <HEAD> --checkout <worktree>` | After the push |
 | `decide --context <text> --decision <text> [--supersedes <id>]` | A row of a round; it prints its id |
 | `grant --rounds <k> --source <quote>` | A `Review rounds:` line quoted verbatim from the handoff or the goal (Settled, `## Answers` or a Decision); never for a round the job wants itself |
 | `open-findings --file <path>` | The stop |
@@ -166,6 +166,6 @@ one counts as a behaviour defect.
 
 Every open finding, of any class, is one line `<id>: <rank>: <class>: <file:line>: <why it is open>` in
 the retrospective Outcome, the final message and `review-log open-findings --file <path>`, and in a job
-one `finish --question` of the form `not built: fix of <id> (<file:line>): <the finding>; loses: <what>;
+one `finish --question` of the form `not built: fix of <id> (<class>, <file:line>): <the finding>; loses: <what>;
 done-when: <n or none>`. No further round starts, the change is never called clean and no question is
 asked.
