@@ -1,4 +1,4 @@
-"""The handoff grammar and the launch check that ``approve --by auto`` reads."""
+"""The handoff grammar and the delivery that ``approve`` checks against the tier."""
 from __future__ import annotations
 
 import json
@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from cure_job.cli import Cli
-from cure_job.goal import LAUNCH_AGENTS, LAUNCH_RUNS, launch_check
-from tests.builders import NOW
-from cure_job.handoff import RUN_LINES, check_body, HandoffError, parse_handoff
+from cure_job.goal import PLUGIN_ROOT
+from tests.builders import NO_SESSION_WARNING
+from cure_job.handoff import RUN_LINES, check_body, HandoffError, has_user_words, parse_handoff
 from cure_job.ledger import est_lines
 from tests.test_cli import Harness
 
@@ -45,10 +45,11 @@ def goal_file(h, job_id):
 OLD_SETTLED = "# Outcome\n\n## Settled\n\n- Estimate: ~40 changed lines\n- Use a helper script for the cluster\n"
 
 
-def test_old_form_is_rejected_naming_the_three_sections(h, tmp_path, capsys):
+def test_old_form_is_rejected_pointing_to_understanding(h, tmp_path, capsys):
     assert submit(h, tmp_path, HEAD + OLD_SETTLED) == 1
     err = capsys.readouterr().err
-    assert all(name in err for name in ("## Settled", "## Decisions", "## Proposals"))
+    assert all(name in err for name in ("## Settled", "## Understanding"))
+    assert "## Decisions" not in err and "## Proposals" not in err
     assert not (h.root / "jobs").exists() or not list((h.root / "jobs").iterdir())
 
 
@@ -71,8 +72,8 @@ def test_a_non_run_line_under_a_settled_heading_is_the_old_form(h, tmp_path, cap
     assert "old form" in err and "Split cap" in err
 
 
-@pytest.mark.parametrize("body", ["## Work\n### Settled\n- Use Z.\n", "## Settled interface\n- Use Z.\n",
-                                  "## Settled\n- Estimate: ~40 changed lines\n## Work\n- Use Z.\n"])
+@pytest.mark.parametrize("body", ["## Understanding\n### Settled\n- Use Z.\n", "## Settled interface\n- Use Z.\n",
+                                  "## Settled\n- Estimate: ~40 changed lines\n## Understanding\n- Use Z.\n"])
 def test_prose_outside_the_level_two_settled_section_is_accepted(h, tmp_path, capsys, body):
     assert submit(h, tmp_path, HEAD + body) == 0
     assert "old form" not in capsys.readouterr().err
@@ -143,59 +144,8 @@ def test_a_stored_old_form_handoff_stays_queued_with_the_draft_action(h, tmp_pat
     assert {entry["id"]: entry["actions"] for entry in json.loads(h.lines[0])}[job_id] == ["draft"]
 
 
-def approve_by_auto(h, tmp_path, goal, by="auto"):
-    job_id = h.new(tmp_path)
-    goal_file(h, job_id).write_text(goal, encoding="utf-8")
-    return job_id, h.run("approve", job_id, "--by", by)
-
-
-SETTLED = "## Settled\n"
-NOT_COMPLETED = "Brief review: 2026-12-15; {agent}; not completed: timeout\n"
-REVIEWED = SETTLED + "Brief review: 2026-12-15; designer; findings: 0\nBrief review: 2026-12-15; architect; findings: 1\n"
-
-
-@pytest.mark.parametrize("goal, message", [
-    ("goal without the line\n", "no launch check line for architect"),
-    (SETTLED + "Brief review: 2026-12-15; designer; findings: 0\n", "no launch check line for architect"),
-    (SETTLED + "Brief review: 2026-12-15; designer; not completed: timeout\n"
-     "- Brief review: 2026-12-15; architect; not completed: no report\n", "did not complete; run it once more (rerun-check)"),
-])
-def test_approve_by_auto_is_refused_and_by_user_accepted(h, tmp_path, capsys, goal, message):
-    job_id, code = approve_by_auto(h, tmp_path, goal)
-    assert code == 1
-    assert message in capsys.readouterr().err
-    assert h.run("approve", job_id, "--by", "user") == 0
-
-
-@pytest.mark.parametrize("goal", [
-    REVIEWED,
-    SETTLED + "Brief review: 2026-12-15; architect; findings: 0\n",
-    SETTLED + NOT_COMPLETED.format(agent="designer") * LAUNCH_RUNS
-    + "- " + NOT_COMPLETED.format(agent="architect") * LAUNCH_RUNS,
-])
-def test_approve_by_auto_accepts_a_goal_with_a_brief_review_line_for_each_agent(h, tmp_path, goal):
-    assert approve_by_auto(h, tmp_path, goal)[1] == 0
-
-
-OLD_CHECK = "Reference" + " check: "
-
-
-@pytest.mark.parametrize("old", [OLD_CHECK + "standard\n", OLD_CHECK + "2026-12-14; not completed: x\n",
-                                 "- " + OLD_CHECK + "2026-12-14; not run: no web tool\n"])
-def test_launch_check_ignores_a_leftover_line_of_the_removed_check(old):
-    check = launch_check(SETTLED + old)
-    assert check.missing(LAUNCH_AGENTS) == LAUNCH_AGENTS and check.rerun(LAUNCH_AGENTS, NOW) == ()
-    assert check.spent(LAUNCH_AGENTS, NOW) == ()
-    assert launch_check(SETTLED + old + REVIEWED).missing(LAUNCH_AGENTS) == ()
-
-
-@pytest.mark.parametrize("by", ["auto", "user"])
-def test_approve_ignores_a_leftover_line_of_the_removed_check(h, tmp_path, by):
-    assert approve_by_auto(h, tmp_path, REVIEWED + OLD_CHECK + "standard\n", by)[1] == 0
-
-
 def tier_goal(tier):
-    return f"## Rules\n\n- Tier: {tier}\n\n## Settled\n\n- Delivery: commit\n" + REVIEWED
+    return f"## Rules\n\n- Tier: {tier}\n\n## Settled\n\n- Delivery: commit\n"
 
 
 def approve_with_delivery(h, tmp_path, tier, by, handoff_delivery=None, config_delivery=None):
@@ -275,50 +225,6 @@ def rows_state(h, job_id):
     return {row["id"]: row["state"] for row in json.loads(h.lines[0])}[job_id]
 
 
-def brief(agent, rest="findings: 2", prefix=""):
-    return f"Brief review: 2026-12-15; {prefix}{agent}; {rest}\n"
-
-
-@pytest.mark.parametrize("text, agent", [
-    (brief("designer"), "designer"),
-    (brief("architect", prefix="cure:"), "architect"),
-    ("- " + brief("architect", "findings: 0"), "architect"),
-    ("* " + brief("designer"), "designer"),
-])
-def test_launch_check_counts_a_line_as_a_complete_run(text, agent):
-    check = launch_check(SETTLED + text)
-    assert agent in check.complete and check.failures(agent) == 0
-    assert agent not in check.rerun(LAUNCH_AGENTS, NOW) + check.spent(LAUNCH_AGENTS, NOW) + check.missing(LAUNCH_AGENTS)
-
-
-@pytest.mark.parametrize("text", [
-    "See the " + brief("designer"), "Brief review: designer\n",
-    brief("reviewer"), "",
-])
-def test_launch_check_ignores_a_line_in_prose_or_of_another_agent(text):
-    assert launch_check(SETTLED + text).complete == frozenset()
-    assert launch_check(SETTLED + text).missing(LAUNCH_AGENTS) == LAUNCH_AGENTS
-
-
-def test_launch_check_asks_for_one_rerun_after_one_failed_run_and_none_after_two():
-    one = launch_check(SETTLED + brief("architect", "not completed: x") + brief("designer", "findings: 0"))
-    assert one.rerun(LAUNCH_AGENTS, NOW) == ("architect",) and one.spent(LAUNCH_AGENTS, NOW) == ()
-    assert one.missing(LAUNCH_AGENTS) == ()
-    two = launch_check(SETTLED + brief("architect", "not completed: x") * 2 + brief("architect", "not completed: y", "cure:"))
-    assert two.rerun(LAUNCH_AGENTS, NOW) == () and two.spent(LAUNCH_AGENTS, NOW) == ("architect",)
-    assert two.failures("architect") == 3
-
-
-def test_launch_check_complete_line_after_a_failed_run_settles_the_agent():
-    check = launch_check(SETTLED + brief("designer", "not completed: x") + brief("designer"))
-    assert "designer" in check.complete
-    assert not check.rerun(LAUNCH_AGENTS, NOW) and not check.spent(LAUNCH_AGENTS, NOW)
-
-
-def test_launch_check_runs_are_two_per_agent():
-    assert LAUNCH_RUNS == 2 and LAUNCH_AGENTS == ("architect",)
-
-
 CHECKED = "## Settled\n- Checked: the folder is empty; command: `ls d`; at 2026-12-15T10:00:00Z\n"
 
 
@@ -326,16 +232,59 @@ def test_a_checked_run_line_under_settled_is_accepted(h, tmp_path):
     assert submit(h, tmp_path, HEAD + CHECKED) == 0
 
 
-@pytest.mark.parametrize("item, accepted", [
-    ("- Use Z. Scope: this job. Source: user message \"use Z\"", True),
-    ("- Use Z. Source: user message \"use Z\"\n  Scope: this job", True),
-    ("- Use Z. Source: user message \"use Z\"", False),
-    ("- Use Z. Scope: this job", True),
-])
-def test_a_decision_with_a_source_needs_a_scope(h, tmp_path, capsys, item, accepted):
-    assert submit(h, tmp_path, HEAD + f"## Decisions\n{item}\n") == (0 if accepted else 1)
+@pytest.mark.parametrize("heading", ["{}", "{} (from the user)", " {}", "{}  ", "{}:", "{} ##", "{} (x): ##"])
+@pytest.mark.parametrize("change_case", [str, str.upper, str.lower])
+@pytest.mark.parametrize("name", ["Decisions", "Proposals", "Work", "Done when"])
+def test_a_retired_section_is_refused_in_each_heading_variant(h, tmp_path, capsys, name, change_case, heading):
+    assert submit(h, tmp_path, HEAD + f"## {heading.format(change_case(name))}\n- Use Z.\n") == 1
     err = capsys.readouterr().err
-    assert ("Scope:" in err) is (not accepted)
+    assert f'"## {name}"' in err and '"## Understanding"' in err
+    assert not (h.root / "jobs").exists() or not list((h.root / "jobs").iterdir())
+
+
+@pytest.mark.parametrize("body", ["## Understanding\n### Work\n- Use Z.\n", "## Workflow\n- Use Z.\n",
+                                  "## Understanding\nThe ## Work section is gone.\n"])
+def test_a_heading_that_only_resembles_a_retired_section_is_accepted(h, tmp_path, body):
+    assert submit(h, tmp_path, HEAD + body) == 0
+
+
+@pytest.mark.parametrize("body", ["```\n## Work\n```\n", "~~~~ text\n## Work\n~~~\n## Done when\n~~~~\n",
+                                  "- item\n  ```md\n## Work\n  ```\n"])
+def test_a_heading_in_a_code_fence_is_no_section(h, tmp_path, body):
+    assert submit(h, tmp_path, HEAD + "## Understanding\n" + body) == 0
+
+
+@pytest.mark.parametrize("body", ["```\ncode\n```\n## Work\n", "```\nnever closed\n## Work\n", "```a``` b\n## Work\n```\nx\n```\n"])
+def test_a_retired_section_outside_a_code_fence_is_refused(h, tmp_path, body):
+    assert submit(h, tmp_path, HEAD + "## Understanding\n" + body) == 1
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("> use Z\n", True), ('- "use Z" (chat)\n', True), ("1. \u201cuse Z\u201d\n", True), ("* \u00abuse Z\u00bb\n", True),
+    ("The chat of today:\n\n  > use Z\n", True), ('> "use Z"\n', True),
+    ('- user: "use Z"\n', True), ('user (chat, 08:47): \u00abuse Z\u00bb\n', True), ("- 'don't use Z' (chat)\n", True),
+    ("- \u2018use Z\u2019\n", True), ("- \u201euse Z\u201c\n", True), ("- user: '5'\n", True),
+    ("- user: use Z\n", False), ("- user: \"\"\n", False), ("'tis what the user said\n", False), ("- ''\n", False),
+    ("None in this session.\n", False), ("- the user said use Z\n", False), (">\n", False), ('""\n', False), ("", False),
+])
+def test_user_words_need_a_quoted_line(body, expected):
+    assert has_user_words(f"## User's words\n\n{body}\n## Understanding\n\n> quoted elsewhere\n") is expected
+
+
+def test_the_handoff_template_passes_the_body_check():
+    check_body((PLUGIN_ROOT / "skills/dispatch/template.md").read_text(encoding="utf-8"))
+
+
+def test_a_review_rounds_run_line_is_accepted_under_settled(h, tmp_path):
+    assert submit(h, tmp_path, HEAD + "## Settled\n- Review rounds: 5\n") == 0
+
+
+def test_a_stored_handoff_with_each_retired_section_still_loads(h, tmp_path):
+    job_id = h.new(tmp_path)
+    body = "## Decisions\n- Use Z. Source: x\n## Proposals\n- y\n## Work\n- z\n## Done when\n- w\n"
+    (h.root / "jobs" / job_id / "handoff.md").write_text(HEAD + OLD_SETTLED + body, encoding="utf-8")
+    assert h.cli.jobs.store.load(job_id).handoff.repos == ("/work/service-config",)
+    assert rows_state(h, job_id) == "queued"
 
 
 @pytest.mark.parametrize("name", [name for name in RUN_LINES if name != "Stacked on"])
@@ -349,20 +298,9 @@ def test_a_checked_line_without_its_command_and_time_is_refused():
         check_body("## Settled\n- Checked: the folder is empty\n")
 
 
-@pytest.mark.parametrize("goal, agents", [(SETTLED, "architect"),
-                                          (SETTLED + NOT_COMPLETED.format(agent="architect"), "architect")])
-def test_the_approve_refusals_read_as_cli_md_documents_them(h, tmp_path, capsys, goal, agents):
-    cli = " ".join((Path(__file__).parents[2] / "knowledge/dispatcher/cli.md").read_text(encoding="utf-8").split())
-    job_id, code = approve_by_auto(h, tmp_path, goal)
-    assert code == 1
-    error = capsys.readouterr().err.strip().removeprefix("error: ")
-    documented = error.replace(job_id, "<id>").replace(agents, "<agents>")
-    assert f"`{documented}`" in cli
-
-
 def test_the_solo_pr_refusal_reads_as_cli_md_documents_it(h, tmp_path, capsys):
     cli = " ".join((Path(__file__).parents[2] / "knowledge/dispatcher/cli.md").read_text(encoding="utf-8").split())
     job_id, code = approve_with_delivery(h, tmp_path, "Solo", "auto", handoff_delivery="pr")
     assert code == 1
-    error = capsys.readouterr().err.strip().removeprefix("error: ")
+    error = capsys.readouterr().err.removeprefix(NO_SESSION_WARNING + "\n").strip().removeprefix("error: ")
     assert f"`{error.replace(job_id, '<id>')}`" in cli

@@ -1,12 +1,12 @@
-"""The twenty job operations.
+"""The job operations.
 
 Every operation except ``new``, ``approve``, ``finish``, ``end``, ``reported``, ``release``, ``ask``, ``answered``,
 ``await_answer`` and ``requested`` reads one snapshot of the state root, derives the job states from it and makes its
 writes. ``approve``, ``finish``, ``end``, ``reported``, ``release``, ``ask``, ``answered``, ``await_answer`` and
 ``requested`` read only their own job; ``ask`` also reads the session list.
-``claim``, ``check_started`` and ``checks_lost`` run their check and their write under :meth:`JobStore.locked` and read
-no session list. No other operation holds the lock, so their check and write
-are not atomic across processes.
+``claim`` runs its check and its write under :meth:`JobStore.locked` and reads no session list. No other operation
+holds the lock, so their check and write are not atomic across processes. ``conversation`` reads a session transcript
+and no job.
 
 A job whose stored files do not read is invalid. ``list`` shows it, ``prune``
 skips it, and every other operation refuses it by id. Its resources and its
@@ -19,7 +19,7 @@ from __future__ import annotations
 import functools
 import os
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Mapping, NamedTuple, NoReturn, Sequence
 
@@ -27,10 +27,10 @@ from .. import ledger, slot, worktree
 from ..claude import Claude, Session
 from ..clock import Clock, format_local
 from ..config import Config
-from ..errors import (ClaudeError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld, StoreError,
-                      UnknownJob)
-from ..events import (Answered, Approved, Asked, CheckStarted, ChecksLost, Claim, Closed, Origin, Release, Reported,
-                      Requested)
+from ..conversation import Conversation
+from ..errors import (ClaudeError, ConversationError, CureJobError, GitError, HandoffError, JobStateError, ResourceHeld,
+                      StoreError, UnknownJob)
+from ..events import (Answered, Approved, Asked, Claim, Closed, Origin, Release, Reported, Requested)
 from ..goal import PLUGIN_ROOT, tier
 from ..handoff import check_body, parse_submitted, stamp
 from ..job_id import make_id, slug_of
@@ -41,7 +41,7 @@ from ..kinds import KINDS, SessionKind, refuse_newer_writer
 from ..kinds import WORK as WORK_KIND
 from ..rules import Check, Op, check
 from ..runner import Continuation, SessionRunner, Stopped
-from ..state import (HALF_CREATED_AGE, JobView, State, derive, expired, holders, needs_liveness, needs_sessions,
+from ..state import (HALF_CREATED_AGE, JobView, derive, expired, holders, needs_liveness, needs_sessions,
                      retention)
 from ..store import InvalidJob, JobStore, Snapshot
 
@@ -78,9 +78,11 @@ class JobsProvider:
         self.runner = SessionRunner(store, claude, clock, plugin_root, sleep, monotonic, kinds, config["worktree.root"],
                                     config["slots.root"], config["slots.count"], config["launch.allow-rules"], version)
 
-    def new(self, text: str, slug: str, origin: str | None = None, ticket_summary: str | None = None) -> str:
+    def new(self, text: str, slug: str, origin: str | None = None, ticket_summary: str | None = None,
+            conversation: Callable[[], str | None] = lambda: None) -> str:
         """Queue the handoff ``text`` as a new job reporting back to ``origin`` and return the job id.
-        ``ticket_summary``, when given, replaces the handoff's ``ticket-summary``."""
+        ``ticket_summary``, when given, replaces the handoff's ``ticket-summary``. ``conversation`` is
+        called once the handoff is valid; its text, when not ``None``, is stored as the job's ``conversation.md``."""
         handoff = parse_submitted(text)
         check_body(text)
         if handoff.after is not None:
@@ -93,7 +95,21 @@ class JobsProvider:
             base = make_id(created, os.path.basename(handoff.launch_dir), slug, handoff.ticket)
         except ValueError as e:
             raise HandoffError(f"cannot build a job id: {e}") from e
-        return self.store.create(base, lambda job_id: stamp(text, job_id, created, origin, ticket_summary))
+        return self.store.create(base, lambda job_id: stamp(text, job_id, created, origin, ticket_summary),
+                                 conversation())
+
+    def conversation(self, session_id: str, since: datetime | None = None) -> Conversation:
+        """The user's messages in session ``session_id`` from ``since`` on; never empty."""
+        if self.projects_root is None:
+            raise ConversationError("no transcripts directory is configured")
+        path = ledger.locate(self.projects_root, session_id)[0]
+        if path is None:
+            raise ConversationError(f"session {session_id} has no transcript under {self.projects_root}")
+        conversation = Conversation.read(path, since)
+        if not conversation.exchanges:
+            start = f" from {since.isoformat()} on" if since is not None else ""
+            raise ConversationError(f"{path} holds no message of the user{start}")
+        return conversation
 
     def views(self) -> list[JobView]:
         return self.listing().views
@@ -188,46 +204,7 @@ class JobsProvider:
         if tier(text) == "Solo" and (record.handoff.delivery or self.config["handoff.delivery"]) == "pr":
             raise JobStateError(f"job {job_id}: goal.md is tier Solo with delivery pr; a job that opens a pull "
                                 "request is Light or Full, so rewrite the goal")
-        if by == "auto":
-            now, agents = self.clock(), record.launch_agents
-            running, missing = record.launch_running(now), record.launch.missing(agents)
-            rerun = record.launch.rerun(agents, now)
-            if running:
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(running)} is running; apply its "
-                                    "report first")
-            unwritten = record.launch.unwritten(agents, now)
-            if unwritten:
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(unwritten)} has a run with no "
-                                    "line; write its `not completed` line")
-            if missing:
-                raise JobStateError(f"job {job_id}: goal.md has no launch check line for "
-                                    f"{', '.join(missing)}; run the launch check first")
-            if rerun:
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(rerun)} did not "
-                                    "complete; run it once more (rerun-check)")
         self.store.append_event(job_id, Approved(record.goal_digest, by, self.clock()))
-
-    def check_started(self, job_id: str, agents: Sequence[str]) -> None:
-        with self.store.locked():
-            view = self._find(self._listing(self.store.snapshot(), {}), job_id)
-            if view.state not in (State.QUEUED, State.HELD, State.AWAITING_APPROVAL):
-                raise JobStateError(f"job {job_id} is {view.state.value}; check-started needs "
-                                    f"{State.QUEUED.value}, {State.HELD.value} or {State.AWAITING_APPROVAL.value}")
-            agents, now, launch = tuple(dict.fromkeys(agents)), self.clock(), view.record.launch
-            unwritten = launch.unwritten(agents, now)
-            if unwritten:
-                raise JobStateError(f"job {job_id}: the launch check of {', '.join(unwritten)} has a run with no "
-                                    "line; write its `not completed` line before starting it again")
-            failures = tuple(launch.failures(agent) for agent in agents)
-            self.store.append_event(job_id, CheckStarted(agents, now, failures))
-
-    def checks_lost(self) -> list[str]:
-        with self.store.locked():
-            now = self.clock()
-            ended = [record.id for record in self.store.snapshot().records if record.launch_running(now)]
-            for job_id in ended:
-                self.store.append_event(job_id, ChecksLost(now))
-        return ended
 
     def claim(self, job_id: str, names: Sequence[str], wait: float = 0) -> None:
         """Add ``names`` to the resources ``job_id`` names. Returns when the job holds every one.

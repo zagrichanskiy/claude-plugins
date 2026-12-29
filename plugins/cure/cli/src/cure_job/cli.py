@@ -26,8 +26,6 @@ from .commands.answered import AnsweredCommand
 from .commands.approve import ApproveCommand
 from .commands.ask import AskCommand
 from .commands.await_answer import AwaitAnswerCommand
-from .commands.check_started import CheckStartedCommand
-from .commands.checks_lost import ChecksLostCommand
 from .commands.claim import ClaimCommand
 from .commands.close import CloseCommand
 from .commands.config import ConfigCommand
@@ -61,8 +59,10 @@ CONFIG_ENV = "CURE_JOB_CONFIG"
 PROJECTS_ENV = "CURE_JOB_PROJECTS"
 DEFAULT_ROOT = "~/.claude/cure"
 DEFAULT_CLAUDE = "claude"
-DEFAULT_PROJECTS = "~/.claude/projects"
+CLAUDE_CONFIG_ENV = "CLAUDE_CONFIG_DIR"
+DEFAULT_CLAUDE_CONFIG = "~/.claude"
 MESSAGING_SOCKET_ENV = "CLAUDE_CODE_MESSAGING_SOCKET"
+SESSION_ID_ENV = "CLAUDE_CODE_SESSION_ID"
 
 #: Flush every line so a caller that reads a pipe sees the output at once.
 _flush_print = functools.partial(print, flush=True)
@@ -84,7 +84,6 @@ class Cli:
                           ReleaseCommand(self), StopCommand(self), CloseCommand(self), OriginCommand(self),
                           FinishCommand(self), EndCommand(self), AskCommand(self), AnsweredCommand(self),
                           AwaitAnswerCommand(self), ReportedCommand(self), RequestedCommand(self),
-                          CheckStartedCommand(self), ChecksLostCommand(self),
                           RemoveSessionsCommand(self), PruneCommand(self), StatsCommand(self), ConfigCommand(self),
                           ReviewLogCommand(self)]
         self._parser = self._build_parser()
@@ -93,6 +92,10 @@ class Cli:
         """The address of the calling session, ``uds:<socket path>``, or ``None`` outside a session."""
         socket = os.environ.get(MESSAGING_SOCKET_ENV)
         return f"uds:{socket}" if socket else None
+
+    def session_id(self) -> str | None:
+        """The session id of the calling session, which names its transcript, or ``None`` outside a session."""
+        return os.environ.get(SESSION_ID_ENV) or None
 
     def caller_job(self) -> str | None:
         """The job id of the calling session, or ``None`` outside a job session."""
@@ -143,7 +146,8 @@ def main(argv: list[str] | None = None) -> int:
     if os.sep in binary:
         binary = os.path.abspath(binary)
     try:
-        projects_root = Path(os.path.expanduser(os.environ.get(PROJECTS_ENV) or DEFAULT_PROJECTS))
+        projects_root = Path(os.path.expanduser(os.environ.get(PROJECTS_ENV) or os.path.join(
+            os.environ.get(CLAUDE_CONFIG_ENV) or DEFAULT_CLAUDE_CONFIG, "projects")))
         cli = Cli(root=root, config_path=config_path, claude=ClaudeCli(binary), projects_root=projects_root)
     except CureJobError as e:
         print(f"error: {e}", file=sys.stderr)

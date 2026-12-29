@@ -1,4 +1,4 @@
-"""The launch check starts architect, none of the removed names remains, and size never stops a job."""
+"""None of the removed names remains, and size never stops a job."""
 from __future__ import annotations
 
 import re
@@ -24,25 +24,27 @@ def block(text, start, bullet=False):
     return "\n".join(lines[first:end])
 
 
-def test_dispatcher_may_start_only_the_architect():
+def test_dispatcher_has_no_agent_tool():
     line = next(line for line in read("agents/dispatcher.md").splitlines() if line.startswith("tools:"))
-    match = re.search(r"Agent\(([^)]*)\)", line)
-    assert match and match.group(1).replace(" ", "").split(",") == ["cure:architect"]
-    assert not re.search(r"\bAgent\b(?!\()", line)
+    assert not re.search(r"\bAgent\b", line)
 
 
-RETIRED_NAMES = ["reference" + "-check", "reference" + "-brief", "reference" + "-review", "launch" + "-check"]
+RETIRED_NAMES = ["reference" + "-check", "reference" + "-brief", "reference" + "-review", "launch" + "-check",
+                 "check" + "-started", "checks" + "-lost", "rerun" + "-check", "brief-review" + "-read-only"]
 RETIRED_FORMS = [re.compile(r"\b" + re.escape(name) + r"\b") for name in RETIRED_NAMES] + [
     re.compile("^## " + "Reference" + r"\s*$", re.MULTILINE),
     re.compile(r"^\s*-?\s*" + "Pat" + "tern:", re.MULTILINE),
     re.compile(r"^\s*-?\s*" + "depar" + "ture:", re.MULTILINE),
     re.compile("Proposal" + "-blind"),
 ]
-RETIRED_FILES = ["agents/" + "reference" + "-check.md", "hooks/" + "reference" + "-check-web-allow.sh"]
+RETIRED_FILES = ["agents/" + "reference" + "-check.md", "hooks/" + "reference" + "-check-web-allow.sh", "hooks/" + "brief-review" + "-read-only.sh"]
+COMPATIBILITY_TESTS = PLUGIN_ROOT / "cli/tests/test_old_launch_check.py"
 
 
 @pytest.mark.parametrize("text, retired", [
     ("see reference" + "-check now\n", True),
+    ("run cure-job checks" + "-lost\n", True),
+    ("the launch checks lost nothing\n", False),
     ("## " + "Reference" + "\n", True),
     ("## " + "Reference" + "s\n", False),
     ("- " + "Pat" + "tern: standard\n", True),
@@ -59,7 +61,7 @@ def test_the_plugin_holds_none_of_the_removed_names():
         return any(form.search(text) for form in RETIRED_FORMS)
 
     for path in PLUGIN_ROOT.rglob("*"):
-        if path.is_file() and "__pycache__" not in path.parts and ".pytest_cache" not in path.parts:
+        if path.is_file() and path != COMPATIBILITY_TESTS and "__pycache__" not in path.parts and ".pytest_cache" not in path.parts:
             assert not found(path.read_text(encoding="utf-8", errors="ignore")), path
     for path in [REPO_ROOT / "README.md", REPO_ROOT / "AGENTS.md", *(REPO_ROOT / "docs").rglob("*.md")]:
         assert not found(path.read_text(encoding="utf-8")), path
@@ -107,23 +109,7 @@ def test_size_check_item_needs_no_estimate():
         read("skills/goal/size-check.md").split())
 
 
-def test_the_start_of_a_brief_review_is_not_its_report():
-    assert "that start is not the report" in read("knowledge/dispatcher/flows.md")
-
-
-@pytest.mark.parametrize("name", ["knowledge/dispatcher/flows.md", "agents/dispatcher.md"])
-def test_caller_accepts_the_report_as_the_agent_call_result(name):
-    assert re.search(r"returns (?:the|its) report itself", " ".join(read(name).split()))
-
-
-@pytest.mark.parametrize("name", ["knowledge/dispatcher/flows.md", "agents/dispatcher.md"])
-def test_dispatcher_prints_a_running_check_and_starts_no_second_one_on_a_timeout(name):
-    text = " ".join(read(name).split())
-    assert "launch check running: <job id>" in text
-    assert not any(gone in text for gone in ["30 minutes", "Run `date`", "`date` at the start"])
-
-
-def test_launch_check_runs_cure_job_by_no_full_path():
+def test_the_dispatcher_flows_run_cure_job_by_no_full_path():
     assert "CLAUDE_PLUGIN_ROOT}/bin/cure-job" not in read("knowledge/dispatcher/flows.md")
 
 

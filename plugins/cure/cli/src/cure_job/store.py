@@ -2,7 +2,7 @@
 
 ``JobStore`` is the state-root seam: production code builds it on
 ``~/.claude/cure`` and a test builds it on a temporary directory. The layout is
-``<root>/jobs/<id>/`` with ``handoff.md``, ``goal.md``, ``dispatch.jsonl``,
+``<root>/jobs/<id>/`` with ``handoff.md``, ``conversation.md``, ``goal.md``, ``dispatch.jsonl``,
 ``result.md``, ``result-<run>.md`` and ``ledger.jsonl``, and ``<root>/ledgers/<id>.jsonl``, the ledger
 kept for a removed job. The root, ``jobs/`` and ``ledgers/`` are private to
 the user (0700), and every file the store writes is 0600.
@@ -17,7 +17,6 @@ import re
 import shutil
 import stat
 import tempfile
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator, NamedTuple, Sequence
@@ -25,14 +24,15 @@ from typing import Callable, Iterator, NamedTuple, Sequence
 from . import job_id as ids
 from . import ledger
 from .errors import HandoffError, StoreError, UnknownJob
-from .events import CheckStarted, ChecksLost, Event, decode, encode
-from .goal import LaunchCheck, Start, digest, launch_check, open_items
+from .events import Event, decode, encode
+from .goal import digest, open_items
 from .handoff import Handoff, parse_handoff
 from .job import JobRecord
 from .result import parse_result
 
 _JOBS = "jobs"
 _HANDOFF = "handoff.md"
+_CONVERSATION = "conversation.md"
 _GOAL = "goal.md"
 _EVENTS = "dispatch.jsonl"
 _RESULT = "result.md"
@@ -102,9 +102,9 @@ class JobStore:
     def input_path(self, job_id: str, stem: str, n: int) -> Path:
         return self.job_dir(job_id) / f"{stem}-{n}.md"
 
-    def create(self, base_id: str, render: Callable[[str], str]) -> str:
+    def create(self, base_id: str, render: Callable[[str], str], conversation: str | None = None) -> str:
         """Reserve the first free id from ``base_id`` on that ends in no run marker and has no kept ledger,
-        write ``render(id)`` as its handoff."""
+        write ``render(id)`` as its handoff and ``conversation``, when given, as its ``conversation.md``."""
         self._make_jobs()
         job_id = self._reserve(base_id)
         reserved = self.job_dir(job_id)
@@ -114,6 +114,8 @@ class JobStore:
                 # mkdtemp creates the directory 0700.
                 staging = tempfile.mkdtemp(prefix=_NEW_PREFIX, dir=self._jobs)
                 _write_new(Path(staging, _HANDOFF), render(job_id))
+                if conversation is not None:
+                    _write_new(Path(staging, _CONVERSATION), conversation)
                 # POSIX rename replaces the empty reserved directory in one
                 # step, so a job directory never appears without handoff.md.
                 os.rename(staging, reserved)
@@ -393,7 +395,7 @@ class JobStore:
             return None
         events, events_mtime = self._read_events(directory / _EVENTS)
         result_text, result_mtime = _read_text(directory / _RESULT)
-        goal_digest, goal_open_items, launch = _read_goal(directory / _GOAL)
+        goal_digest, goal_open_items = _read_goal(directory / _GOAL)
         return JobRecord(
             id=job_id,
             dir=directory,
@@ -404,8 +406,7 @@ class JobStore:
             result_mtime=result_mtime,
             events_mtime=events_mtime,
             archived_runs=_archived_runs(directory),
-            open_items=goal_open_items,
-            launch=replace(launch, started=_starts(events)))
+            open_items=goal_open_items)
 
     def _read_events(self, path: Path) -> tuple[tuple[Event, ...], datetime | None]:
         text, mtime = _read_text(path)
@@ -449,27 +450,19 @@ def _archived_runs(directory: Path) -> frozenset[int]:
     return frozenset(int(match.group(1)) for match in map(_ARCHIVED.fullmatch, names) if match)
 
 
-def _starts(events: tuple[Event, ...]) -> tuple[Start, ...]:
-    lost = max((index for index, event in enumerate(events) if isinstance(event, ChecksLost)), default=-1)
-    return tuple(Start(agent, event.at, failures, index < lost) for index, event in enumerate(events)
-                 if isinstance(event, CheckStarted)
-                 for agent, failures in zip(event.agents, event.failures))
-
-
-def _read_goal(path: Path) -> tuple[str | None, int, LaunchCheck]:
-    """The digest, the ``## Open`` item count and the launch check lines of ``goal.md`` from one read, or
-    ``(None, 0, LaunchCheck())`` when it is absent."""
+def _read_goal(path: Path) -> tuple[str | None, int]:
+    """The digest and the ``## Open`` item count of ``goal.md`` from one read, or ``(None, 0)`` when it is absent."""
     try:
         with _store_errors(path):
             with open(path, "rb") as source:
                 data = source.read()
     except StoreError as e:
         if isinstance(e.__cause__, (FileNotFoundError, NotADirectoryError)):
-            return None, 0, LaunchCheck()
+            return None, 0
         raise
     # A goal that is not UTF-8 does not make the job invalid.
     text = data.decode(_ENCODING, errors="replace")
-    return digest(data), open_items(text), launch_check(text)
+    return digest(data), open_items(text)
 
 
 def _open_items_or_zero(path: Path) -> int:

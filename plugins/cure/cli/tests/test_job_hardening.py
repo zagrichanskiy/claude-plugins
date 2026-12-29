@@ -108,6 +108,7 @@ def test_launch_accepts_each_permission_mode_in_both_spellings(h, tmp_path, mode
 def test_launch_and_resume_refuse_a_bad_permission_mode_value(h, tmp_path, capsys, command, given):
     job_id = h.new(tmp_path)
     h.approve(job_id)
+    capsys.readouterr()
     assert h.run(command, job_id, "--", *given) == 1
     assert capsys.readouterr().err.startswith("error: refused")
     assert h.claude.started == [] and h.claude.resumed == []

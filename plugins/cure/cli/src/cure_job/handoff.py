@@ -7,8 +7,7 @@ submitted handoff that names it is refused. ``after``, optional, names the
 job this one is stacked on. ``ticket``, ``ticket-summary`` and ``branch``,
 optional, are read for ``cure-job list``. ``branch`` and ``base``, optional,
 scope the push rules of a job. ``delivery``, optional, is read by
-``cure-job approve``. ``change``, optional, decides whether the launch check runs: absent is
-``design``. ``created``, which ``cure-job new``
+``cure-job approve``. ``created``, which ``cure-job new``
 writes, orders the jobs; a value that does not read leaves it ``None``. Only
 ``cure-job new`` checks the body, with :func:`check_body`; a stored handoff stays readable in the old form.
 """
@@ -28,29 +27,31 @@ from .frontmatter import FrontmatterError, Value, as_list, is_writable, parse, r
 
 ORIGIN = "origin"
 TICKET_SUMMARY = "ticket-summary"
-RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk", "Checked")
+RUN_LINES = ("Estimate", "Split", "Split cap", "Base", "Stacked on", "Branch", "Resource risk", "Review rounds",
+             "Checked")
 
 _RUN_LINE = re.compile("(?:" + "|".join(re.escape(name) for name in RUN_LINES if name != "Stacked on")
                        + r"|Stacked on `?[a-z0-9-]+`?):")
 _CHECKED = re.compile(r"Checked: .+; command: `[^`]+`; at \S+")
-_SETTLED_HEADING = re.compile(r"^##[ \t]+settled(?:[ \t]+\(.*\))?[ \t]*$", re.MULTILINE | re.IGNORECASE)
 _NEXT_HEADING = re.compile(r"^#{1,2}[ \t]", re.MULTILINE)
 _BULLET = re.compile(r"^[-*][ \t]+")
-LAUNCH_LINE = re.compile(r"^[ \t]*(?:[-*] )?Brief review:[^;\n]*;[ \t]*(?:cure:)?(designer|architect)[ \t]*;(.*)$",
-                         re.MULTILINE)
 _READ_FIRST_LINE = re.compile(r"^[ \t]*Before work item 1, read.*$", re.MULTILINE)
-_SOURCE = re.compile(r"\bSource:[ \t]*\S")
-_SCOPE = re.compile(r"\bScope:[ \t]*\S")
+_REFUSED_SECTIONS = ("Decisions", "Proposals", "Work", "Done when")
+USER_WORDS = "User's words"
+_MARKS = "\"\u201c\u201d\u201e\u00ab\u00bb'\u2018\u2019"
+_QUOTED = re.compile(rf"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?"
+                     rf"(?:>[ \t>]*[{_MARKS}]*[^\s>{_MARKS}]"
+                     rf"|(?:[^\n>{_MARKS}]{{1,80}}:[ \t]*)?"
+                     rf"(?:[\"\u201c\u201e\u00ab][ \t]*[^\s{_MARKS}]"
+                     rf"|['\u2018][^\s{_MARKS}](?:[^\n]*[^\s])?['\u2019](?!\w)))", re.MULTILINE)
+_FENCED = re.compile(r"^[ \t]*(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}(?!~))[^\n]*\n"
+                     r"(?:[^\n]*\n)*?[ \t]*(?P=fence)[`~]*[ \t]*$",
+                     re.MULTILINE)
 
 
 class Device(enum.Enum):
     BENCH = "bench"
     NONE = "none"
-
-
-class Change(enum.Enum):
-    DESIGN = "design"
-    WIRING = "wiring"
 
 
 @dataclass(frozen=True)
@@ -65,7 +66,6 @@ class Handoff:
     base: str | None = None
     delivery: str | None = None
     created: datetime | None = None
-    change: Change = Change.DESIGN
 
     @property
     def launch_dir(self) -> str:
@@ -83,10 +83,6 @@ def parse_submitted(text: str) -> Handoff:
         raise HandoffError(f"{ORIGIN} is set; cure-job new binds the origin itself, so remove the entry")
     if "delivery" in entries and entries["delivery"] not in DELIVERIES:
         raise HandoffError(f"delivery is {entries['delivery']!r}; expected {' or '.join(DELIVERIES)}")
-    launch_line = LAUNCH_LINE.search(text)
-    if launch_line:
-        raise HandoffError(f'handoff holds the launch check line "{launch_line.group(0).strip()[:60]}"; only the '
-                           "dispatcher writes it, into goal.md, so remove it")
     read_first = _READ_FIRST_LINE.search(text)
     if read_first:
         raise HandoffError(f'handoff holds the read-first rules line "{read_first.group(0).strip()[:60]}"; only the '
@@ -95,24 +91,33 @@ def parse_submitted(text: str) -> Handoff:
 
 
 def check_body(text: str) -> None:
+    for name in _REFUSED_SECTIONS:
+        if section(text, name) is not None:
+            raise HandoffError(f'handoff is in the old form: it has the section "## {name}"; put what you understood '
+                               'and proposed under "## Understanding"')
     for item in _items(text, "Settled") or ():
         if not _RUN_LINE.match(item):
             raise HandoffError(f'handoff is in the old form: "## Settled" holds "{item[:60]}", which is not a run line '
-                               f'({", ".join(RUN_LINES)}); put a decision the user stated under "## Decisions" with '
-                               '"Scope:" and "Source:", any other under "## Proposals" with "Reason:"')
+                               f'({", ".join(RUN_LINES)}); put any other statement under "## Understanding"')
         if item.startswith("Checked:") and not _CHECKED.match(item):
             raise HandoffError(f'"## Settled" line "{item[:60]}" needs "; command: `<command>`; at <ISO time>"')
-    for item in _items(text, "Decisions") or ():
-        if _SOURCE.search(item) and not _SCOPE.search(item):
-            raise HandoffError('"## Decisions" item has "Source:" but no "Scope:" line; name the work the decision '
-                               'was made for')
+
+
+def has_user_words(text: str) -> bool:
+    """Whether the ``## User's words`` section of a handoff holds a quote."""
+    return _QUOTED.search(section(text, USER_WORDS) or "") is not None
 
 
 def section(text: str, name: str) -> str | None:
+    """The text under each ``## <name>`` heading, in any case, with or without a ``(...)`` suffix, a colon and closing
+    ``#`` marks. A line in a fenced code block is no heading."""
     parts = []
-    pattern = _SETTLED_HEADING if name == "Settled" else re.compile(rf"^## {name}[ \t]*$", re.MULTILINE)
-    for heading in pattern.finditer(text):
-        following = _NEXT_HEADING.search(text, heading.end())
+    words = re.escape(name).replace("'", "['\u2019]")
+    pattern = re.compile(rf"^##[ \t]+{words}(?:[ \t]+\(.*\))?[ \t]*:?(?:[ \t]+#+)?[ \t]*$",
+                         re.MULTILINE | re.IGNORECASE)
+    unfenced = _FENCED.sub(lambda block: re.sub(r"[^\n]", " ", block.group()), text)
+    for heading in pattern.finditer(unfenced):
+        following = _NEXT_HEADING.search(unfenced, heading.end())
         parts.append(text[heading.end():following.start() if following else len(text)])
     return "".join(parts) if parts else None
 
@@ -159,27 +164,16 @@ def _handoff(entries: dict[str, Value]) -> Handoff:
         raise HandoffError(f"after is {after!r}; expected a job id")
     ticket, ticket_summary, branch, base, delivery = (_scalar(entries, key) for key in
                                                       ("ticket", TICKET_SUMMARY, "branch", "base", "delivery"))
-    change = _change(entries.get("change"))
     device = entries.get("device")
     try:
         return Handoff(repos=tuple(repos), device=Device(device), origin=origin or None, after=after,
                        ticket=ticket, ticket_summary=ticket_summary, branch=branch, base=base,
-                       delivery=delivery, created=_created(entries.get("created")), change=change)
+                       delivery=delivery, created=_created(entries.get("created")))
     except ValueError:
         choices = " or ".join(member.value for member in Device)
         if device is None:
             raise HandoffError(f"device is missing; expected {choices}") from None
         raise HandoffError(f"device is {device!r}; expected {choices}") from None
-
-
-def _change(value: Value | None) -> Change:
-    if value is None:
-        return Change.DESIGN
-    try:
-        return Change(value)
-    except ValueError:
-        choices = " or ".join(member.value for member in Change)
-        raise HandoffError(f"change is {value!r}; expected {choices}") from None
 
 
 def _scalar(entries: dict[str, Value], key: str) -> str | None:

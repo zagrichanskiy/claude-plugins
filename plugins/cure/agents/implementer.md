@@ -26,6 +26,9 @@ Before editing a line:
 
 ## Scope
 
+- A brief that asks for a statement table and a plan: write that plan file only, as
+  `${CLAUDE_PLUGIN_ROOT}/skills/goal/rules.md` states the table and the plan. The two consult stops
+  below do not apply to it.
 - If the work item rewrites a class flagged in 2 consecutive review rounds, stop before writing and
   ask the caller for a `designer` consult first. The count is per PR; where the class carries a
   round-1 triage finding, that finding and the PR's first review round count as consecutive. Do not
@@ -36,7 +39,7 @@ Before editing a line:
   stop before writing and ask the caller for a consult (`designer` or `architect`). Continue without
   stopping when the work item already carries the consult's decision.
 - Implement what the work item states and nothing beside it. Change no file outside the brief's `Components:` (the version and lock files the work must touch are in it); report the need. Add no dependency `sizing.md` refuses. Under a fix brief, a grep hit
-  that states the same fact counts as stated; report any other hit. Report an unrelated cleanup
+  that states the same fact, and an occurrence of the same fault in the deliverable, count as stated; report any other hit. Report an unrelated cleanup
   or a step the item does not ask for; leave it out of the diff. Keep every case, caller behaviour
   and cross-reference that the item does not change, and report each one you checked.
 - After a removal, grep the remaining references to each removed name and the callers of each

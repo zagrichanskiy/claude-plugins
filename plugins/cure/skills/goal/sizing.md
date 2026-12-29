@@ -1,4 +1,4 @@
-# Sizing a goal and the retrospective
+# Sizing a goal
 
 ## Sizing a goal
 
@@ -29,9 +29,9 @@ Size never stops or fails a job.
   - A dependency whose lock or generated files add more than 100 changed lines for one import is refused: the job finds another way or leaves it out, and reports it.
 - The test-author brief states a line budget, the test estimate, beside the list of behaviours to
   cover.
-- A goal with a test-author step has a work item between the implementer item and the test-author
+- A goal or plan with a test-author step has a work item between the implementer item and the test-author
   item. It measures the diff as above and prints the count.
-- The cut line divides a change into a delivered part and a rest. The goal writer plans it. Under
+- The cut line divides a change into a delivered part and a rest. The goal writer of a direct run, or the plan's author in a job run, plans it. Under
   `delivery: pr`, it rewords the ticket to the delivered part and opens a new ticket for the rest.
   With no usable tracker it applies no cut. Each ticket has one PR per repository per part, and the PR does
   not reference the split.
@@ -47,24 +47,7 @@ Write the item directly before the push item (K), after the last review round an
 text into the item, with `<plugin-root>` filled in:
 
 ```markdown
-Size check, as `<plugin-root>/skills/goal/size-check.md` states. The item runs `cure:split` when
-the PR diff (`size-check.md` defines it) passes the cap (`split.limit`), whatever `split.factor`
-found. A job diff past `split.factor` × the estimate only adds a `Wn` row and a proposal to the
-retrospective file. Actions it may
-run, directly or through `tracker`: those of `skills/split/SKILL.md`,
-`skills/split/git.md` and `agents/tracker.md`. Under `delivery: commit` it pushes nothing and creates
-no ticket or pull request.
+Size check, as `<plugin-root>/skills/goal/size-check.md` states. Actions it may run, directly or
+through `tracker`: those of `skills/split/SKILL.md`, `skills/split/git.md` and `agents/tracker.md`.
+Under `delivery: commit` it pushes nothing and creates no ticket or pull request.
 ```
-
-## The retrospective
-
-A Solo goal writes none. The format is the retrospective bullet of `rules.md` "Light and Full".
-
-- It lives in `~/.claude/retros/`, never in `.notes/`. The user runs `/cure:retro`, which turns its
-  proposals into issues and deletes it.
-- "Where it went wrong" rows (`W1…Wn`) cite the turn, agent, finding id or command: rework, stale
-  facts in the goal file, a stop, a permission prompt, a round that found only `NITPICK`.
-- It holds no measurements: `cure-job finish` records a job's measurements (`cure-job stats`); a
-  direct run records none. Assumptions and answered questions stay in the ledger, and the printed
-  summary lists them.
-- The session writes proposals only. It never edits a plugin or a skill.

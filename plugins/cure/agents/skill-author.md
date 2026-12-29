@@ -55,7 +55,7 @@ Before adding a rule, list the rules it overlaps, contradicts or depends on. Rec
 ## Fixes and shared skills
 
 - A fix brief states the scope of the cause. Write the narrowest sentence that closes it. If the brief does not state the scope, say so in the report.
-- Under a fix brief, edit only the cause and its copies among the grep hits the brief lists (a hit that states the same fact). Report any other hit, and drift found outside them, instead of editing it.
+- Under a fix brief, edit only the cause and its copies among the grep hits the brief lists (a hit that states the same fact) and every occurrence of the same fault in the deliverable. Report any other hit, and drift found outside them, instead of editing it.
 - Define in the file each term or placeholder a fix introduces. List each with its definition line in the report. Add it to the file's placeholder table where one exists.
 - After a fix, re-read each changed hunk in `git diff` and each new or untracked file in full for truncated sentences, a change that undoes the fix of an earlier review finding on the same line, and false docstrings or comments. Outside a repository, re-read the changed lines.
 - A state-table replacement keeps every existing procedure unless the spec removes it.

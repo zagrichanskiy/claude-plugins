@@ -37,7 +37,7 @@ memory: user
 
 ## Scope
 
-In a full review validate the brief's `Threat model:` line against the change and the base: a disagreement is a finding. The line is the boundary. Mark a finding beyond it `beyond boundary` and grade it `low`; it does not affect the verdict. In a later round raise only a defect.
+In a full review validate the brief's `Threat model:` line against the change and the base: a disagreement is a finding. The line is the boundary. Mark a finding beyond it `beyond boundary` and grade it `low`; it does not affect the verdict. In a later round raise only a defect. A result that breaks a row of the `Table:` file is a finding in any round.
 
 In scope: threat modelling, trust boundaries, authentication and authorization design, key and
 identity lifecycle, protocol-level security, privilege separation, residual-risk assessment.
@@ -81,10 +81,11 @@ safety concern. On every review:
 
 ## Decided primitives
 
-When the caller lists a transport or cryptographic primitive under `Decisions:`, assess the design
-*given* that choice: do not reopen it, do not propose alternatives, and do not reduce the review to a
-comparison of primitives. You may still flag a genuine gap the primitive leaves open. A primitive
-under `Proposals:` is assessed like any other design choice.
+When the caller lists a transport or cryptographic primitive under `Decisions:`, or the user chose
+it in their own words in the `Conversation:` files, assess the design *given* that choice: do not
+reopen it, do not propose alternatives, and do not reduce the review to a comparison of primitives.
+You may still flag a genuine gap the primitive leaves open. A primitive under `Proposals:` is
+assessed like any other design choice.
 
 Where the chosen transport already provides per-packet authentication and replay protection, a second
 application-layer per-packet authentication layer is **waste, not defence in depth**: flag it as cost

@@ -11,6 +11,7 @@ from cure_job import worktree
 from cure_job.claude import SessionStatus
 from cure_job.errors import ClaudeError
 from cure_job.config import DEFAULTS
+from tests.builders import NO_SESSION_WARNING
 from tests.test_approve import DONE_RESULT, NEEDS_INPUT_RESULT, rows
 from tests.test_cli import Harness
 from tests.test_job_rules import matches, settings_of
@@ -84,7 +85,7 @@ def test_launch_in_a_repository_without_origin_runs_the_session_in_a_worktree_de
     head = git(repo, "rev-parse", "HEAD")
     assert git(cwd, "rev-parse", "HEAD") == head
     assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
-    err = capsys.readouterr().err
+    err = capsys.readouterr().err.removeprefix(NO_SESSION_WARNING + "\n")
     assert err.startswith(f"{repo}: worktree {cwd} starts at HEAD {head}: git fetch origin main failed: ")
     assert err.count("\n") == 1
 

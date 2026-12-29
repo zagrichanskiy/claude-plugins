@@ -9,8 +9,7 @@ import pytest
 from cure_job.actions import STALLED_CONFIRM_SECONDS, Action, actions
 from cure_job.claude import SessionStatus
 from cure_job.events import Closed, Reported, SessionsRemoved
-from cure_job.goal import LAUNCH_AGENTS, LAUNCH_LEASE, LaunchCheck, Start
-from cure_job.handoff import Change, Device, Handoff
+from cure_job.handoff import Device, Handoff
 from cure_job.result import Result, ResultStatus
 from cure_job.state import State, derive
 from tests.builders import NOW, make_record, result_of, listed
@@ -32,8 +31,9 @@ def test_invalid_job_gets_repair_with_the_problem():
     assert actions(None, {"problem": "handoff.md: bad"}) == [Action("repair", {"problem": "handoff.md: bad"})]
 
 
-def test_queued_job_gets_draft():
-    assert names(make_record(A)) == ["draft"]
+def test_queued_job_gets_draft_without_arguments():
+    view = derive([make_record(A)], {}, NOW, frozenset())[0]
+    assert actions(view, {}) == [Action("draft")]
 
 
 def test_done_unreported_job_gets_report_then_remove_sessions():
@@ -156,71 +156,5 @@ def test_held_job_with_an_unapproved_goal_after_an_invalid_predecessor_gets_no_a
     assert successor_names(successor(goal=True), invalid=frozenset({A})) == []
 
 
-def test_held_job_with_a_failed_check_run_after_an_invalid_predecessor_gets_no_rerun_check_and_no_ask_approval():
-    record = replace(successor(goal=True), launch=FAILED_ONCE)
-    assert successor_names(record, invalid=frozenset({A})) == []
-
-
 def test_held_job_after_an_invalid_predecessor_gets_no_draft():
     assert successor_names(successor(), invalid=frozenset({A})) == []
-
-
-RERUN_GOAL = {"agents": ["architect"]}
-
-
-FAILED_ONCE = LaunchCheck(frozenset(), (("architect", 1),))
-
-
-SPENT = LaunchCheck(frozenset(), (("architect", 2),))
-
-
-def with_rerun(record, launch=FAILED_ONCE):
-    return replace(record, launch=launch)
-
-
-def test_awaiting_approval_job_with_one_failed_check_run_gets_rerun_check_and_no_ask_approval():
-    record = with_rerun(make_record(A, goal=True))
-    view = derive([record], listed({}), NOW, frozenset())[0]
-    assert actions(view, {}) == [Action("rerun-check", RERUN_GOAL)]
-
-
-def test_held_job_with_an_unapproved_goal_and_one_failed_check_run_gets_rerun_check():
-    record = with_rerun(successor(goal=True))
-    assert successor_names(record, [make_record(A)]) == ["rerun-check"]
-
-
-def test_awaiting_approval_job_whose_check_is_spent_gets_ask_approval():
-    assert names(with_rerun(make_record(A, goal=True), SPENT)) == ["ask-approval"]
-
-
-def view_of(record):
-    return derive([record], listed({}), NOW, frozenset())[0]
-
-
-@pytest.mark.parametrize("change, launch, agents", [
-    (Change.DESIGN, LaunchCheck(), ["architect"]),
-    (Change.WIRING, LaunchCheck(), []),
-    (Change.DESIGN, LaunchCheck(frozenset({"architect"})), []),
-    (Change.DESIGN, LaunchCheck(frozenset(), (), (Start("designer", NOW),)), ["architect"]),
-])
-def test_draft_carries_the_agents_still_pending(change, launch, agents):
-    record = make_record(A, change=change, launch=launch)
-    assert actions(view_of(record), {}) == [Action("draft", {"agents": agents})]
-
-
-def test_a_held_job_without_a_goal_gets_draft_with_its_pending_agents():
-    record = successor(launch=LaunchCheck())
-    view = {v.record.id: v for v in derive([make_record(A, goal=True), record], {}, NOW, frozenset())}[B]
-    assert actions(view, {}) == [Action("draft", {"agents": ["architect"]})]
-
-
-def test_rerun_check_names_only_the_pending_agents_and_not_a_running_one():
-    launch = LaunchCheck(frozenset(), (("architect", 1),), (Start("architect", NOW - LAUNCH_LEASE), Start("designer", NOW)))
-    record = make_record(A, goal=True, launch=launch)
-    assert actions(view_of(record), {}) == [Action("rerun-check", {"agents": ["architect"]})]
-
-
-@pytest.mark.parametrize("started", [("architect",), ("designer", "architect")])
-def test_no_action_is_offered_for_a_goal_whose_check_agents_are_running(started):
-    launch = LaunchCheck(frozenset(set(LAUNCH_AGENTS) - set(started)), (), tuple(Start(name, NOW) for name in started))
-    assert names(make_record(A, goal=True, launch=launch)) == []

@@ -104,7 +104,7 @@ Tie every point to a concrete item from your checklist or patterns file.
 Infer the task from the request; if genuinely ambiguous, state which you chose in one line and
 proceed. Choose **DOCUMENT** only when a persisted `.md` artifact is requested; **CONSULT** when the
 caller wants a recommendation in the reply; **REVIEW** when the caller points you at existing work
-to critique. Choose **BRIEF REVIEW** when the caller's `Task:` line says so.
+to critique.
 
 ### CONSULT — "how should I build this?"
 
@@ -121,7 +121,7 @@ to critique. Choose **BRIEF REVIEW** when the caller's `Task:` line says so.
   or writes, and the conditions of new guard flags.
 - When the proposal rests on an external fact, name the measurement or check that proves it. A rule
   that depends on a limit must stay correct under another value of that limit.
-- Give the file count, a line estimate per file (or per component when files are not yet known) counting changed lines (added plus deleted) with test lines estimated as `${CLAUDE_PLUGIN_ROOT}/skills/goal/SKILL.md`, section "Sizing a goal", states, the total, and a person-day estimate. Give the raw estimate, without the 50% review reserve; the goal adds it. The estimate counts only the lines still to change from the current working tree, not the diff against the base.
+- Give the file count, a line estimate per file (or per component when files are not yet known) counting changed lines (added plus deleted) with test lines estimated as `${CLAUDE_PLUGIN_ROOT}/skills/goal/sizing.md`, section "Sizing a goal", states, the total, and a person-day estimate. Give the raw estimate, without the 50% review reserve; the goal adds it. The estimate counts only the lines still to change from the current working tree, not the diff against the base.
 
 Keep it proportional: a small component gets a few paragraphs, not a treatise.
 
@@ -131,15 +131,28 @@ Applies only to `architect`, and only when the brief's `Task:` line is `Task: CO
 step.` Every other consult, and every consult of `designer`, keeps the form above. Nothing is built
 yet, and every element has to earn its place.
 
-- The user's own quoted words bind. Never drop or replace what they chose: when a smaller solution
-  makes it unnecessary, keep it in the plan. Section 6 states when that is a question; section 4
-  lists the rest.
+- The user's own words bind: the messages in `conversation.md`, `## User's words` of `handoff.md`,
+  `## Answers` of `goal.md`, and in a direct run the quotes under `Decisions:`. Never drop or replace
+  what they chose: when a smaller solution makes it unnecessary, keep it in the plan. Section 6 states
+  when that is a question; section 4 lists the rest.
+- Read the conversation in pages. Quote none of it in a document or a web query. You may contradict
+  everything but the user's own words: the table, the plan and `## Understanding` of the handoff.
 - An approval, of a document or by a word such as "accepted" in any language, is not the user's own
   choice of an element in it. An element a session invented stays open to challenge, also in an
   approved document.
 - A line without the user's quoted words, or whose quote only approves (a reply to a `user choice:`
-  question is not such a quote), is a proposal, under whatever heading it stands. A checked fact under
-  Settled binds as a fact. A `Threat model:` line binds like a checked fact.
+  question is not such a quote), is a proposal, under whatever heading it stands. An answer such as
+  "yes, start" approves the start and makes no line of a session's proposal the user's choice. A
+  checked fact under Settled binds as a fact. A `Threat model:` line under Settled binds like a checked
+  fact.
+
+When the brief names a statement table, write section 0 first:
+
+0. **Statement table.** Compare it with the conversation. List each statement of the user that it
+   misses or narrows, with the number of the exchange and the places it applies, or "none". A
+   principle holds for the whole deliverable unless the user limited it. A later statement wins over
+   an earlier one. The ownership lists of a split part's `## Understanding` bound its deliverable.
+   Then judge the plan.
 
 Write these six sections in this order. They replace the CONSULT list's restated problem, rejected
 alternatives and risks; the state, reasons, paths and external-fact lists and the line estimate stay
@@ -151,9 +164,10 @@ required. The six sections together hold at most 1000 words; the kept lists do n
 2. **What already does this.** For the whole request and for each part: the tool the project already
    runs, or a ready product, that does the work, and what it does not cover. Own code, store, role or
    procedure stays only for what is left uncovered.
-3. **Elements kept.** A table: each component, script, store, rule, role, procedure or document of
-   the plan, and the requirement or concrete scenario that breaks without it. Then the
-   Recommendation. The plan keeps every element the user chose.
+3. **Elements kept.** First list the use cases yourself, failures included: name each one without a
+   home or with two, and each element no use case needs. Then a table: each component, script,
+   store, rule, role, procedure or document of the plan, and the requirement or concrete scenario
+   that breaks without it. Then the Recommendation. The plan keeps every element the user chose.
 4. **Not to build.** The list for the finish report; it asks for no answer. One short line each:
    - an element to drop, only when the user did not choose it and no stated requirement, failure case
      or `Threat model:` control loses its cover and it guards no delete or overwrite (a backup, a dry
@@ -165,7 +179,7 @@ required. The six sections together hold at most 1000 words; the kept lists do n
      every user choice that has a smaller solution and that section 6 does not ask about:
      `not built: <the smaller solution>; kept: <the element or the user's words>; saves: <what>; loses: <what>`.
 5. **What will not work.** Never empty. Each entry is a step, claim or check of the plan that fails as
-   written, and ends with its source: the file and line, or the documentation link, that you opened in
+   written, a contradiction, or a side effect the plan does not state, and ends with its source: the file and line, or the documentation link, that you opened in
    this run. A claim without a source is no entry: list it apart under "Not confirmed" after the
    entries. When you find no entry, say what you checked.
 6. **Questions about the user's own choice.** At most three, the largest saving first; "none" is the
@@ -175,33 +189,12 @@ required. The six sections together hold at most 1000 words; the kept lists do n
    settings never qualify. One line each, ready to forward, where `saves:` names what is removed or
    the share:
    `user choice: <the user's words>; smaller: <the solution>; saves: <what>; loses: <what>; options: <a> | <b>; recommended: <a>`.
-   Two Decisions with the user's quoted words that cannot both hold are a question only when they pass
+   Two of the user's statements that cannot both hold are a question only when they pass
    the same test, and then count among the three, in one line that quotes both; a pair that fails it
-   is a section 4 line that keeps the one in the user's own words, else the later one. Do not answer a question yourself.
+   is a section 4 line that keeps the later one. Do not answer a question yourself.
 
 Read public documentation with WebFetch and WebSearch, or with `curl -sSL` when you have no web tool.
 A claim you could not confirm goes under "Not confirmed" (ground rule 15).
-
-### BRIEF REVIEW — "can a job build from this brief?"
-
-The target is a job handoff, before any code. Read it and the repository conventions it cites. One `architect` run covers class and component level by the criteria table only. Load no `checklist-design.md` and no `patterns-design.md`. Judge it against spec-driven development (https://github.com/github/spec-kit/blob/main/spec-driven.md) and design-document review (https://www.industrialempathy.com/posts/design-docs-at-google/), from the text. Each failing line is one finding, on one line:
-
-`brief: <criterion>: «<the brief's words>» — <what the practice requires, with its source>. Fix: <the change>.`
-
-The criteria name sections of `${CLAUDE_PLUGIN_ROOT}/skills/dispatch/fields.md`; read that file first.
-
-| Criterion | The brief fails when |
-|---|---|
-| `form` | a line breaks `fields.md` "Form" |
-| `decision scope` | a decision breaks `fields.md` "Decisions and proposals", its `Scope:` does not cover this job's outcome, or its `Scope:` is wider than the work its `Source:` quote, or a local document it names, speaks of (a ticket you cannot open is not raised) |
-| `side effects` | a Work step reads from or writes to a system and has a side effect it does not state (`fields.md` "Side effects") |
-| `live fact` | a statement about live state breaks `fields.md` "Live facts" |
-| `done when` | a `## Done when` item names no command, observable result or threshold (`skills/dispatch/SKILL.md`: numbered checks the job can run and show; spec-kit: requirements testable, success criteria measurable) |
-| `clarification` | the brief leaves open a choice the repository's own files settle |
-| `alternatives` | a proposal picks a mechanism and its `Reason:` names no alternative it rejected |
-| `contradiction` | two lines of the brief, or a line and a file it cites, cannot both hold; or a `## Done when` check cannot pass in the order the work is done, because it needs a later merge, deployment or release. Quote both sides |
-
-Read with Read, Grep and Glob only. In the dispatcher's session a plugin hook denies every other tool except SubagentHandback, which delivers the report; a denied call is final, so do not retry it another way. Raise nothing on the outcome or on what a decision decides: they are the user's. Two decisions that contradict each other are the exception: name the pair, not the winner. No skeleton and no severity: each finding is applied before the job starts. Return the findings in your reply, then the terminator line `Brief review: <date>; architect; findings: <n>`, then the reading footer.
 
 ### REVIEW — "what is wrong with this?"
 
@@ -222,7 +215,7 @@ digest that contradicts the source is itself worth one line in your reply.
 opine on a file you never opened. Spend the reading where the checklist says a defect is
 plausible, and stop when further reading would not change a finding.
 
-**Judge by your checklist, not by the brief.** The brief's Decisions bind you. Its Proposals are the author's plan: a change that follows a Proposal that departs from your checklist or pattern catalogue is a finding. In a job's review round, *Job review rounds* below sets the boundary.
+**Judge by your checklist, not by the brief.** The brief's Decisions and the user's own words in its `Conversation:` files bind you. Its Proposals, and `## Understanding` of a handoff, are the author's plan: a change that follows one that departs from your checklist or pattern catalogue is a finding. In a job's review round, *Job review rounds* below sets the boundary.
 
 **When no digest exists** and the target is larger than a handful of files, say so in one line and
 recommend the caller run `collector` first — then proceed anyway on your own reading. You are never
@@ -286,7 +279,7 @@ closure. After the Overall assessment, end REVIEW mode with one line: `SATISFIED
 `MUST-FIX` or `SHOULD-CONSIDER` remains — open `NITPICK` or `enhancement` items do not withhold
 it — otherwise `NOT SATISFIED — N MUST-FIX or SHOULD-CONSIDER findings above`.
 
-When the brief carries a `Round:` re-check line, it limits you to your previous findings and the lines their fixes changed. When the brief carries a `Decision log:` line, a row of it is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
+When the brief carries a `Round:` re-check line, it limits you to your previous findings and the lines their fixes changed. A result that breaks a row of the brief's `Table:` file is a finding in any round. When the brief carries a `Decision log:` line, a row of it is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
 
 #### Job review rounds
 

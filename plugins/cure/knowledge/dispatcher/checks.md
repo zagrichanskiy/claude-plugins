@@ -5,9 +5,8 @@ Run the Repository check before writing `<job>/goal.md`: the ledger path and the
 | Check | How | On failure |
 |---|---|---|
 | Tools | Run each executable that work item 1's tool check names, with the check's command (for example `devicectl --help`). The tool `claude` counts as present without running it. | Install or fix it, or ask the user. After the user installs it, run the check again. |
-| Permissions | Auto mode: for each classifier-gated action the goal needs (for example `git commit --amend`, a force-push, device power), read the permission rules the worker loads. When the goal's Rules state a non-auto permission mode: the same for every tool the mode does not pass, each needing an allow rule. Under `acceptEdits` these are Bash command prefixes and MCP tools. Under `default` they also include Edit and Write. | No rule allows the action or prefix: ask the user. |
-| Repository | Compare the handoff's first `repos` entry with the repositories the Work items edit. | The first repository holds none of the Work's edits: with an `origin`, re-dispatch ("Check answers") without asking and report it; without one, start in the first repository anyway and record it `(recommended)`. |
-| Trust | Every work item that launches interactive or `--bg` `claude` (not `claude -p`) in a directory names it as a literal absolute path. Read `projects["<path>"].hasTrustDialogAccepted` in `~/.claude.json` for the path and each ancestor. | A path that is not literal, or no entry that is `true`: through `cure:goal`, rewrite the work item to a literal path under a trusted ancestor and move the directory there. Ask the user to trust it only for a fixed directory that exists. |
+| Permissions | Auto mode: for each classifier-gated action the goal, or `device` and `## Understanding` of the handoff, needs (for example `git commit --amend`, a force-push, device power), read the permission rules the worker loads. When the goal's Rules state a non-auto permission mode: the same for every tool the mode does not pass, each needing an allow rule. Under `acceptEdits` these are Bash command prefixes and MCP tools. Under `default` they also include Edit and Write. | No rule allows the action or prefix: ask the user. |
+| Repository | Compare the handoff's first `repos` entry with the repositories `## Understanding` of `handoff.md` (old form: `## Work`) says the change edits. | The first repository holds none of the change's edits: with an `origin`, re-dispatch ("Check answers") without asking and report it; without one, start in the first repository anyway and record it `(recommended)`. |
 | Length | Run `wc -c <job>/goal.md`. | None. Report the count with the summary. |
 
 ## Permission rules the worker loads
@@ -43,4 +42,4 @@ Failed Repository check:
 | Answer | Effect |
 |---|---|
 | Re-dispatch (a job with an `origin` only) | Run `cure-job close <id>`, then Tell origin, kind `re-dispatch`. The origin session queues a new handoff with that repository first. |
-| Start in the first repository anyway | Record it under Proposals as `(recommended)` through `cure:goal`. The check passes on later wakes. |
+| Start in the first repository anyway | Record it under `## Answers` as `(recommended)` through `cure:goal`. The check passes on later wakes. |

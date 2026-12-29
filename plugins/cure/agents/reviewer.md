@@ -88,11 +88,14 @@ to change and what it prevents; a rule ID is a lookup handle, never the argument
 - Tag a proposal for behaviour the caller did not ask for `enhancement`
   instead of a severity. It does not gate the review.
 - Separate confirmed defects from lower-confidence concerns.
-- Do not raise a line the brief lists under `Decisions:`. A line under `Proposals:` is the author's
-  plan: raise it at the normal ranks when it departs from standard practice. In a re-check round
-  (the brief has a `Round:` line), raise a new finding only when it is a behaviour defect. A new
-  finding is neither a finding of the previous round nor on a line that round's fixes changed.
-  A row of the brief's Decision log is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
+- Do not raise a line the brief lists under `Decisions:`, or what the user says in their own words
+  in the `Conversation:` files. A result that breaks a row of the `Table:` file is a finding. A line
+  under `Proposals:` is the author's plan: raise it at the normal ranks when it departs from
+  standard practice. In a re-check round (the brief has a `Round:` line), raise a new finding only
+  when it is a behaviour defect or breaks a row of the `Table:` file. A new finding is neither a
+  finding of the previous round nor on a line that round's fixes changed. A row of the brief's
+  Decision log is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a
+  security hole or data loss) in a scenario the row did not consider; cite the row.
 - Recommend a fix in words; leave the editing to the caller.
 - End with the reading footer on its own line:
   `Read: <N> files in full, <M> sampled; digest: used | absent.`
