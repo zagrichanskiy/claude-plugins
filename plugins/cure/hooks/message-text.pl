@@ -24,7 +24,7 @@ sub extract_heredocs {
       if ($rest =~ s/\A((?:[^\n]*\n)*?)$tabs\Q$end\E(?:\n|(?=\))|\z)//
         || $rest =~ s/\A((?:[^\n]*\n)*?)[ \t]*\Q$end\E[ \t]*(?:\n|(?=\))|\z)//) {
         my $text = $1;
-        push @heredocs, { text => $text, expands => scalar($bare && $operator !~ /\\/ && $text =~ /(?<!\\)(?:\$\(|`)/) };
+        push @heredocs, { text => $text, expands => scalar($bare && $operator !~ /\\/ && $text =~ /(?<!\\)(?:\\\\)*(?:\$\(|`)/) };
         "\x01$#heredocs\x01";
       }
       else { $operator }
@@ -44,7 +44,7 @@ sub command_parts {
   }se;
   $used =~ s/(&&|\|)[ \t]*\n/$1 /g;
   my @pieces = split /(;|&&|\|\||\n)/, $used;
-  my ($separator, $quote, $opened, $published, @parts) = ("", "");
+  my ($separator, $quote, $commented, $opened, $published, @parts) = ("", "");
   while (@pieces) {
     my ($text, $next) = splice @pieces, 0, 2;
     push @parts, {
@@ -53,7 +53,9 @@ sub command_parts {
       quoted => $quote ne "",
       certain => !$opened && !$published && $separator !~ /&&|\|\|/,
     } if $text !~ $INSPECTS;
-    while ($text =~ /(\\*+)(["'])|\\++/g) {
+    $commented &&= $separator ne "\n";
+    while (!$commented && $text =~ /(\\*+)(["'])|\\++|(?<!\S)(#)/g) {
+      $commented = defined $3 && $quote eq "";
       next if !defined $2 || $quote ne "'" && length($1) % 2;
       $quote = $quote eq $2 ? "" : $quote || $2;
     }
@@ -85,7 +87,7 @@ sub assign_targets {
       $_->{message} = 1 for @fed;
     }
     elsif ($plain =~ m{(?:^|[\s(|/"'])(?:$INTERPRETER)(?:["'\s]|$)}) { $_->{script} = 1 for @fed }
-    elsif ($grouped) { $_->{script} = $_->{text} =~ /$publish/ for @fed }
+    elsif ($grouped || $part->{quoted}) { $_->{script} = $_->{text} =~ /$publish/ for @fed }
   }
 }
 

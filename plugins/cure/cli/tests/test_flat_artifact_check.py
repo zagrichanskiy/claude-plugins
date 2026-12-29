@@ -329,6 +329,7 @@ def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
         f"tee log.md <<EOF |{BODY}git commit -F -",
         f'cat > "$D/new" <<EOF{BODY}git commit -F "$D/new"',
         f"git commit -m '\ncat > a.md <<EOF{BODY}'",
+        f"# don't\ngit commit -m '\ncat > a.md <<EOF{BODY}' # won't",
         f'git commit -m "\ncat > a.md <<EOF{BODY}"',
         f'gh pr create --title Fix --body "Run\ntee a.md <<EOF{BODY}done"',
         f"gh pr create --body Done --title='\ncat > a.md <<EOF{BODY}'",
@@ -354,10 +355,8 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
         f"cat > msg <<EOF{CLEAN}mv new msg; git commit -F msg",
         f"cat > msg <<EOF{CLEAN}cat new >> msg; git commit -F msg",
         "bash <<S\nmv new msg\nS\ngit commit -F msg",
-        "git commit -Fnew",
-        "git commit -aF new",
-        "git commit --fil=new",
-        "git commit -t new",
+        "git commit -Fnew", "git commit -aF new",
+        "git commit --fil=new", "git commit -t new",
         'git commit -m "`cat new`"',
         "xargs -a new git commit -m",
         'F=new; git commit -F "$F"',
@@ -382,7 +381,7 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
         "for i in w; do git commit -F ne$i; done",
         'git commit -F "$D/n${i}w"',
         "git commit -F n${i%.*}w",
-        *(form.format(use) for use in ("$(cat new)", "$(<new)", "`cat new`") for form in (
+        *(form.format(use) for use in ("$(cat new)", "$(<new)", "`cat new`", "\\\\$(cat new)") for form in (
             'gh pr create --title Fix --body "$(cat <<M\nNotes\n{}\nM\n)"', "git commit -F - <<M\n{}\nM\n",
             "cat <<M | git commit -F -\n{}\nM\n")),
         "cat > p.sh <<'S'\ngit commit -F ne$i\nS\nbash p.sh",
@@ -459,7 +458,8 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(target, tmp_pa
         *(f"cat > w.sh <<S\n{COMMIT}\nS\n{run}" for run in (
             "if ./w.sh; then echo ok; fi", "{ ./w.sh; }", "nice ./w.sh", "sudo -u me ./w.sh", "env -u X ./w.sh",
             "timeout -k 5 60 ./w.sh", "uv run w.sh", "fish w.sh")),
-        *(f"{shell} <<S\n{COMMIT}\nS\n" for shell in ("fish", "ash", "su me", "sudo -i", "sudo -u me -s")),
+        *(f"{shell} <<S\n{COMMIT}\nS\nbash w.sh" for shell in (
+            "fish", "ash", "su me", "sudo -i", "sudo -u me -s", "# don't; stop\ncat > w.sh", "cd . # it's\ncat > w.sh")),
         f"cat <<S |\n{COMMIT}\nS\nbash",
         f"{{\ncat <<S\n{COMMIT}\nS\n}} | sh",
         "bash <<S\ngit commit -F msg\nS\n",

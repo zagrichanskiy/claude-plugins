@@ -90,7 +90,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job on a
   spent budget is refused, whether its work is fixes of logged findings or new work. The refusal is a
   report with each open finding and its class (`open_findings` of `status --json`, or, when it is
-  null, what the last round's reports leave open; "Stop"; for a file
+  null, each finding of the last round's reports that the PR's head still holds; "Stop"; for a file
   without classes, from the finding's text), never a question. Only a line `Review rounds: 2 more. Scope:
   PR #<n>, finding <id> of round <k>. Source: «…»` adds rounds (`grant`, with the whole line as
   `--source`). The finding is an open false statement or behaviour defect; one seen after the stop is named
