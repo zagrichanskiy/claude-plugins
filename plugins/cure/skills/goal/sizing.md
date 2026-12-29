@@ -25,7 +25,6 @@ Size never stops or fails a job.
   - A `designer` or `architect` consult estimates raw changed lines, without the reserve. The goal
     takes the larger of its raw estimate and the consult's.
   - Add a review reserve of 50% on top of that.
-  - The Settled line may end `, M files` (`Estimate: ~N changed lines, M files`; M from the consult).
   - A dependency whose lock or generated files add more than 100 changed lines for one import is refused: the job finds another way or leaves it out, and reports it.
 - The test-author brief states a line budget, the test estimate, beside the list of behaviours to
   cover.
@@ -43,7 +42,8 @@ Size never stops or fails a job.
 ## Size-check item
 
 Write the item directly before the push item (K), after the last review round and commit. Under
-`delivery: commit` there is no push item: it sits directly before the retrospective item. Copy this
+`delivery: commit` there is no push item: it sits directly before the retrospective item. This item
+is the second measurement of `size-check.md`. Copy this
 text into the item, with `<plugin-root>` filled in:
 
 ```markdown

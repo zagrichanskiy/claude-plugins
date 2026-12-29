@@ -140,11 +140,6 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   grades it `low`; it does not affect the verdict). It is not fixed. It goes to the decision log and the finish
   report.
 
-## Size budget
-
-- The `Estimate:` line of Settled is the budget; tests and lock files count (`sizing.md`). A diff over it:
-  drop the changes unrelated to the ticket first, never the tests. `size-check.md` states the rest.
-
 ## Tests
 
 - Tests cover only the code the change writes. A service deployed from a third-party chart or package is

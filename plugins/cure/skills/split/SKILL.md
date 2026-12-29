@@ -12,7 +12,7 @@ Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Write its value in place of `<plugin-root>
 
 ## Inputs
 
-Read `<plugin-root>/skills/split/inputs.md`. It defines Repository, Branch, Base (`<base>`, `<base-ref>`, `<base-commit>`), Estimate, Cap, R, Ticket (`<orig>`, `<ticket-repo>`), Part tickets, Items, Rewrite, Delivery and the PR diff. Without a repository, a branch or the items, stop and name the missing input.
+Read `<plugin-root>/skills/split/inputs.md`. It defines Repository, Branch, Base (`<base>`, `<base-ref>`, `<base-commit>`), Cap, R, Ticket (`<orig>`, `<ticket-repo>`), Part tickets, Items, Rewrite, Delivery and the PR diff. Without a repository, a branch or the items, stop and name the missing input.
 
 Under `delivery: commit` create the stacked branches locally only: no ticket, push, pull request or `gh` command. The report names them.
 
@@ -89,7 +89,7 @@ Read `<plugin-root>/skills/split/build-publish.md` section "Publish" before step
 ## Report
 
 - the new ticket ids, each with its part number (none under `commit`)
-- per part its branch, items and changed lines, with the estimate and the cap
+- per part its branch, items and changed lines, with the cap
 - under `pr` the pull request URLs in chain order
 - `<orig>` with the link and rewrite results and the saved-body path
 - the skipped tracker steps not run, and the result of each field write

@@ -15,7 +15,7 @@ in this mode.
   proposals, the user's words quoted under `Source:` excepted.
 - Read the `CLAUDE.md` files and the `.claude/` of each repository in `repos`. The `CLAUDE.md` files
   are the repository's own and each ancestor directory's up to `$HOME`.
-- Read `handoff.delivery`, `handoff.branch`, `handoff.resource-risk`, `split.limit`, `split.factor` and `worktree.root`
+- Read `handoff.delivery`, `handoff.branch`, `handoff.resource-risk`, `split.limit` and `worktree.root`
   with `cure-job config get <key>` before writing the goal; never read the config file. Do not ask a fork a
   value answers; mark the Settled line that records it `(default)`.
 - Branch: when the handoff omits `branch`, apply `handoff.branch` (default `new`). A job with `after`
@@ -66,7 +66,7 @@ Work items, after item 1:
 4. Carry out the plan (Solo: the task).
 5. Search for duplicates and the faults the user pointed out, and compare the result with the plan
    (Solo: none) and the table.
-6. (Light and Full) The review rounds; in Full also `test-author` and `verifier`.
+6. (Light and Full) The first measurement of `size-check.md`, then the review rounds; in Full also `test-author` and `verifier`.
 
 Done when:
 

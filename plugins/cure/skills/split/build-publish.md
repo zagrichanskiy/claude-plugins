@@ -6,7 +6,7 @@ The `apply` operation makes the user's branches once, from the scratch branches,
 
 | Latest commit of `<branch>` | Part 1 |
 |---|---|
-| Unpublished (`git log origin/<branch>..<branch>` lists it; every commit is unpublished when `origin/<branch>` does not exist), and named by no review round | `git commit --amend --no-edit` with the tree of `split-tmp/1`. The removal joins that commit. |
+| Unpublished (`git log origin/<branch>..<branch>` lists it; every commit is unpublished when `origin/<branch>` does not exist), and named by no review round (`last_through` of `cure-job review-log status --json`) | `git commit --amend --no-edit` with the tree of `split-tmp/1`. The removal joins that commit. |
 | Published, Rewrite `no` or a job; or unpublished, and named by a review round | A new commit "Move <items> to their own branches". No history rewrite, no force push. |
 | Published, Rewrite `yes`, pull request unmerged | One squashed commit with the tree of `split-tmp/1`. Pushed in "Publish". |
 

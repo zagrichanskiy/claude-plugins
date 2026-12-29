@@ -37,7 +37,6 @@ DEFAULTS: dict[str, object] = {
     "reviews.Light": 2,
     "reviews.Full": 3,
     "split.limit": 1200,
-    "split.factor": 1.5,
     "split.tracker": "github",
     "split.jira-command": "",
     "short-hold.wait-seconds": 540,
@@ -62,6 +61,8 @@ REMOVED = {
     ("prune", "done-days"): "a done job is pruned once its finish is reported and its sessions are removed",
     ("prune", "abandoned-days"): "an abandoned job is pruned once its sessions are removed",
 }
+
+IGNORED = frozenset({"split.factor"})
 
 
 class ConfigError(CureJobError):
@@ -169,6 +170,8 @@ def example() -> str:
 
 def _check(key: str, value: object, values: dict[str, object], problems: list[Problem],
            version: str | None) -> None:
+    if key in IGNORED:
+        return
     if problem := removed(key):
         if problem not in problems:
             problems.append(problem)
@@ -194,16 +197,6 @@ def _int_range(low: int, high: int) -> Callable[[object], str | None]:
     def check(value: object) -> str | None:
         if type(value) is not int:
             return f"expected an integer, got {json.dumps(value)}"
-        if not low <= value <= high:
-            return f"{value} is outside {low}..{high}"
-        return None
-    return check
-
-
-def _number_range(low: float, high: float) -> Callable[[object], str | None]:
-    def check(value: object) -> str | None:
-        if type(value) not in (int, float):
-            return f"expected a number, got {json.dumps(value)}"
         if not low <= value <= high:
             return f"{value} is outside {low}..{high}"
         return None
@@ -267,7 +260,6 @@ _CHECKS: dict[str, Callable[[object], str | None]] = {
     "reviews.Light": _int_range(1, 3),
     "reviews.Full": _int_range(2, 3),
     "split.limit": _int_range(100, 5000),
-    "split.factor": _number_range(1.0, 1.9),
     "split.tracker": _tracker,
     "split.jira-command": _text,
     "short-hold.wait-seconds": _int_range(10, 540),

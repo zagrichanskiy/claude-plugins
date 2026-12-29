@@ -105,8 +105,6 @@ def test_size_check_splits_when_the_pr_diff_passes_the_cap():
 def test_size_check_item_needs_no_estimate():
     line = next(line for line in read("skills/goal/SKILL.md").splitlines() if line.startswith("K-1."))
     assert "estimate" not in line
-    assert "With no estimate, skip only the `split.factor` comparison" in " ".join(
-        read("skills/goal/size-check.md").split())
 
 
 def test_the_dispatcher_flows_run_cure_job_by_no_full_path():

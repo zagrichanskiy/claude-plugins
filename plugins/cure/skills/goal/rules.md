@@ -279,8 +279,8 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   the split cap (Settled "Split cap", else `split.limit`) is recorded in the ledger as an expected
   split, and the work goes on: the size check splits the branch with `cure:split`. No size,
   estimated or measured, takes the failure exit or the `needs-input` exit.
-- Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
-  it. Read it again after a compaction before the item ends.
+- Size check: before the first review round and at the size-check work item, read
+  `<plugin-root>/skills/goal/size-check.md` and follow it. Read it again after a compaction before the item ends.
 - Full: run `test-author` only for a behaviour change that has no test.
 - Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
 - Review round: one reviewer pass, the same unit for every tier. N is the review log's `limit`
