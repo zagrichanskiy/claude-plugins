@@ -77,10 +77,10 @@ def test_other_bare_identifiers_are_denied(message, identifier):
     assert "bare identifier: " + identifier in output["permissionDecisionReason"]
 
 
-def run_tool(tool_name, tool_input):
+def run_tool(tool_name, tool_input, cwd=None):
     payload = {"tool_name": tool_name, "tool_input": tool_input}
     return subprocess.run(
-        ["sh", str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, check=False
+        ["sh", str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, check=False, cwd=cwd
     )
 
 
@@ -246,3 +246,193 @@ def test_identifier_in_body_file_is_denied_and_branch_passes(tmp_path):
     output = json.loads(result.stdout)["hookSpecificOutput"]
     assert "bare identifier: RND-123" in output["permissionDecisionReason"]
     assert "RND-875" not in output["permissionDecisionReason"]
+
+
+BODY = "\nCloses PR #1\nEOF\n"
+CLEAN = "\nFix the parser\nEOF\n"
+COMMIT = "git commit -m 'Closes PR #1'"
+
+
+def assert_passes(command, cwd):
+    result = run_tool("Bash", {"command": command}, cwd)
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+def assert_denied(command, cwd):
+    result = run_tool("Bash", {"command": command}, cwd)
+
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    assert "bare identifier: PR #1" in output["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"cat > a.md <<EOF{BODY}git commit -m 'Fix the parser'",
+        f"cat > a.md <<EOF{BODY}git add a.md && git commit -m 'Update a.md'",
+        f"cat > a.md <<EOF{BODY}git add a.md && git commit -F clean",
+        f"cat > a.md <<EOF{BODY}git commit -F - <<B\nFix the parser\nB\n",
+        f"cat > a.md <<EOF{BODY}git add a.md && git commit --amend --no-edit",
+        f"cat > a.md <<EOF{BODY}cat > new <<EOF{CLEAN}git commit -F new",
+        f"cat > a.md <<EOF{BODY}cat >> a.md <<EOF{BODY}git commit -m Fix",
+        f"tee a.md > /dev/null <<EOF{BODY}gh pr create --title Fix --body Done",
+        f"git commit -F gone.md && cat >> led.md <<EOF{BODY}",
+    ],
+)
+def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
+    (tmp_path / "clean").write_text("Fix the parser\n")
+    assert_passes(command, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"git commit -F - <<EOF{BODY}",
+        f"git commit <<EOF -F -{BODY}",
+        f"gh pr create --title Fix --body-file - <<'EOF'{BODY}",
+        f'git commit -m "$(cat <<EOF{BODY})"',
+        'git commit -m "$(cat <<EOF\nCloses PR #1\nEOF)"',
+        f"cat > new <<EOF{BODY}git commit -F new",
+        f"cat <<EOF > new{BODY}git commit -F new",
+        f"cat >> new <<EOF{BODY}git commit -F new",
+        f"tee new <<EOF{BODY}git commit --file=new",
+        f"cat <<EOF | tee -a new{BODY}git commit -F new",
+        "cat > new <<-EOF\n\tCloses PR #1\n\tEOF\ngit commit -F new",
+        f"cat > new <<EOF{BODY}gh pr create --title Fix --body-file new",
+        f"cat > new <<EOF{BODY}gh issue comment 5 --body-file=new",
+        f"cat <<EOF | git commit -F -{BODY}",
+        f"tee a.md <<EOF | git commit -F -{BODY}",
+        f"cat <<EOF | sed s/a/b/ > new{BODY}git commit -F new",
+        f"{{ cat <<EOF{BODY}}} > new; git commit -F new",
+        f"cd D && cat > new <<EOF{BODY}cd .. && git commit -F D/new",
+    ],
+)
+def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
+    assert_denied(command, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        "mv new msg; git commit -F msg",
+        "cp new msg; git commit -F msg",
+        "cat new > msg; git commit -F msg",
+        "cat new | git commit -F -",
+        "envsubst < new > msg; git commit -F msg",
+        "python3 new > msg; git commit -F msg",
+        "git add new > msg; git commit -F msg",
+        f"cat > msg <<EOF{CLEAN}mv new msg; git commit -F msg",
+        f"cat > msg <<EOF{CLEAN}cat new >> msg; git commit -F msg",
+        "bash <<S\nmv new msg\nS\ngit commit -F msg",
+        "git commit -Fnew",
+        "git commit -aF new",
+        "git commit --fil=new",
+        "git commit -t new",
+        'git commit -m "`cat new`"',
+        "xargs -a new git commit -m",
+        'F=new; git commit -F "$F"',
+        'A=(-F new); git commit "${A[@]}"',
+        'gh pr create --title Fix --body "$(cat new)"',
+        "url=$(gh pr create --title Fix --body-file new)",
+    ],
+)
+def test_a_heredoc_file_that_the_command_uses_again_is_denied(use, tmp_path):
+    assert_denied(f"cat > new <<EOF{BODY}{use}", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "opening, end",
+    [("<<\\EOF", "EOF"), ("<<'END-MSG'", "END-MSG"), ("<<EOF", "EOF  "), ("<<EOF", "  EOF\nCloses PR #1\nEOF")],
+)
+def test_a_heredoc_of_any_delimiter_form_is_denied(opening, end, tmp_path):
+    body = "Fix the parser" if "\n" in end else "Closes PR #1"
+    assert_denied(f"git commit -F - {opening}\n{body}\n{end}\n", tmp_path)
+
+
+def test_of_two_heredocs_only_the_message_is_checked(tmp_path):
+    command = "cat > a.md <<A && git commit -F - <<B\n{}\nA\n{}\nB\n"
+
+    assert_passes(command.format("Closes PR #1", "Fix the parser"), tmp_path)
+    assert_denied(command.format("Fix the parser", "Closes PR #1"), tmp_path)
+
+
+@pytest.mark.parametrize("target", ["cat > a.md", "python3 -"])
+def test_a_heredoc_that_only_mentions_a_publishing_command_passes(target, tmp_path):
+    assert_passes(f"{target} <<EOF\ngh pr create closes PR #1\nEOF\n", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"bash <<S\n{COMMIT}\nS\n",
+        f"/bin/bash <<S\n{COMMIT}\nS\n",
+        f"ssh h bash <<S\n{COMMIT}\nS\n",
+        f"source /dev/stdin <<S\n{COMMIT}\nS\n",
+        f". /dev/stdin <<S\n{COMMIT}\nS\n",
+        f'eval "$(cat <<S\n{COMMIT}\nS\n)"',
+        f'python3 - <<S\nimport os\nos.system("{COMMIT}")\nS\n',
+        f"cat > w.sh <<S\n{COMMIT}\nS\nbash w.sh",
+        f"cat > w.sh <<S\n{COMMIT}\nS\n./w.sh",
+        f"cat > w.sh <<S\n{COMMIT}\nS\nenv K=1 ./w.sh",
+        f"cat > w.py <<S\n{COMMIT}\nS\npython3 w.py",
+        f"cat > w.sh <<S\n{COMMIT}\nS\nssh h 'bash -s' < w.sh",
+        "bash <<S\ngit commit -F msg\nS\n",
+        "cat > w.sh <<S\ngit commit -F msg\nS\nbash w.sh",
+        f"cat > new <<EOF{BODY}bash <<S\ngit commit -F new\nS\n",
+    ],
+)
+def test_a_script_heredoc_that_commits_is_denied(command, tmp_path):
+    (tmp_path / "msg").write_text("Closes PR #1\n")
+    assert_denied(command, tmp_path)
+
+
+def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
+    (tmp_path / "msg").write_text("Closes PR #1\n")
+    assert_passes(f"cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"cat >> msg <<EOF{CLEAN}git commit -F msg",
+        f"cd D && cat > msg <<EOF{CLEAN}cd .. && git commit -F msg",
+        f"git commit -F msg && cat > msg <<EOF{CLEAN}",
+        f"test -s msg || cat > msg <<EOF{CLEAN}git commit -F msg",
+    ],
+)
+def test_a_message_file_on_disk_is_checked_when_the_overwrite_may_not_reach_it(command, tmp_path):
+    (tmp_path / "msg").write_text("Closes PR #1\n")
+    assert_denied(command, tmp_path)
+
+
+def test_a_command_with_an_open_quote_is_checked_whole(tmp_path):
+    assert_denied("git commit -m 'Closes PR #1", tmp_path)
+
+
+@pytest.mark.parametrize("url", ["https://e.x/1", "https://e.x/a_(b)"])
+@pytest.mark.parametrize("gap", [" ", "\n"])
+def test_a_linked_identifier_followed_by_its_name_passes(url, gap, tmp_path):
+    text = f"Closes [PR #1]({url}){gap}(parser)"
+
+    assert_passes(f"git commit -m '{text}'", tmp_path)
+    assert run_tool("mcp__notes__create_page", {"content": text}).stdout == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["[PR #1](https://e.x/1)", "[PR #1](https://e.x/1)\n\n(parser)", "[PR #1 fix](https://e.x/1) (parser)"],
+)
+def test_a_linked_identifier_without_its_name_is_denied(text, tmp_path):
+    assert_denied(f"git commit -m 'Closes {text}'", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "options",
+    ["-am 'Closes PR #1'", "-qm 'Closes PR #1'", "-am'Closes PR #1'", "-Fmsg", "-aF msg", "-F=msg", "\\\n-F msg"],
+)
+def test_a_combined_or_glued_option_is_checked(options, tmp_path):
+    (tmp_path / "msg").write_text("Closes PR #1\n")
+    assert_denied(f"git commit {options}", tmp_path)

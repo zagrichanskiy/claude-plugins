@@ -12,37 +12,73 @@ tool=$(printf '%s' "$payload" | jq -r '.tool_name // ""')
 case "$tool" in
   Bash)
     command=$(printf '%s' "$payload" | jq -r '.tool_input.command // ""')
-    printf '%s' "$command" | grep -Eq 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit|gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment)' \
-      || exit 0
-    printf '%s' "$command" | grep -Eq 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit' && commit=1
-    text=$(COMMAND=$command perl -MText::ParseWords -e '
-      my $command = $ENV{COMMAND};
-      my @text;
-      while ($command =~ /<<-?[ \t]*([\x27"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2[ \t]*(?:\n|$)/gs) {
-        push @text, $3;
+    git_commit='git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit'
+    publish="$git_commit|gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment)"
+    printf '%s' "$command" | grep -Eq "$publish" || exit 0
+    printf '%s' "$command" | grep -Eq "$git_commit" && commit=1
+    text=$(COMMAND=$command PUBLISH=$publish perl -MText::ParseWords -e '
+      my ($rest, $publish) = @ENV{qw(COMMAND PUBLISH)};
+      my ($shown, @body, @target, @append, @script, @checked, @text) = ("");
+      while ($rest =~ s/\A([^\n]*\n)//) {
+        my $line = $1;
+        $line =~ s{(?<!<)<<(-?)[ \t]*(?:\x27([^\x27\n]+)\x27|"([^"\n]+)"|\\?([\w.-]+))}{
+          my ($operator, $tabs, $end) = ($&, $1 ? "\t*" : "", $2 // $3 // $4);
+          if ($rest =~ s/\A((?:[^\n]*\n)*?)$tabs\Q$end\E(?:\n|(?=\))|\z)//
+            || $rest =~ s/\A((?:[^\n]*\n)*?)[ \t]*\Q$end\E[ \t]*(?:\n|(?=\))|\z)//) { push @body, $1; "\x01$#body\x01" }
+          else { $operator }
+        }ge;
+        $shown .= $line;
       }
-      my @words = shellwords($command);
-      unless (@words) { print $command; exit }
-      my %message = map { $_ => 1 } qw(-m --message -t --title -b --body);
-      my %file = map { $_ => 1 } qw(-F --file --body-file);
-      for my $i (0 .. $#words) {
-        my $word = $words[$i];
-        if ($message{$word} && $i < $#words) { push @text, $words[$i + 1] }
-        elsif ($word =~ /^--(?:message|title|body)=(.*)/s) { push @text, $1 }
-        elsif ($word =~ /^-m(.+)/s) { push @text, $1 }
-        elsif ($file{$word} && $i < $#words) { push @text, "\0" . $words[$i + 1] }
-        elsif ($word =~ /^--(?:file|body-file)=(.+)/s) { push @text, "\0" . $1 }
+      $shown .= $rest;
+      $shown =~ s/\\\n/ /g;
+      my $used = $shown;
+      1 while $used =~ s/(?<head>(?:$publish)[^;&|<>\n]*?\s(?:-[mb]|--message|--title|--body)(?:=|\s*))(?:\x27[^\x27\$`\x01]*\x27|"(?:[^"\\\$`\x01]|\\.)*")/$+{head}_/s;
+      my $path = qr/["\x27]?([^\s"\x27|<>()\$`*?\[{~]+)["\x27]?/;
+      my @part = grep { !/^\s*git(?:\s+-C\s+\S+)?\s+add\s[^|<>&(`]*$/ } split /;|&&|\|\||\n/, $used;
+      my %write;
+      for my $n (0 .. $#part) {
+        my @mark = $part[$n] =~ /\x01(\d+)\x01/g or next;
+        (my $plain = $part[$n]) =~ s/\x01\d+\x01/ /g;
+        if (@mark == 1 && ($plain =~ /^\s*cat\s*>(>?)\s*$path\s*$/
+          || $plain =~ /^\s*(?:cat\s*\|\s*)?tee(\s+-a)?\s+$path\s*(?:>\s*\/dev\/null\s*)?$/)) {
+          ($append[$mark[0]], $target[$mark[0]], $write{$n}) = ($1, $2, $2);
+        }
+        elsif ($plain =~ m{(?:^|[\s(|/"\x27])(?:(?:ba|da|z)?sh|ssh|eval|source|\.)(?:\s|$)}) { @script[@mark] = (1) x @mark }
       }
-      for (@text) {
-        next unless s/^\0//;
-        my $name = $_;
-        $_ = "";
-        next if $name eq "-" || !-f $name;
-        open my $fh, "<", $name or next;
+      for my $i (0 .. $#body) {
+        if (!defined $target[$i]) {
+          $checked[$i] = 1;
+          $script[$i] ||= $body[$i] =~ /subprocess|system|popen|exec|spawn/i;
+          next;
+        }
+        my ($name) = $target[$i] =~ m{([^/]*)$};
+        my $others = join "\n", @part[grep { ($write{$_} // "") ne $target[$i] } 0 .. $#part], @body[grep { $_ != $i } 0 .. $#body];
+        $checked[$i] = index($others, $name) >= 0;
+        $script[$i] = $others =~ m{(?:^|[\s(|/"\x27])(?:(?:ba|da|z)?sh|ssh|source|\.|python[\d.]*|node|perl|ruby)\s(?:[^\n]*[\s/"\x27])?\Q$name\E(?!\w)}m
+          || $others =~ m{(?:^|[(|])\s*(?:(?:env|nohup|sudo|exec|time|timeout\s+\S+|then|do|else|!|\w+=\S*)\s+)*["\x27]?(?:[^\s"\x27]*/)?\Q$name\E(?=["\x27\s)]|$)}m;
+      }
+      my @run = @body[grep { $script[$_] } 0 .. $#body];
+      exit unless join("\n", $shown, @run) =~ /$publish/;
+      my @words = shellwords($shown);
+      unless (@words) { print $ENV{COMMAND}; exit }
+      my $start = $shown =~ /$publish/ ? $-[0] : 0;
+      my $moves = join("\n", $shown, @run) =~ /(?:^|[\s;&|(])(?:cd|pushd|popd)\b/;
+      my $file = sub {
+        my $name = shift;
+        return if !-f $name || !$moves && grep {
+          ($target[$_] // "") eq $name && !$append[$_] && index($shown, "\x01$_\x01") < $start && $shown !~ /\|\|[^\n;&|]*\x01$_\x01/
+        } 0 .. $#body;
+        open my $fh, "<", $name or return;
         local $/;
-        $_ = <$fh>;
+        push @text, <$fh>;
+      };
+      push @words, "", map { split " ", s/["\x27(),;]/ /gr } @run;
+      for my $n (0 .. $#words) {
+        my $next = $words[$n + 1] // "";
+        if ($words[$n] =~ /^(?:-[a-zA-EG-Z]*?m|-[tb]|--(?:message|title|body)(?:=|$))(.*)/s) { push @text, length $1 ? $1 : $next }
+        elsif ($words[$n] =~ /^(?:-[a-zA-Z]*?F=?|--(?:file|body-file)(?:=|$))(.*)/s) { $file->(length $1 ? $1 : $next) }
       }
-      print join "\n", @text;
+      print join "\n", @text, @body[grep { $checked[$_] } 0 .. $#body];
     ')
     ;;
   mcp__*)
@@ -69,6 +105,7 @@ esac
 findings=$(printf '%s' "$text" | COMMIT=$commit perl -0777 -ne '
   s/```.*?```//gs;
   s/`[^`\n]*`//g;
+  s{\[([^\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))*\)(?=[ \t]*\n?[ \t]*\()}{$1}g;
   s{https?://\S+}{}g;
   # In a commit message, a work-item number, step number or step range is a reference.
   if ($ENV{COMMIT}) {
