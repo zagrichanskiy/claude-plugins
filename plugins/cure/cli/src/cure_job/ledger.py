@@ -30,10 +30,10 @@ class Usage(NamedTuple):
     turns: int | None
 
 
-def read_usage(paths: Iterable[Path]) -> Usage:
+def read_usage(paths: Iterable[Path], *, include_sidechain: bool = False) -> Usage:
     """The tokens by type of the assistant messages in ``paths``. A message streamed over several lines shares one
-    ``message.id`` and counts once, with its last usage. A sidechain line, and a file or line that does not
-    read, is skipped."""
+    ``message.id`` and counts once, with its last usage. A sidechain line is skipped unless
+    ``include_sidechain``. A file or line that does not read is skipped."""
     usages: dict[object, dict] = {}
     for path in paths:
         try:
@@ -46,8 +46,9 @@ def read_usage(paths: Iterable[Path]) -> Usage:
                 entry = json.loads(text)
             except ValueError:
                 continue
-            assistant = isinstance(entry, dict) and entry.get("type") == "assistant" and not entry.get("isSidechain")
-            message = entry.get("message") if assistant else None
+            assistant = isinstance(entry, dict) and entry.get("type") == "assistant"
+            counted = assistant and (include_sidechain or not entry.get("isSidechain"))
+            message = entry.get("message") if counted else None
             usage = message.get("usage") if isinstance(message, dict) else None
             if isinstance(usage, dict):
                 key = message.get("id")

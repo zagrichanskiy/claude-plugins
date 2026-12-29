@@ -27,10 +27,11 @@ def fake_git():
     """These tests run real git."""
 
 
-def line(msg_id, input=0, output=0, creation=0, read=0, kind="assistant", **extra):
+def line(msg_id, input=0, output=0, creation=0, read=0, kind="assistant", sidechain=False, **extra):
     usage = {"input_tokens": input, "output_tokens": output, "cache_creation_input_tokens": creation,
              "cache_read_input_tokens": read, **extra}
-    return json.dumps({"type": kind, "message": {"id": msg_id, "usage": usage}})
+    flag = {"isSidechain": True} if sidechain else {}
+    return json.dumps({"type": kind, **flag, "message": {"id": msg_id, "usage": usage}})
 
 
 def write(path: Path, *lines: str) -> Path:
@@ -66,6 +67,11 @@ def test_reader_gives_none_everywhere_without_a_transcript(tmp_path):
 def test_reader_skips_a_sidechain_line(tmp_path):
     side = json.dumps({"type": "assistant", "isSidechain": True, "message": {"id": "s", "usage": {"input_tokens": 9}}})
     assert ledger.read_usage([write(tmp_path / "s.jsonl", side, line("a", 1))]) == Usage(1, 0, 0, 0, 1)
+
+
+def test_reader_counts_sidechain_lines_when_the_caller_includes_them(tmp_path):
+    path = write(tmp_path / "s.jsonl", line("s", 9, 8, 7, 6, sidechain=True), line("a", 1))
+    assert ledger.read_usage([path], include_sidechain=True) == Usage(10, 8, 7, 6, 2)
 
 
 def test_reader_skips_a_line_that_is_not_json(tmp_path):
@@ -162,6 +168,21 @@ def test_finish_appends_one_job_record_with_tokens_lines_tier_and_estimate(world
     assert record["orchestrator_tokens"] == dict(zip(KEYS, (2, 4, 6, 8)))
     assert record["subagent_tokens"] == dict(zip(KEYS, (5, 6, 7, 8)))
     assert "rounds" not in record
+
+
+def test_finish_records_the_tokens_of_sidechain_subagent_lines_and_skips_them_in_the_main_transcript(world):
+    jobs, store, _, projects, _ = world
+    job_id = launched(world)
+    uuid = jobs.claude.sessions()[store.load(job_id).session].uuid
+    write(projects / "-any" / f"{uuid}.jsonl", line("a", 1, 2, 3, 4), line("m", 90, 90, 90, 90, sidechain=True))
+    no_cache = json.dumps({"type": "assistant", "isSidechain": True,
+                           "message": {"id": "s", "usage": {"input_tokens": 5, "output_tokens": 6}}})
+    write(projects / "-any" / uuid / "subagents" / "agent-1.jsonl", no_cache)
+    write(projects / "-any" / uuid / "subagents" / "agent-2.jsonl", no_cache.replace('"s"', '"t"'))
+    jobs.finish(job_id, Report(ResultStatus.DONE))
+    [record] = records(store, job_id)
+    assert record["turns"] == 1 and record["orchestrator_tokens"] == dict(zip(KEYS, (1, 2, 3, 4)))
+    assert record["subagent_tokens"] == dict(zip(KEYS, (10, 12, None, None)))
 
 
 def test_finish_records_the_slug_of_a_ticket_job_id(world):
