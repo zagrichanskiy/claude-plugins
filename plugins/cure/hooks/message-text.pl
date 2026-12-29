@@ -3,6 +3,10 @@ use warnings;
 use Text::ParseWords;
 
 my $MARK = qr/\x01(\d+)\x01/;
+my $COMMENT_START = qr/(?<![^\s;&|()])#/;
+my $QUOTED = qr/'[^']*'|\$'(?:[^'\\]++|\\.)*+'|"(?:[^"\\]++|\\.)*+"/s;
+my $ESCAPED = qr/\\.#*/;
+my $UPSTREAM = qr/\A(?:(?:$QUOTED|$ESCAPED|[^\x01"'\\|\$]++|\$)*+\|)+/;
 my $INTERPRETER = qr/(?:a|ba|c|da|fi|k|tc|z|s)?sh|su|sudo\s(?:[^|]*\s)?-(?:i|s|-login|-shell)|eval|source|\./;
 my $MESSAGE_OPTION = qr/-[a-zA-EG-Z]*?m|-b|--(?:message|title|body)(?![\w-])/;
 my $FILE_OPTION = qr/-[a-zA-Z]*?F|--(?:file|body-file)(?![\w-])/;
@@ -18,7 +22,7 @@ sub extract_heredocs {
   $rest =~ tr/\x01\x02//d;
   while ($rest =~ s/\A([^\n]*\n)//) {
     my $line = $1;
-    my $comment = $line =~ s/\A((?:[^"'\\]*?[\s;&|()])??)(#.*)\z/$1/s ? $2 : "";
+    my $comment = $line =~ s/\A([^"'\\]*?)($COMMENT_START.*)\z/$1/s ? $2 : "";
     $line =~ s{(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))}{
       my ($operator, $tabs, $end, $bare) = ($&, $1 ? "\t*" : "", $2 // $3 // $4, defined $4);
       if ($rest =~ s/\A((?:[^\n]*\n)*?)$tabs\Q$end\E(?:\n|(?=\))|\z)//
@@ -32,6 +36,7 @@ sub extract_heredocs {
     $shown .= $line . $comment;
   }
   $shown .= $rest;
+  $shown =~ s{(?|($QUOTED|$ESCAPED)|(?:(?<=[^\s;&|()])|(?<=[^\\]\\.))(?:\\\n)+(#+)|($COMMENT_START(?:[^\n]*[^\\&|\s])?)[\\&|\t ]*)}{$1}g;
   $shown =~ s/\\\n/ /g;
   return ($shown, \@heredocs);
 }
@@ -42,7 +47,8 @@ sub command_parts {
     $heredocs->[$+{mark}]{message} = 1 if defined $+{mark};
     "$+{head}_";
   }se;
-  $used =~ s/(&&|\|)[ \t]*\n/$1 /g;
+  $used =~ s/(&&|\|\|)((?:[ \t]*(?:$COMMENT_START[^\n]*)?\n)+)/$2$1 /g;
+  $used =~ s/\|[ \t]*\n/| /g;
   my @pieces = split /(;|&&|\|\||\n)/, $used;
   my ($separator, $quote, $commented, $opened, $published, @parts) = ("", "");
   while (@pieces) {
@@ -54,12 +60,12 @@ sub command_parts {
       certain => !$opened && !$published && $separator !~ /&&|\|\|/,
     } if $text !~ $INSPECTS;
     $commented &&= $separator ne "\n";
-    while (!$commented && $text =~ /(\\*+)(["'])|\\++|(?<!\S)(#)/g) {
-      $commented = defined $3 && $quote eq "";
-      next if !defined $2 || $quote ne "'" && length($1) % 2;
-      $quote = $quote eq $2 ? "" : $quote || $2;
+    $opened ||= $text =~ $OPENS || "$quote$text" =~ s/$UPSTREAM//r =~ $OPENS;
+    while (!$commented && $text =~ /\\[^']#*|(?<escape>\\?)(?<opening>\$?(?<quote>["']))|(?<comment>$COMMENT_START)/g) {
+      $commented = $+{comment} && $quote eq "";
+      next if !$+{quote} || $+{escape} && $quote ne "'";
+      $quote = $quote =~ /$+{quote}$/ ? "" : $quote || $+{opening};
     }
-    $opened ||= $text =~ $OPENS;
     $published ||= $text =~ /$publish/;
     $separator = $next // "";
   }
@@ -74,8 +80,9 @@ sub assign_targets {
     my @fed = map { $heredocs->[$_] } $part->{text} =~ /$MARK/g or next;
     my $grouped = ($last_close // -1) > $n;
     (my $plain = $part->{text}) =~ s/$MARK/ /g;
-    if (@fed == 1 && !$part->{quoted} && ($plain =~ /^\s*cat\s*>(>?)\s*$PATH\s*()$/
-      || $plain =~ /^\s*(?:cat\s*\|\s*)?tee(\s+-a)?\s+$PATH\s*((?:>\s*\/dev\/null\s*)?)$/)) {
+    (my $writer = $part->{text}) =~ s/$UPSTREAM|$MARK/ /g;
+    if (@fed == 1 && !$part->{quoted} && ($writer =~ /^\s*cat\s*>(>?)\s*$PATH\s*()$/
+      || $writer =~ /^\s*(?:cat\s*\|\s*)?tee(\s+-a)?\s+$PATH\s*((?:>\s*\/dev\/null\s*)?)$/)) {
       my ($append, $target, $silenced) = ($1, $2, $3);
       $part->{target} = $fed[0]{target} = $target;
       $fed[0]{overwrites} = !$append && $part->{certain}

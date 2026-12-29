@@ -271,24 +271,22 @@ def assert_denied(command, cwd, hook=HOOK):
 @pytest.mark.parametrize(
     "command",
     [
-        f"cat > a.md <<EOF{BODY}git commit -m 'Fix the parser'",
-        f"cat > a.md <<EOF{BODY}git add a.md && git commit -m 'Update a.md'",
-        f"cat > a.md <<EOF{BODY}git add a.md && git commit -F clean",
+        *(f"cat > a.md <<EOF{BODY}{use}" for use in (
+            "git commit -m 'Fix the parser'", "git add a.md && git commit -m 'Update a.md'",
+            "git add a.md && git commit -F clean", "git add a.md && git commit --amend --no-edit",
+            "ls *.txt; git commit -m Fix", "git add a.md && git commit -am 'Update a.md'",
+            'V=2; git commit -m "Update a.md to $V"')),
+        *(f"{lead}\ncat > a.md <<EOF{BODY}git commit -m Fix" for lead in (
+            "# note &&", "# note |", "# note ||", "# note \\", "true |")),
         f"cat > a.md <<EOF{BODY}git commit -F - <<B\nFix the parser\nB\n",
-        f"cat > a.md <<EOF{BODY}git add a.md && git commit --amend --no-edit",
         f"cat > a.md <<EOF{BODY}cat > new <<EOF{CLEAN}git commit -F new",
         f"cat > a.md <<EOF{BODY}cat >> a.md <<EOF{BODY}git commit -m Fix",
         f"tee a.md > /dev/null <<EOF{BODY}gh pr create --title Fix --body Done",
         f"git commit -F gone.md && cat >> led.md <<EOF{BODY}",
-        f"cat > a.md <<EOF{BODY}ls *.txt; git commit -m Fix",
         f'cat > a.md <<EOF{BODY}git add a.md && git commit -m "$(cat <<\'B\'\nUpdate a.md\nB\n)"',
         f"cat > a.md <<EOF{BODY}git add a.md && git commit -F - <<B\nUpdate a.md\nB\n",
         f"cat > a.md <<EOF{BODY}cat <<B | git commit -F -\nUpdate a.md\nB\n",
-        f"cat > a.md <<EOF{BODY}git add a.md && git commit -am 'Update a.md'",
-        f'cat > a.md <<EOF{BODY}V=2; git commit -m "Update a.md to $V"',
-        f"cat > ~/.notes/a.md <<EOF{BODY}git commit -m Fix",
-        f"cat > $HOME/a.md <<EOF{BODY}git commit -m Fix",
-        f'cat > "$D/a.md" <<EOF{BODY}git commit -m Fix',
+        *(f"cat > {path} <<EOF{BODY}git commit -m Fix" for path in ("~/.notes/a.md", "$HOME/a.md", '"$D/a.md"')),
         f'tee -a "${{D}}"/a.md >/dev/null <<EOF{BODY}git commit -m Fix',
         f"cat > a.md <<EOF{BODY}for i in 1 2; do gh issue create --title T$i --body-file $i; done",
     ],
@@ -306,17 +304,15 @@ def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
         f"gh pr create --title Fix --body-file - <<'EOF'{BODY}",
         f'git commit -m "$(cat <<EOF{BODY})"',
         'git commit -m "$(cat <<EOF\nCloses PR #1\nEOF)"',
-        f"cat > new <<EOF{BODY}git commit -F new",
-        f"cat <<EOF > new{BODY}git commit -F new",
-        f"cat >> new <<EOF{BODY}git commit -F new",
+        *(f"{write}{BODY}git commit -F new" for write in (
+            "cat > new <<EOF", "cat <<EOF > new", "cat >> new <<EOF", "cat <<EOF | tee -a new",
+            "cat <<EOF | sed s/a/b/ > new")),
         f"tee new <<EOF{BODY}git commit --file=new",
-        f"cat <<EOF | tee -a new{BODY}git commit -F new",
         "cat > new <<-EOF\n\tCloses PR #1\n\tEOF\ngit commit -F new",
         f"cat > new <<EOF{BODY}gh pr create --title Fix --body-file new",
         f"cat > new <<EOF{BODY}gh issue comment 5 --body-file=new",
         f"cat <<EOF | git commit -F -{BODY}",
         f"tee a.md <<EOF | git commit -F -{BODY}",
-        f"cat <<EOF | sed s/a/b/ > new{BODY}git commit -F new",
         f"{{ cat <<EOF{BODY}}} > new; git commit -F new",
         f"cd D && cat > new <<EOF{BODY}cd .. && git commit -F D/new",
         f"cat > .git/MERGE_MSG <<EOF{BODY}git commit --no-edit",
@@ -334,6 +330,10 @@ def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
         f'gh pr create --title Fix --body "Run\ntee a.md <<EOF{BODY}done"',
         f"gh pr create --body Done --title='\ncat > a.md <<EOF{BODY}'",
         f'M="\ncat > a.md <<EOF{BODY}"; git commit -m "$M"',
+        *(f"echo {word}; M='\ncat > a.md <<EOF{BODY}'; git commit -m \"$M\"" for word in (
+            "'\n# note &&\n'", "$'it\\'s'", "\\$'a'", "\"5\\$\" '\"'")),
+        f"(# don't\nM='\ncat > a.md <<EOF{BODY}'; git commit -m \"$M\" # won't",
+        *(f'M=a{gap}#b"\ncat > a.md <<EOF{BODY}"; git commit -m "$M"' for gap in ("\\ ", "\\\\\\ ", "\\\n")),
         f"# cat > a.md <<EOF\n{COMMIT}\nEOF",
         f"true # cat > a.md <<EOF\n{COMMIT}\nEOF",
     ],
@@ -342,16 +342,21 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
     assert_denied(command, tmp_path)
 
 
+@pytest.mark.parametrize("ending", ["", " &&", " |", " ||", " \\"])
+@pytest.mark.parametrize(
+    "line", ["# a", "true # a", "true;# a", "# cat <<X", "echo 'a # b' # a", "true \\\n# a"]
+)
+def test_a_comment_does_not_join_the_line_after_it(line, ending, tmp_path):
+    assert_denied(f"{line}{ending}\nM='\ncat > a.md <<EOF{BODY}'\ngit commit -m \"$M\"", tmp_path)
+
+
 @pytest.mark.parametrize(
     "use",
     [
-        "mv new msg; git commit -F msg",
-        "cp new msg; git commit -F msg",
-        "cat new > msg; git commit -F msg",
+        *(f"{copy}; git commit -F msg" for copy in (
+            "mv new msg", "cp new msg", "cat new > msg", "envsubst < new > msg", "python3 new > msg",
+            "git add new > msg", "mv n* msg", "git add n* > msg", "wc new > msg")),
         "cat new | git commit -F -",
-        "envsubst < new > msg; git commit -F msg",
-        "python3 new > msg; git commit -F msg",
-        "git add new > msg; git commit -F msg",
         f"cat > msg <<EOF{CLEAN}mv new msg; git commit -F msg",
         f"cat > msg <<EOF{CLEAN}cat new >> msg; git commit -F msg",
         "bash <<S\nmv new msg\nS\ngit commit -F msg",
@@ -364,18 +369,10 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
         'gh pr create --title Fix --body "$(cat new)"',
         "url=$(gh pr create --title Fix --body-file new)",
         'git commit -F "$(ls ne*)"',
-        "git commit -F *w",
-        "git commit -F./n?w",
-        "git commit -F*w",
-        "git commit -F [n]ew",
-        "git commit -F n{ew,}",
-        "git commit -F n{a..f}w",
+        *(f"git commit -F{name}" for name in (" *w", "./n?w", "*w", " [n]ew", " n{ew,}", " n{a..f}w")),
         'P=n; git commit -F $P*',
         "cat ne* | git commit -F -",
-        "mv n* msg; git commit -F msg",
-        "git add n* > msg; git commit -F msg",
         "ls new | xargs cat | git commit -F -",
-        "wc new > msg; git commit -F msg",
         'git commit -m "$(cat new)"',
         "git commit -m ok; git commit --amend -F new",
         "for i in w; do git commit -F ne$i; done",
@@ -438,31 +435,23 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(target, tmp_pa
 @pytest.mark.parametrize(
     "command",
     [
-        f"bash <<S\n{COMMIT}\nS\n",
-        f"/bin/bash <<S\n{COMMIT}\nS\n",
-        f"ssh h bash <<S\n{COMMIT}\nS\n",
-        f"source /dev/stdin <<S\n{COMMIT}\nS\n",
-        f". /dev/stdin <<S\n{COMMIT}\nS\n",
+        *(f"{shell} <<S\n{COMMIT}\nS\n" for shell in (
+            "bash", "/bin/bash", "ssh h bash", "source /dev/stdin", ". /dev/stdin")),
         f'eval "$(cat <<S\n{COMMIT}\nS\n)"',
         f'python3 - <<S\nimport os\nos.system("{COMMIT}")\nS\n',
-        f"cat > w.sh <<S\n{COMMIT}\nS\nbash w.sh",
-        f"cat > w.sh <<S\n{COMMIT}\nS\n./w.sh",
-        f"cat > w.sh <<S\n{COMMIT}\nS\nenv K=1 ./w.sh",
         f"cat > w.py <<S\n{COMMIT}\nS\npython3 w.py",
-        f"cat > w.sh <<S\n{COMMIT}\nS\nssh h 'bash -s' < w.sh",
-        f"cat > w.sh <<S\n{COMMIT}\nS\n. ./w.sh",
-        f"cat > w.sh <<S\n{COMMIT}\nS\nchmod +x w.sh; ./w.sh",
-        f"cat > w.sh <<S\n{COMMIT}\nS\n./w*",
-        f"cat > w.sh <<S\n{COMMIT}\nS\necho w.sh | xargs bash",
-        f"cat > w.sh <<S\n{COMMIT}\nS\nfind . -name 'w*' -exec sh {{}} ';'",
         *(f"cat > w.sh <<S\n{COMMIT}\nS\n{run}" for run in (
             "if ./w.sh; then echo ok; fi", "{ ./w.sh; }", "nice ./w.sh", "sudo -u me ./w.sh", "env -u X ./w.sh",
-            "timeout -k 5 60 ./w.sh", "uv run w.sh", "fish w.sh")),
+            "timeout -k 5 60 ./w.sh", "uv run w.sh", "fish w.sh", "bash w.sh", "./w.sh", "env K=1 ./w.sh", ". ./w.sh",
+            "ssh h 'bash -s' < w.sh", "chmod +x w.sh; ./w.sh", "./w*", "echo w.sh | xargs bash",
+            "find . -name 'w*' -exec sh {} ';'")),
         *(f"{shell} <<S\n{COMMIT}\nS\nbash w.sh" for shell in (
-            "fish", "ash", "su me", "sudo -i", "sudo -u me -s", "# don't; stop\ncat > w.sh", "cd . # it's\ncat > w.sh")),
+            "fish", "ash", "su me", "sudo -i", "sudo -u me -s", "# don't; stop\ncat > w.sh", "cd . # it's\ncat > w.sh",
+            *(f"# note {end}\ncat > w.sh" for end in ("&&", "|", "||", "\\")), "true |\ncat > w.sh",
+            'echo \\" |\ncat > w.sh')),
         f"cat <<S |\n{COMMIT}\nS\nbash",
         f"{{\ncat <<S\n{COMMIT}\nS\n}} | sh",
-        "bash <<S\ngit commit -F msg\nS\n",
+        *(f"{shell}\ngit commit -F msg\nS\n" for shell in ("bash <<S", "bash <(true | cat <<S)")),
         "cat > w.sh <<S\ngit commit -F msg\nS\nbash w.sh",
         f"cat > new <<EOF{BODY}bash <<S\ngit commit -F new\nS\n",
     ],
@@ -474,8 +463,8 @@ def test_a_script_heredoc_that_commits_is_denied(command, tmp_path):
 
 def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
     (tmp_path / "msg").write_text("Closes PR #1\n")
-    assert_passes(f"cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
-    assert_passes(f"test -d x && echo ok; cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
+    for lead in ("", "test -d x && echo ok; ", "# note &&\n"):
+        assert_passes(f"{lead}cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -485,11 +474,14 @@ def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
         f"cd D && cat > msg <<EOF{CLEAN}cd .. && git commit -F msg",
         f"git commit -F msg && cat > msg <<EOF{CLEAN}",
         f"test -s msg || cat > msg <<EOF{CLEAN}git commit -F msg",
-        f"test ! -s msg && cat > msg <<EOF{CLEAN}git commit -F msg",
-        f"test ! -s msg &&\ncat > msg <<EOF{CLEAN}git commit -F msg",
+        *(f"test ! -s msg {join}cat > msg <<EOF{CLEAN}git commit -F msg" for join in (
+            "&& ", "&&\n", "&& # n\n", "&&\n# n\n", "&&\n\n", "&& # n &&\n", "|| # n\n", "||\n\n")),
+        f"test '# b' &&\ncat > msg <<EOF{CLEAN}git commit -F msg",
         f"if test ! -s msg; then\ncat > msg <<EOF{CLEAN}fi\ngit commit -F msg",
-        f"for i in $L; do\ncat > msg <<EOF{CLEAN}done\ngit commit -F msg",
-        f"while read l; do\ncat > msg <<EOF{CLEAN}done\ngit commit -F msg",
+        *(f"{opening}\ncat > msg <<EOF{CLEAN}{end}\ngit commit -F msg" for end, openings in (
+            ("done", ("for i in $L; do", "while read l; do", "ls | while read l; do", "for f in $(ls | head); do",
+                      "while ls | grep x; do", 'echo "a\n" | while read l; do')),
+            ("fi", ("if ls | grep x; then",)), ("}", ("{ ls | wc;",))) for opening in openings),
         *(f"cat > msg <<EOF{CLEAN}{change}; git commit -F msg"
           for change in ("git checkout msg", "mv disk msg", "cat disk >> msg")),
     ],
@@ -544,7 +536,8 @@ def test_a_linked_identifier_without_its_name_is_denied(text, tmp_path):
 
 @pytest.mark.parametrize(
     "options",
-    ["-am 'Closes PR #1'", "-qm 'Closes PR #1'", "-am'Closes PR #1'", "-Fmsg", "-aF msg", "-F=msg", "\\\n-F msg"],
+    ["-am 'Closes PR #1'", "-qm 'Closes PR #1'", "-am'Closes PR #1'", "-Fmsg", "-aF msg", "-F=msg", "\\\n-F msg",
+     "-q 'a # b' \\\n-F msg"],
 )
 def test_a_combined_or_glued_option_is_checked(options, tmp_path):
     (tmp_path / "msg").write_text("Closes PR #1\n")
