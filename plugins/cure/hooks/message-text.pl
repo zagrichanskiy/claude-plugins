@@ -3,7 +3,7 @@ use warnings;
 use Text::ParseWords;
 
 my $MARK = qr/\x01(\d+)\x01/;
-my $INTERPRETER = qr/(?:ba|da|fi|k|z)?sh|ssh|eval|source|\./;
+my $INTERPRETER = qr/(?:a|ba|c|da|fi|k|tc|z|s)?sh|su|sudo\s(?:[^|]*\s)?-(?:i|s|-login|-shell)|eval|source|\./;
 my $MESSAGE_OPTION = qr/-[a-zA-EG-Z]*?m|-b|--(?:message|title|body)(?![\w-])/;
 my $FILE_OPTION = qr/-[a-zA-Z]*?F|--(?:file|body-file)(?![\w-])/;
 my $PLAIN = qr/[^\s"'|<>()\$`*?\[{~\/]/;
@@ -20,10 +20,11 @@ sub extract_heredocs {
     my $line = $1;
     my $comment = $line =~ s/\A((?:[^"'\\]*?[\s;&|()])??)(#.*)\z/$1/s ? $2 : "";
     $line =~ s{(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))}{
-      my ($operator, $tabs, $end) = ($&, $1 ? "\t*" : "", $2 // $3 // $4);
+      my ($operator, $tabs, $end, $bare) = ($&, $1 ? "\t*" : "", $2 // $3 // $4, defined $4);
       if ($rest =~ s/\A((?:[^\n]*\n)*?)$tabs\Q$end\E(?:\n|(?=\))|\z)//
         || $rest =~ s/\A((?:[^\n]*\n)*?)[ \t]*\Q$end\E[ \t]*(?:\n|(?=\))|\z)//) {
-        push @heredocs, { text => $1 };
+        my $text = $1;
+        push @heredocs, { text => $text, expands => scalar($bare && $operator !~ /\\/ && $text =~ /(?<!\\)(?:\$\(|`)/) };
         "\x01$#heredocs\x01";
       }
       else { $operator }
@@ -48,11 +49,12 @@ sub command_parts {
     my ($text, $next) = splice @pieces, 0, 2;
     push @parts, {
       text => $text,
+      runs => 1,
       quoted => $quote ne "",
       certain => !$opened && !$published && $separator !~ /&&|\|\|/,
     } if $text !~ $INSPECTS;
-    while ($text =~ /(\\*)(["'])/g) {
-      next if $quote ne "'" && length($1) % 2;
+    while ($text =~ /(\\*+)(["'])|\\++/g) {
+      next if !defined $2 || $quote ne "'" && length($1) % 2;
       $quote = $quote eq $2 ? "" : $quote || $2;
     }
     $opened ||= $text =~ $OPENS;
@@ -74,7 +76,8 @@ sub assign_targets {
       || $plain =~ /^\s*(?:cat\s*\|\s*)?tee(\s+-a)?\s+$PATH\s*((?:>\s*\/dev\/null\s*)?)$/)) {
       my ($append, $target, $silenced) = ($1, $2, $3);
       $part->{target} = $fed[0]{target} = $target;
-      $fed[0]{overwrites} = !$append && $part->{certain};
+      $fed[0]{overwrites} = !$append && $part->{certain}
+        && !grep { mentions($_, $target) && $_->{text} !~ /$publish/ } @$parts[$n + 1 .. $#$parts];
       $fed[0]{checked} = $target =~ m{^&|^/(?:dev|proc)/|(?:^|/)\.git/|MSG$}
         || $grouped && $plain =~ /\btee\b/ && !$silenced;
     }
@@ -86,37 +89,47 @@ sub assign_targets {
   }
 }
 
-sub resolve_patterns {
-  my ($text, $name) = @_;
-  $text =~ s{[^\s;&|()<>`="']*[*?\[\{\$][^\s;&|()<>`="']*}{
-    my $word = $&;
-    my $glob = $word =~ s/\\|^-\w*F//gr;
+sub patterns {
+  my ($text) = @_;
+  my @patterns;
+  for my $glob (grep { /[*?\[\{\$]/ } split /[\s;&|()<>`="']+/, $text) {
+    $glob =~ s/\\|^-\w*F//g;
     $glob =~ s/\$(?:\{[^{}]*\}|\w+)/\x02/g;
-    1 while $glob =~ s/\{[^{}]*(?:,|\.\.)[^{}]*\}/*/;
-    $glob =~ s/\[[^\]]+\]/?/g;
+    1 while $glob =~ s/\{(?=[^{}]*\})[^{}]*(?:,|\.\.)[^{}]*\}/*/g;
+    1 while $glob =~ s/\[[^\[\]]+\]/?/g;
     $glob =~ s/^.*\///;
-    my $bare = $glob =~ /^\x02*$/;
+    next if $glob =~ /^\x02*$/;
     $glob =~ tr/*\x02/*/s;
     $glob = join "", map { $_ eq "*" ? ".*" : $_ eq "?" ? "." : quotemeta } split //, $glob;
-    !$bare && $name =~ /^$glob$/ ? $name : $word;
-  }ge;
-  return $text;
+    push @patterns, qr/^$glob$/;
+  }
+  return \@patterns;
+}
+
+sub mentions {
+  my ($source, $path) = @_;
+  my ($name) = $path =~ m{([^/]*)$};
+  return 1 if index($source->{text}, $name) >= 0;
+  return $source->{runs} && grep { $name =~ $_ } @{ $source->{patterns} ||= patterns($source->{text}) };
 }
 
 sub judge_reuse {
   my ($parts, $heredocs, $publish) = @_;
-  for my $heredoc (grep { !defined $_->{target} } @$heredocs) {
-    $heredoc->{checked} = 1;
-    $heredoc->{script} ||= $heredoc->{text} =~ /subprocess|system|popen|exec|spawn/i;
+  for my $heredoc (@$heredocs) {
+    $heredoc->{checked} ||= !defined $heredoc->{target};
+    $heredoc->{script} ||= !defined $heredoc->{target} && $heredoc->{text} =~ /subprocess|system|popen|exec|spawn/i;
+    $heredoc->{runs} = $heredoc->{script} || $heredoc->{expands} || defined $heredoc->{target} && $heredoc->{checked};
   }
-  for my $heredoc (grep { defined $_->{target} } @$heredocs) {
-    my ($name) = $heredoc->{target} =~ m{([^/]*)$};
-    my @bodies = grep { $_ != $heredoc && !$_->{message} } @$heredocs;
-    my $commands = join "\n", (map { $_->{text} } grep { ($_->{target} // "") ne $heredoc->{target} } @$parts),
-      map { $_->{text} } grep { $_->{script} } @bodies;
-    $heredoc->{checked} ||= index(join("\n", resolve_patterns($commands, $name), map { $_->{text} } @bodies), $name) >= 0;
-    $heredoc->{script} = $heredoc->{checked} && $heredoc->{text} =~ /$publish/;
+  my @sources = (@$parts, grep { !$_->{message} || $_->{expands} } @$heredocs);
+  my $found = 1;
+  while ($found) {
+    $found = 0;
+    for my $heredoc (grep { !$_->{checked} } @$heredocs) {
+      next if !grep { ($_->{target} // "") ne $heredoc->{target} && mentions($_, $heredoc->{target}) } @sources;
+      $heredoc->{checked} = $heredoc->{runs} = $found = 1;
+    }
   }
+  $_->{script} ||= $_->{checked} && $_->{text} =~ /$publish/ for grep { defined $_->{target} } @$heredocs;
 }
 
 sub message_texts {

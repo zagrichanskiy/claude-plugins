@@ -77,10 +77,10 @@ def test_other_bare_identifiers_are_denied(message, identifier):
     assert "bare identifier: " + identifier in output["permissionDecisionReason"]
 
 
-def run_tool(tool_name, tool_input, cwd=None):
+def run_tool(tool_name, tool_input, cwd=None, hook=HOOK):
     payload = {"tool_name": tool_name, "tool_input": tool_input}
     return subprocess.run(
-        ["sh", str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, check=False, cwd=cwd
+        ["sh", str(hook)], input=json.dumps(payload), capture_output=True, text=True, check=False, cwd=cwd, timeout=5
     )
 
 
@@ -260,8 +260,8 @@ def assert_passes(command, cwd):
     assert result.stdout == ""
 
 
-def assert_denied(command, cwd):
-    result = run_tool("Bash", {"command": command}, cwd)
+def assert_denied(command, cwd, hook=HOOK):
+    result = run_tool("Bash", {"command": command}, cwd, hook)
 
     output = json.loads(result.stdout)["hookSpecificOutput"]
     assert output["permissionDecision"] == "deny"
@@ -382,6 +382,11 @@ def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
         "for i in w; do git commit -F ne$i; done",
         'git commit -F "$D/n${i}w"',
         "git commit -F n${i%.*}w",
+        *(form.format(use) for use in ("$(cat new)", "$(<new)", "`cat new`") for form in (
+            'gh pr create --title Fix --body "$(cat <<M\nNotes\n{}\nM\n)"', "git commit -F - <<M\n{}\nM\n",
+            "cat <<M | git commit -F -\n{}\nM\n")),
+        "cat > p.sh <<'S'\ngit commit -F ne$i\nS\nbash p.sh",
+        "cat > p.sh <<'S'\nmv n* msg\nS\nbash p.sh; git commit -F msg",
         "bash <<S\ngit commit -F ne$i\nS",
         'git commit -m "$(cat <<M | sed -f new\nFix\nM\n)"',
     ],
@@ -454,7 +459,7 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(target, tmp_pa
         *(f"cat > w.sh <<S\n{COMMIT}\nS\n{run}" for run in (
             "if ./w.sh; then echo ok; fi", "{ ./w.sh; }", "nice ./w.sh", "sudo -u me ./w.sh", "env -u X ./w.sh",
             "timeout -k 5 60 ./w.sh", "uv run w.sh", "fish w.sh")),
-        f"fish <<S\n{COMMIT}\nS\n",
+        *(f"{shell} <<S\n{COMMIT}\nS\n" for shell in ("fish", "ash", "su me", "sudo -i", "sudo -u me -s")),
         f"cat <<S |\n{COMMIT}\nS\nbash",
         f"{{\ncat <<S\n{COMMIT}\nS\n}} | sh",
         "bash <<S\ngit commit -F msg\nS\n",
@@ -470,6 +475,7 @@ def test_a_script_heredoc_that_commits_is_denied(command, tmp_path):
 def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
     (tmp_path / "msg").write_text("Closes PR #1\n")
     assert_passes(f"cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
+    assert_passes(f"test -d x && echo ok; cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -484,17 +490,13 @@ def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
         f"if test ! -s msg; then\ncat > msg <<EOF{CLEAN}fi\ngit commit -F msg",
         f"for i in $L; do\ncat > msg <<EOF{CLEAN}done\ngit commit -F msg",
         f"while read l; do\ncat > msg <<EOF{CLEAN}done\ngit commit -F msg",
-        f"cat > msg <<EOF{CLEAN}git checkout msg; git commit -F msg",
+        *(f"cat > msg <<EOF{CLEAN}{change}; git commit -F msg"
+          for change in ("git checkout msg", "mv disk msg", "cat disk >> msg")),
     ],
 )
 def test_a_message_file_on_disk_is_checked_when_the_overwrite_may_not_reach_it(command, tmp_path):
     (tmp_path / "msg").write_text("Closes PR #1\n")
     assert_denied(command, tmp_path)
-
-
-def test_an_overwrite_after_an_unrelated_condition_is_unconditional(tmp_path):
-    (tmp_path / "msg").write_text("Closes PR #1\n")
-    assert_passes(f"test -d x && echo ok; cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
 
 
 def test_a_large_command_gets_the_normal_check(tmp_path):
@@ -503,6 +505,8 @@ def test_a_large_command_gets_the_normal_check(tmp_path):
     assert_passes(f"cat > a.md <<EOF\n{filler}{BODY}git commit -m Fix", tmp_path)
     assert_denied(f"git commit -F - <<EOF\n{filler}{BODY}", tmp_path)
     assert_denied(f"git commit -m '{filler}Closes PR #1'", tmp_path)
+    for word in ("a" * 100000, "\\" * 60000):
+        assert_passes(f"echo {word} > x; cat > a.md <<EOF{BODY}git commit -m Fix", tmp_path)
 
 
 def test_a_fenced_sample_heredoc_in_a_body_passes(tmp_path):
@@ -514,11 +518,7 @@ def test_a_command_is_checked_whole_when_the_message_program_fails(program, tmp_
     hook = shutil.copy(HOOK, tmp_path)
     if program:
         (tmp_path / "message-text.pl").write_text(program)
-    payload = {"tool_name": "Bash", "tool_input": {"command": COMMIT}}
-    result = subprocess.run(["sh", hook], input=json.dumps(payload), capture_output=True, text=True, check=False)
-
-    assert result.returncode == 0
-    assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert_denied(COMMIT, tmp_path, hook)
 
 
 def test_a_command_with_an_open_quote_is_checked_whole(tmp_path):
