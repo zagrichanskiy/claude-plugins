@@ -264,8 +264,12 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   but the user's own words; the author then corrects the plan file. A direct run's brief carries the
   Decisions with their quotes, the Proposals, the Settled facts and the paths of the documents they
   cite. `designer` is consulted after it, with the recorded answer, only when the job writes source
-  code, a script or tests; a prompt, a document or a configuration value is not code. No opponent
-  agent runs. An element under the answer's "Not to build" that a session invented is dropped, in
+  code, a script or tests; a prompt, a document or a configuration value is not code. `designer`
+  writes its answer to `.notes/<slug>-design.md`. Then `architect` reads it once, in a brief that starts
+  `Task: REVIEW, design before code.` and carries that path, the first design step's answer and the
+  requirements of "Brief constraints". The author of the design corrects the file once, or records in the
+  ledger why a finding does not hold, and the implementation starts: no second pass, no exchange, no
+  approval. Without a `designer` answer there is no pass, and a mid-job consult gets none. An element under the answer's "Not to build" that a session invented is dropped, in
   the ledger and with `review-log decide`, when no stated requirement, failure case or `Threat
   model:` control loses its cover and it guards no delete or overwrite (a backup, a dry run); else
   it stays. No question is sent for it. A dropped element is one line `not built: <element>; loses:

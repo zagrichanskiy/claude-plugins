@@ -123,6 +123,12 @@ def test_the_comparison_with_the_design_is_dispatched_as_verifier_reads_it():
     assert task in read("skills/goal/fresh-reader.md") and task in read("agents/verifier.md")
 
 
+def test_the_architect_pass_over_the_design_is_dispatched_as_core_reads_it():
+    task = "`Task: REVIEW, design before code.`"
+    for name in ("skills/goal/rules.md", "knowledge/design-advisor/core.md", "agents/architect.md"):
+        assert task in read(name), name
+
+
 def test_the_dispatcher_flows_run_cure_job_by_no_full_path():
     assert "CLAUDE_PLUGIN_ROOT}/bin/cure-job" not in read("knowledge/dispatcher/flows.md")
 

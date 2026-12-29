@@ -281,6 +281,14 @@ it — otherwise `NOT SATISFIED — N MUST-FIX or SHOULD-CONSIDER findings above
 
 When the brief carries a `Round:` re-check line, it limits you to your previous findings and the lines their fixes changed. A result that breaks a row of the brief's `Table:` file is a finding in any round. When the brief carries a `Decision log:` line, a row of it is a Decision: do not raise or reverse it, except a behaviour defect (a bug, a security hole or data loss) in a scenario the row did not consider; cite the row.
 
+#### Design before code
+
+Applies when the `Task:` line is `Task: REVIEW, design before code.` The target is the design; class
+structure is within your altitude here. Report what fails as written, what contradicts a requirement, the
+first design step or the code it names, which requirement or failure case has no home, and what no
+requirement needs. Each finding has a severity, its source and the change. No skeleton, no coverage
+table, no style. End with the REVIEW closing line.
+
 #### Job review rounds
 
 Applies when the brief's `Task:` line is `Task: REVIEW. Every changed file is in your boundary. Read each file's change in the "Diff:" file; open the full file by judgement.` (a full review under `Roster:`). Every changed file is in your boundary. Read each file's change in the `Diff:` file; open the full file by judgement. The files are the `diff --git` header paths of that file.

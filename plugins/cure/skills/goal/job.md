@@ -61,8 +61,8 @@ Work items, after item 1:
 
 2. (Light and Full) `<implement agent>` reads the conversation, the handoff and its sources and writes
    the statement table and the plan to `<plan path>`. Solo: the session writes the table.
-3. (Light and Full) The first design step, by `<structure judge>`, and the `designer` consult when
-   `rules.md` states it.
+3. (Light and Full) The first design step, by `<structure judge>`, and the `designer` consult with the
+   `architect` pass over it, when `rules.md` states them.
 4. Carry out the plan (Solo: the task).
 5. Search for duplicates and the faults the user pointed out, and compare the result with the plan
    (Solo: none) and the table, and a document with its design (Light and Full;
@@ -80,7 +80,8 @@ Done when:
    final message and in the shown `finish`.
 
 The delivery check, the retrospective, clean-up and `finish` items follow, as in "Anatomy". The plan
-path is `.notes/<slug>-plan.md` beside the ledger, a working file that the clean-up item deletes.
+path is `.notes/<slug>-plan.md` beside the ledger, a working file that the clean-up item deletes. So is
+`.notes/<slug>-design.md`, when `rules.md` states it.
 
 ## Writing the goal
 
