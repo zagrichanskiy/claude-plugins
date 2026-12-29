@@ -11,10 +11,20 @@ from cure_job.review_log import LogKey, ReviewLog
 from tests.builders import NOW
 from tests.fakes import FakeClock
 from tests.test_cli import Harness
+from tests.test_worktrees import git, make_repo
 
 REPO = "acme/video-core"
 A, B, C, D = "aaaaaaa", "bbbbbbb", "ccccccc", "ddddddd"
 JOB = "260101-0000-x"
+
+
+def unused(ancestor, commit):
+    pytest.fail("ancestry was asked")
+
+
+@pytest.fixture(autouse=True)
+def fake_git():
+    """These tests run real git."""
 
 
 @pytest.fixture
@@ -128,23 +138,67 @@ def test_pushed_marks_the_round_through_the_commit_and_every_earlier_round(log):
     log.init(3)
     for base, through in ((A, B), (B, C), (C, D)):
         log.record_round(JOB, base, through, {})
-    log.mark_pushed(C)
+    log.mark_pushed(C, unused)
     state = log.state()
     assert (state.pushed, state.last_pushed_through, state.last_through) == (2, C, D)
 
 
-def test_pushed_of_an_unknown_through_is_an_error(log):
+def test_pushed_of_a_descendant_marks_the_last_round_and_records_the_commit(log):
     log.init(3)
     log.record_round(JOB, A, B, {})
-    with pytest.raises(ReviewLogError, match="no round through"):
-        log.mark_pushed(D)
+    log.record_round(JOB, B, C, {})
+    asked = []
+    log.mark_pushed(D, lambda *pair: asked.append(pair) or True)
+    assert asked == [(C, D)]
+    assert (events(log)[-1]["through"], events(log)[-1]["commit"]) == (C, D)
+    assert (log.state().pushed, log.state().last_pushed_through) == (2, C)
+
+
+def test_pushed_of_a_commit_that_does_not_descend_from_the_last_round_is_an_error(log):
+    log.init(3)
+    log.record_round(JOB, A, B, {})
+    with pytest.raises(ReviewLogError, match=f"does not descend from {B}"):
+        log.mark_pushed(D, lambda *_: False)
+    assert log.state().pushed == 0
+
+
+def test_pushed_without_a_round_is_an_error(log):
+    log.init(3)
+    with pytest.raises(ReviewLogError, match="no round is logged"):
+        log.mark_pushed(B, unused)
+
+
+def test_a_second_push_after_the_same_round_appends_nothing(log):
+    log.init(3)
+    log.record_round(JOB, A, B, {})
+    log.mark_pushed(C, lambda *_: True)
+    log.mark_pushed(D, lambda *_: True)
+    assert [e["event"] for e in events(log)].count("pushed") == 1
+
+
+def test_a_round_after_a_descendant_push_keeps_its_number_and_can_be_pushed(log):
+    log.init(3)
+    log.record_round(JOB, A, B, {})
+    log.mark_pushed(C, lambda *_: True)
+    assert log.record_round(JOB, B, D, {}) == 2
+    assert log.state().pushed == 1
+    log.mark_pushed(D, unused)
+    assert log.state().last_pushed_through == D
+
+
+def test_a_pushed_event_without_a_commit_is_read(log):
+    log.init(3)
+    log.record_round(JOB, A, B, {})
+    with open(log.dir / "log.jsonl", "a", encoding="utf-8") as sink:
+        sink.write(json.dumps({"event": "pushed", "through": B, "at": "2026-01-01T00:00:00Z"}) + "\n")
+    assert log.state().last_pushed_through == B
 
 
 def test_a_repeated_pushed_appends_nothing(log):
     log.init(3)
     log.record_round(JOB, A, B, {})
-    log.mark_pushed(B)
-    log.mark_pushed(B)
+    log.mark_pushed(B, unused)
+    log.mark_pushed(B, unused)
     assert [e["event"] for e in events(log)].count("pushed") == 1
 
 
@@ -226,7 +280,7 @@ def test_a_closed_log_refuses_every_later_write(log, tmp_path):
     log.close()
     for write in (lambda: log.record_round(JOB, A, B, {}), lambda: log.decide("c", "d"),
                   lambda: log.grant(1, "s"), lambda: log.record_open_findings(report(tmp_path)),
-                  lambda: log.mark_pushed(B)):
+                  lambda: log.mark_pushed(B, unused)):
         with pytest.raises(ReviewLogError, match="closed"):
             write()
     assert [e["event"] for e in events(log)].count("closed") == 1
@@ -374,10 +428,10 @@ def test_pushed_after_adopt_and_a_grant_works_by_position(pr_log):
     pr_log.grant(2, "q")
     pr_log.record_round(JOB, A, B, {})
     pr_log.record_round(JOB, B, C, {})
-    pr_log.mark_pushed(B)
+    pr_log.mark_pushed(B, unused)
     state = pr_log.state()
     assert (state.pushed, state.last_pushed_through, state.last_through) == (1, B, C)
-    pr_log.mark_pushed(C)
+    pr_log.mark_pushed(C, unused)
     assert pr_log.state().pushed == 2
 
 
@@ -631,3 +685,55 @@ def test_fork_needs_exactly_one_parent_selector(h, selector):
     with pytest.raises(SystemExit) as raised:
         h.run("review-log", "fork", "--repo", REPO, *selector, "--branch", "part/one")
     assert raised.value.code == 2
+
+
+@pytest.fixture
+def pushed(h, log, tmp_path):
+    repo = make_repo(tmp_path, "video-core")
+    log.init(3)
+    log.record_round(JOB, A, git(repo, "rev-parse", "HEAD"), {})
+
+    def run(commit, checkout=repo):
+        return h.run("review-log", "pushed", "--repo", REPO, "--branch", "feat/x", "--through", commit,
+                     "--checkout", str(checkout))
+
+    run.repo = repo
+    return run
+
+
+def commit(repo):
+    git(repo, "commit", "-q", "--allow-empty", "-m", "fix")
+    return git(repo, "rev-parse", "HEAD")
+
+
+def test_pushed_through_the_command_line_accepts_a_descendant(pushed, log):
+    assert pushed(commit(pushed.repo)) == 0
+    assert log.state().pushed == 1
+
+
+def test_pushed_through_the_command_line_accepts_an_abbreviated_hash(pushed, log):
+    assert pushed(log.state().last_through[:12]) == 0
+    assert log.state().pushed == 1
+
+
+def test_pushed_through_the_command_line_defaults_to_the_current_directory(pushed, h, log, monkeypatch):
+    monkeypatch.chdir(pushed.repo)
+    assert h.run("review-log", "pushed", "--repo", REPO, "--branch", "feat/x", "--through", commit(pushed.repo)) == 0
+    assert log.state().pushed == 1
+
+
+@pytest.mark.parametrize("case, error", [("unrelated", "does not descend from"), ("unknown", "Not a valid commit"),
+                                         ("outside a repository", "not a git repository"),
+                                         ("missing checkout", "No such file")])
+def test_pushed_through_the_command_line_is_refused_and_appends_nothing(pushed, log, tmp_path, capsys, case, error):
+    sha, checkout, before = commit(pushed.repo), pushed.repo, events(log)
+    if case == "unrelated":
+        git(pushed.repo, "checkout", "-q", "--orphan", "other")
+        sha = commit(pushed.repo)
+    elif case == "unknown":
+        sha = "f" * 40
+    else:
+        checkout = tmp_path if case == "outside a repository" else tmp_path / "gone"
+    assert pushed(sha, checkout) == 1
+    assert error in capsys.readouterr().err
+    assert events(log) == before

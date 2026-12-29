@@ -65,12 +65,14 @@ class Git:
         if fetched.returncode != 0:
             first = next((line.strip() for line in fetched.stderr.splitlines() if line.strip()), "")
             return f"git fetch origin {branch} failed: {first}"
-        ancestor = _run(repo, "merge-base", "--is-ancestor", "HEAD", tracking)
-        if ancestor.returncode == 1:
-            return f"{branch} has commits not on origin/{branch}"
-        if ancestor.returncode != 0:
-            raise GitError(f"git merge-base --is-ancestor HEAD {tracking} in {repo}: {ancestor.stderr.strip()}")
-        return None
+        return None if self.is_ancestor(repo, "HEAD", tracking) else f"{branch} has commits not on origin/{branch}"
+
+    def is_ancestor(self, checkout: str, ancestor: str, commit: str) -> bool:
+        args = ("merge-base", "--is-ancestor", ancestor, commit)
+        done = _run(checkout, *args)
+        if done.returncode not in (0, 1):
+            raise GitError(f"git {' '.join(args)} in {checkout}: {done.stderr.strip()}")
+        return done.returncode == 0
 
     def changed_lines(self, checkout: Path, base: str) -> int:
         """Insertions plus deletions of the commits of ``checkout`` since ``base``."""

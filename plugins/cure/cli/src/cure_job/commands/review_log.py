@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 from pathlib import Path
 
+from .. import worktree
 from ..help import HelpFormatter, style
 from ..providers.jobs import JobsProvider
 from ..review_log import MAX_LIMIT, LogKey, LogState, ReviewLog
@@ -26,7 +28,9 @@ _ACTIONS = {
     "close": (_KEY, "mark the log of a merged or closed pull request closed; it is not counted"),
     "round": (f"{_KEY} --job ID --base SHA --through SHA [--report AGENT=PATH]...",
               "append one round and copy each report as r<k>-<agent>.md; a repeat of the last round adds nothing"),
-    "pushed": (f"{_KEY} --through SHA", "mark the latest round through SHA and every earlier round pushed"),
+    "pushed": (f"{_KEY} --through SHA [--checkout PATH]",
+               "mark the round through SHA, or the last round when SHA descends from its commit, and every earlier "
+               "round pushed"),
     "decide": (f"{_KEY} --context TEXT --decision TEXT [--supersedes ID]", "append a decision row; print its id"),
     "grant": (f"{_KEY} --rounds K --source QUOTE", "raise the limit by K once per distinct source"),
     "open-findings": (f"{_KEY} --file PATH", "record the findings still open at the stop"),
@@ -105,7 +109,10 @@ class ReviewLogCommand(Command):
                          help="a report to copy; repeat per agent")
 
     def _add_pushed(self, sub: argparse.ArgumentParser) -> None:
-        sub.add_argument("--through", required=True, metavar="SHA", help="the through commit of the pushed round")
+        sub.add_argument("--through", required=True, metavar="SHA",
+                         help="the pushed commit: a round's through commit, or one that descends from the last round's")
+        sub.add_argument("--checkout", default=".", metavar="PATH",
+                         help="a checkout that holds the commits (default: the current directory)")
 
     def _add_decide(self, sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--context", required=True, type=line_arg, metavar="TEXT", help="what the row decides on")
@@ -146,7 +153,7 @@ class ReviewLogCommand(Command):
         elif action == "round":
             self.cli.out(f"round {log.record_round(args.job, args.base, args.through, dict(args.report))}")
         elif action == "pushed":
-            log.mark_pushed(args.through)
+            log.mark_pushed(args.through, functools.partial(worktree.git.is_ancestor, args.checkout))
         elif action == "decide":
             self.cli.out(log.decide(args.context, args.decision, args.supersedes))
         elif action == "grant":
