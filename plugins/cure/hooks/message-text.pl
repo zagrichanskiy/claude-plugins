@@ -6,16 +6,22 @@ my $MARK = qr/\x01(\d+)\x01/;
 my $COMMENT_START = qr/(?<![^\s;&|()])#/;
 my $QUOTED = qr/'[^']*'|\$'(?:[^'\\]++|\\.)*+'|"(?:[^"\\]++|\\.)*+"/s;
 my $ESCAPED = qr/\\.#*/;
-my $UPSTREAM = qr/\A(?:(?:$QUOTED|$ESCAPED|[^\x01"'\\|\$]++|\$)*+\|)+/;
+my $EXPRESSION = qr/\(\((?:(?!\(\(|\)\))[^"'])*+\)\)|\[[^\[\]"'\n]*+\]|\$\{[^{}"'\n]*+\}/;
+my $UPSTREAM = qr/\A(?:(?:$QUOTED|$ESCAPED|[^\x01"'\\|\$]++|\$)*+(?<!>)\|)+/;
 my $INTERPRETER = qr/(?:a|ba|c|da|fi|k|tc|z|s)?sh|su|sudo\s(?:[^|]*\s)?-(?:i|s|-login|-shell)|eval|source|\./;
 my $MESSAGE_OPTION = qr/-[a-zA-EG-Z]*?m|-b|--(?:message|title|body)(?![\w-])/;
 my $FILE_OPTION = qr/-[a-zA-Z]*?F|--(?:file|body-file)(?![\w-])/;
 my $PLAIN = qr/(?<!\\)\\ |[^\s"'|<>()\$`*?\[{]|\$\w+|\$\{\w+\}/;
 my $PATH = qr{(?![^<>|]*\$[^/<>|]*(?:[<>|]|$))((?:$PLAIN|"(?:$PLAIN| )*"|'(?:$PLAIN| )*')++)};
-my $UNKNOWN_TARGET = qr/^\s*(?:cat\s*>|(?:cat\s*\|\s*)?tee\s)(?!\s*(?:-a\s+)?$PATH\s*\|)/;
+my $STORES = qr{\A(?:[^|]*\|(?=[^|]*\b(?:cat|tee|dd|install|cp)\s))*[^|]*(?:(?<!\s2)(?<!>)>>?+(?!&[\d-]|\s*/dev/null)|\btee\s|\bof=|/dev/stdin|\|&?\s*\z)};
 my $INSPECTS = qr/^\s*(?:git(?:\s+-C\s+\S+)?\s+(?:add|status|diff\s+--stat|commit(?=.*\s$MESSAGE_OPTION\s*[^\s"'\$]))|wc|ls|test|\[|chmod)\s[^|<>&()`]*(?:[12]?>\s*\/dev\/null\s*|2>&1\s*)*$/;
-my $OPENS = qr/^\s*(?:(?:if|while|until|for|case|select|function)\b|[({]|[\w-]+\s*\(\))/;
+my $OPENS = qr/(?:\A|[|&])\s*(?:(?:!|time|-p|coproc(?:\s+\w+)?)\s+)*(?:(?:if|while|until|for|case|select|function)\b|[({]|[\w-]+\s*\(\))/;
 my $CLOSES = qr/^\s*(?:[})]|(?:done|esac|fi)\b)/;
+
+sub join_lines {
+  my ($text) = @_;
+  return $text =~ /\A\$?'/ ? $text =~ s/\\\n/ /gr : $text =~ s/(?|(\\[^\n])|()\\\n)/$1/gr;
+}
 
 sub extract_heredocs {
   my ($rest) = @_;
@@ -24,9 +30,9 @@ sub extract_heredocs {
   while ($rest =~ s/\A([^\n]*\n)//) {
     my $line = $1;
     my $comment = $open eq "" && $line =~ s/\A([^"'\\]*?)($COMMENT_START.*)\z/$1/s ? $2 : "";
-    (my $mask = "$open$line") =~ s/$QUOTED|$ESCAPED|$COMMENT_START.*/"\x02" x length $&/ge;
-    my $string = $mask =~ s/\A(?:\Q$open\E)?+[^"']*\K(?:"(?:[^`\$]++|\$(?!\()|\$\([^()]*\)|`[^`]*`)*|'.*)/"\x02" x length $&/ser;
-    $open = $mask =~ /\$?["']|[^\s;&|()]\\\K\n/ ? $& : "";
+    (my $mask = "$open$line") =~ s/$QUOTED|$ESCAPED|$EXPRESSION|$COMMENT_START.*/"\x02" x length $&/ge;
+    my $string = $mask =~ s/\A(?:\Q$open\E(?<!\())?+[^"']*?\K(?:\(\(.*|"(?:[^`\$]++|\$(?!\()|\$\([^()]*\)|`[^`]*`)*|'.*)/"\x02" x length $&/ser;
+    $open = $mask =~ /\$?["']|\(\(|[^\s;&|()]\\\K\n/ ? $& : "";
     $line =~ s{(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))}{
       my ($operator, $tabs, $end, $bare) = ($&, $1 ? "\t*" : "", $2 // $3 // $4, defined $4);
       my $hidden = substr($string, $-[0] - length $line, 1) eq "\x02";
@@ -42,8 +48,7 @@ sub extract_heredocs {
     $shown .= $line . $comment;
   }
   $shown .= $rest;
-  $shown =~ s{(?|($QUOTED|$ESCAPED)|(?:(?<=[^\s;&|()])|(?<=[^\\]\\.))(?:\\\n)+(#+)|($COMMENT_START(?:[^\n]*[^\\&|\s])?)[\\&|\t ]*)}{$1}g;
-  $shown =~ s/\\\n/ /g;
+  $shown =~ s{(?|($QUOTED|$ESCAPED)|(?:(?<=[^\s;&|()])|(?<=[^\\]\\.))(?:\\\n)+(#+)|()\\\n|($COMMENT_START(?:[^\n]*[^\\&|\s])?)[\\&|\t ]*)}{join_lines($1)}ge;
   return ($shown, \@heredocs);
 }
 
@@ -66,7 +71,7 @@ sub command_parts {
       certain => !$opened && !$published && $separator !~ /&&|\|\|/,
     } if $text !~ $INSPECTS;
     $commented &&= $separator ne "\n";
-    $opened ||= $text =~ $OPENS || "$quote$text" =~ s/$UPSTREAM//r =~ $OPENS;
+    $opened ||= $text =~ $OPENS || "$quote$text" =~ s/$QUOTED|$ESCAPED|$COMMENT_START.*|["'].*/_/gsr =~ $OPENS;
     while (!$commented && $text =~ /\\[^']#*|(?<escape>\\?)(?<opening>\$?(?<quote>["']))|(?<comment>$COMMENT_START)/g) {
       $commented = $+{comment} && $quote eq "";
       next if !$+{quote} || $+{escape} && $quote ne "'";
@@ -86,12 +91,13 @@ sub assign_targets {
     my @fed = map { $heredocs->[$_] } $part->{text} =~ /$MARK/g or next;
     my $grouped = ($last_close // -1) > $n;
     (my $plain = $part->{text}) =~ s/$MARK/ /g;
-    (my $writer = $part->{text}) =~ s/$UPSTREAM|$MARK|$COMMENT_START.*/ /g;
+    (my $writer = $part->{text}) =~ s/$UPSTREAM|(?:$QUOTED|$ESCAPED)(*SKIP)(*FAIL)|$MARK|$COMMENT_START.*/ /g;
     if (@fed == 1 && !$part->{quoted} && ($writer =~ /^\s*cat\s*>(>?)\s*$PATH\s*()$/
       || $writer =~ /^\s*(?:cat\s*\|\s*)?tee(\s+-a)?\s+$PATH\s*((?:>\s*\/dev\/null\s*)?)$/)) {
-      my ($append, $target, $silenced) = ($1, $2 =~ tr/"'\\//dr, $3);
+      my ($append, $path, $silenced) = ($1, $2, $3);
+      my $target = $path =~ tr/"'\\//dr;
       $part->{target} = $fed[0]{target} = $target;
-      $fed[0]{overwrites} = !$append && $part->{certain}
+      $fed[0]{overwrites} = !$append && $part->{certain} && !(grep { /\\/ } $path =~ /$QUOTED|\\\\/g)
         && !grep { mentions($_, $target) && $_->{text} !~ /$publish/ } @$parts[$n + 1 .. $#$parts];
       $fed[0]{checked} = $target =~ m{^&|^/(?:dev|proc)/|(?:^|/)\.git/|MSG$}
         || $grouped && $plain =~ /\btee\b/ && !$silenced;
@@ -100,14 +106,14 @@ sub assign_targets {
       $_->{message} = 1 for @fed;
     }
     elsif ($plain =~ m{(?:^|[\s(|/"'])(?:$INTERPRETER)(?:["'\s]|$)}) { $_->{script} = 1 for @fed }
-    elsif ($grouped || $part->{quoted} || $writer =~ $UNKNOWN_TARGET) { $_->{script} = $_->{text} =~ /$publish/ for @fed }
+    elsif ($grouped || $part->{quoted} || $writer =~ $CLOSES || $writer =~ $STORES) { $_->{script} = $_->{text} =~ /$publish/ for @fed }
   }
 }
 
 sub patterns {
   my ($text) = @_;
   my @patterns;
-  for my $glob (grep { /[*?\[\{\$]/ } split /[\s;&|()<>`="']+/, $text) {
+  for my $glob (grep { /[*?\[\{\$]/ } split /[\s;&|()<>`="']+/, $text =~ s/\\\n//gr) {
     $glob =~ s/\\|^-\w*F//g;
     $glob =~ s/\$(?:\{[^{}]*\}|\w+)/\x02/g;
     1 while $glob =~ s/\{(?=[^{}]*\})[^{}]*(?:,|\.\.)[^{}]*\}/*/g;
@@ -124,7 +130,7 @@ sub patterns {
 sub mentions {
   my ($source, $path) = @_;
   my ($name) = $path =~ m{([^/]*)$};
-  return 1 if index($source->{plain} //= $source->{text} =~ tr/"'\\//dr, $name) >= 0;
+  return 1 if index($source->{plain} //= $source->{text} =~ s/\\\n//gr =~ tr/"'\\//dr, $name) >= 0;
   return $source->{runs} && grep { $name =~ $_ } @{ $source->{patterns} ||= patterns($source->{text}) };
 }
 
@@ -155,6 +161,7 @@ sub message_texts {
   my $moves = @scripts || $shown =~ /(?:^|[\s;&|(])(?:cd|pushd|popd|checkout|restore|stash|reset)\b/;
   my @texts;
   push @words, "", map { split " ", s/["'(),;]/ /gr } @scripts;
+  push @words, "", map { shellwords($_) } map { s/\\\n//gr =~ /$COMMENT_START.*|(?:$QUOTED|$ESCAPED|[^\s"'\\(),;&|<>`])++/g } @scripts;
   for my $n (0 .. $#words) {
     my $next = $words[$n + 1] // "";
     if ($words[$n] =~ /^(?:$MESSAGE_OPTION|-t)=?(.*)/s) {
