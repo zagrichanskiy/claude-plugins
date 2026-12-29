@@ -269,8 +269,9 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   `Task: REVIEW, design before code.` and carries that path, the first design step's answer and the
   requirements of "Brief constraints". The author of the design corrects the file once, or records in the
   ledger why a finding does not hold, and the implementation starts: no second pass, no exchange, no
-  approval. Without a `designer` answer there is no pass, and a mid-job consult gets none. An element under the answer's "Not to build" that a session invented is dropped, in
-  the ledger and with `review-log decide`, when no stated requirement, failure case or `Threat
+  approval. Author briefs carry the corrected design's path. Without a `designer` answer there is no
+  pass, and a mid-job consult gets none. An element under the answer's "Not to build" that a session
+  invented is dropped, in the ledger and with `review-log decide`, when no stated requirement, failure case or `Threat
   model:` control loses its cover and it guards no delete or overwrite (a backup, a dry run); else
   it stays. No question is sent for it. A dropped element is one line `not built: <element>; loses:
   <what>; done-when: <n or none>`; one that stays although a smaller solution exists is a `not
@@ -365,12 +366,16 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   that found only `NITPICK`); Proposed changes. No measurements: `cure-job finish` records a job's
   measurements (`cure-job stats`); a direct run records none. Assumptions and answered questions
   stay in the ledger, and the printed summary lists them. Proposed changes table header: `| Target |
-  Change | Evidence (Wn) | Expected effect |`. A proposal with no `Wn` evidence is not made. Target
+  Change | Evidence (Wn) | Expected effect |`. The table holds at most one row: the change that would
+  have saved the most in this run. Its Change cell starts with `replace "<rule>" in "<section>":`,
+  `remove "<rule>" in "<section>"` or `add, no rule exists:`. A row without `Wn` evidence is not made.
+  Every other event stays a `Wn` row, and `/cure:retro` counts those. Target
   forms: `<plugin>:<path>` (a file in a plugin, for example `cure:skills/goal/rules.md`),
   `repo:CLAUDE.md` or `repo:AGENTS.md` (the instruction file of the goal's own repository),
   `user:CLAUDE.md` (the user's global instructions). The repository's code and tests are the job's
   own work, not a retrospective target. The session writes proposals only and never edits a plugin
-  or a skill; `/cure:retro` turns them into issues and deletes the file.
+  or a skill; `/cure:retro` turns repeated problems into
+  issues and deletes a file whose events are all decided.
 
 ## Solo
 
