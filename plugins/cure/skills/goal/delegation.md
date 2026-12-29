@@ -9,7 +9,7 @@ ticket is Light or Full.
 | Tier | Choose when | Agents |
 |---|---|---|
 | Solo | A small, low-risk change | None. The session does the task and runs the done-when checks. |
-| Light | A modest change with contained risk | The first design step (a direct run: when its rule asks for it), implementer, `qa`, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, retrospective. |
+| Light | A modest change with contained risk | The first design step (a direct run: when its rule asks for it), implementer, `qa`, `verifier` for a document written from a design, `review-change` (the orchestrator runs it) with the roster of `review-policy.md`, retrospective. |
 | Full | A large or risky change | The first design step, `designer` consult when the job writes code, implementer, `test-author`, `qa`, `review-change` with the roster of `review-policy.md`, `verifier`, retrospective. |
 
 - Every goal has a tier; Solo also gets a goal file. The work items name the tier's agents.

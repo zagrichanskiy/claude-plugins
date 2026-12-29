@@ -97,7 +97,7 @@ the project's conventions, test command and run command from the repo.
 | `qa` | Runs the test suite, or a named subset, and reports pass/fail with failure detail. It reports only; it never fixes what it finds. |
 | `tracker` | Runs every tracker read, comment, transition, field write and ticket creation of a job. For split-off work it creates a ticket, copies the original's fields and links, links the tickets and rewrites the original; for `cure:split` it uses the tracker MCP tools, else `split.jira-command`. Returns ids and manual steps. |
 | `reviewer` | Reviews the working diff, or named files, for correctness bugs and design problems, and reports ranked findings with a concrete failing scenario for each. Loads a C++ or Python pitfall supplement only for the change's language. Writes only the report file the caller names; never edits code. |
-| `verifier` | Drives the change end-to-end in the real application to confirm the behaviour works, rather than that the suite passes. Never edits. |
+| `verifier` | Drives the change end-to-end in the real application to confirm the behaviour works, rather than that the suite passes, or compares a document with its design. Never edits. |
 | `skill-author` | Creates and updates Claude Code skills from a description or source material, including the skills in this repository. |
 
 *Dispatcher* — a long-lived background session that turns handoff files into running job sessions. `cure-job launch` starts a Light or Full job session with `--agent cure:orchestrator` and a Solo job session without `--agent`.

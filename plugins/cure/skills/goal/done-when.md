@@ -64,4 +64,4 @@ on text that exists only in a shipped file.
 - An analysis goal that reads a design document names the document's branch or commit under Settled
   when the checkout that holds it is not on its default branch.
 - A goal that writes a new or substantially rewritten document has a work item that cites
-  `fresh-reader.md`.
+  `fresh-reader.md` and names the design, when there is one.

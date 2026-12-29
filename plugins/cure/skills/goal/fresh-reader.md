@@ -25,6 +25,21 @@ Read the row without a path filter: a path filter shows a pure rename as fully a
 rename; the document's row is the one whose last path is `<path>`, and its first number is the added
 lines. A pure rename reads `0`.
 
+## Comparison with the design
+
+A document of the kind above that is written from a design is compared with it. The design is the design
+document or design note that the handoff's `## Sources`, Settled or the user's words name, else
+`.notes/<slug>-design.md` when the document describes that design. With no design there is no comparison.
+
+- After the first implementation and before review round 1, dispatch `verifier` with the first line
+  `Task: COMPARE document with design.`, the paths of the document and the design, and the decision rows
+  and later user's words that changed the design; those win over the design.
+- The author agent fixes each reported row or keeps it with a reason: a later decision, or content that
+  the document rules of `core.md` leave out. Round 1 starts when no row is unanswered.
+- After the fixes of a round that changed the document, the pass runs again with `Changed: <diff file>`
+  and checks only facts on changed lines; in round N it is part of the confirmation. A row it reports
+  joins the round as `SHOULD-CONSIDER`; a `changed` fact is a false statement.
+
 ## The pass
 
 The reader:

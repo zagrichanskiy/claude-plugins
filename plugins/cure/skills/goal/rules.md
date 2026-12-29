@@ -348,9 +348,9 @@ tiers", then "Light and Full" or "Solo". The exit clauses are in the goal file.
   reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question. In rounds 2..N a new prose finding on text no fix
   changed is kept only when the text is wrong or misleading. An unexplained term is form only, unless
   `fresh-reader.md` ranks it higher.
-- Fresh-reader check: for a new or substantially rewritten document, follow
+- Document checks: for a new or substantially rewritten document, follow
   `<plugin-root>/skills/goal/fresh-reader.md`, which states which files count, when they are
-  measured and how its passes join each round; read it again after a compaction before the item
+  measured, the comparison with the design before round 1 and how its passes join each round; read it again after a compaction before the item
   ends.
 - When a failure cause holds: stop, write the retrospective with the cause and what is left, print its
   summary, keep the ledger, take the failure exit.

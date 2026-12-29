@@ -65,7 +65,8 @@ Work items, after item 1:
    `rules.md` states it.
 4. Carry out the plan (Solo: the task).
 5. Search for duplicates and the faults the user pointed out, and compare the result with the plan
-   (Solo: none) and the table.
+   (Solo: none) and the table, and a document with its design (Light and Full;
+   `fresh-reader.md`).
 6. (Light and Full) The first measurement of `size-check.md`, then the review rounds; in Full also `test-author` and `verifier`.
 
 Done when:

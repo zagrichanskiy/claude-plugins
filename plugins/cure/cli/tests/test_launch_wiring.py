@@ -118,6 +118,11 @@ def test_the_job_done_when_on_review_rounds_asks_no_satisfied_round():
     assert "no false statement" in item and "satisfied" not in item
 
 
+def test_the_comparison_with_the_design_is_dispatched_as_verifier_reads_it():
+    task = "`Task: COMPARE document with design.`"
+    assert task in read("skills/goal/fresh-reader.md") and task in read("agents/verifier.md")
+
+
 def test_the_dispatcher_flows_run_cure_job_by_no_full_path():
     assert "CLAUDE_PLUGIN_ROOT}/bin/cure-job" not in read("knowledge/dispatcher/flows.md")
 
