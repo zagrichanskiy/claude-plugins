@@ -274,7 +274,7 @@ def assert_denied(command, cwd, hook=HOOK):
         *(f"cat > a.md <<EOF{BODY}{use}" for use in (
             "git commit -m 'Fix the parser'", "git add a.md && git commit -m 'Update a.md'",
             "git add a.md && git commit -F clean", "git add a.md && git commit --amend --no-edit",
-            "ls *.txt; git commit -m Fix", "git add a.md && git commit -am 'Update a.md'",
+            "ls *.txt; git commit -m Fix", "git add a.md && git commit -am 'Update a.md'", 'git commit -m "<<B\nB"',
             'V=2; git commit -m "Update a.md to $V"', "cat <<B | git commit -F -\nUpdate a.md\nB\n")),
         *(f"{lead}\ncat > a.md <<EOF{BODY}git commit -m Fix" for lead in (
             "# note &&", "# note |", "# note ||", "# note \\", "true |", 'echo "x" # y')),
@@ -334,7 +334,7 @@ def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
         *(f"{line}\n{COMMIT}\nEOF" for line in (
             "# cat > a.md <<EOF", "true # cat > a.md <<EOF", 'echo "x" # see <<EOF', "echo \\x # see <<EOF",
             'echo "see <<EOF"', "echo 'see <<EOF'", 'echo "a\nb"; echo "c" # see <<EOF', 'echo "a\nsee <<EOF"',
-            "cat > a.md <<'OUT' # see <<EOF\\\nOUT")),
+            "cat > a.md <<'OUT' # see <<EOF\\\nOUT", 'echo "see <<EOF\nmore"', "echo 'see <<EOF\nmore'")),
     ],
 )
 def test_a_heredoc_that_reaches_the_message_is_denied(command, tmp_path):
@@ -362,13 +362,12 @@ def test_a_comment_does_not_join_the_line_after_it(line, ending, tmp_path):
         "git commit -Fnew", "git commit -aF new", "git commit --fil=new", "git commit -t new",
         'git commit -m "`cat new`"', 'git commit -m "$(cat new)"',
         "xargs -a new git commit -m",
-        'F=new; git commit -F "$F"',
+        'F=new; git commit -F "$F"', 'P=n; git commit -F $P*',
         'A=(-F new); git commit "${A[@]}"',
         'gh pr create --title Fix --body "$(cat new)"',
         "url=$(gh pr create --title Fix --body-file new)",
         'git commit -F "$(ls ne*)"', 'git commit -F "$D/n${i}w"',
         *(f"git commit -F{name}" for name in (" *w", "./n?w", "*w", " [n]ew", " n{ew,}", " n{a..f}w", " n${i%.*}w")),
-        'P=n; git commit -F $P*',
         "git commit -m ok; git commit --amend -F new",
         "for i in w; do git commit -F ne$i; done",
         *(form.format(use) for use in ("$(cat new)", "$(<new)", "`cat new`", "\\\\$(cat new)") for form in (

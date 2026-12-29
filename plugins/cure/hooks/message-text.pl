@@ -25,10 +25,11 @@ sub extract_heredocs {
     my $line = $1;
     my $comment = $open eq "" && $line =~ s/\A([^"'\\]*?)($COMMENT_START.*)\z/$1/s ? $2 : "";
     (my $mask = "$open$line") =~ s/$QUOTED|$ESCAPED|$COMMENT_START.*/"\x02" x length $&/ge;
+    my $string = $mask =~ s/\A(?:\Q$open\E)?+[^"']*\K(?:"(?:[^`\$]++|\$(?!\()|\$\([^()]*\)|`[^`]*`)*|'.*)/"\x02" x length $&/ser;
     $open = $mask =~ /\$?["']|[^\s;&|()]\\\K\n/ ? $& : "";
     $line =~ s{(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))}{
       my ($operator, $tabs, $end, $bare) = ($&, $1 ? "\t*" : "", $2 // $3 // $4, defined $4);
-      my $hidden = substr($mask, $-[0] - length $line, 1) eq "\x02";
+      my $hidden = substr($string, $-[0] - length $line, 1) eq "\x02";
       if ($rest =~ s/\A((?:[^\n]*\n)*?)$tabs\Q$end\E(?:\n|(?=\))|\z)//
         || $rest =~ s/\A((?:[^\n]*\n)*?)[ \t]*\Q$end\E[ \t]*(?:\n|(?=\))|\z)//) {
         my $text = $1;
