@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator, Mapping
+from typing import Callable, Iterator, Mapping
 from urllib.parse import quote
 
 from .clock import Clock, format_local, local_now
@@ -164,15 +164,21 @@ class ReviewLog:
                           "reports": sorted(reports)})
             return k
 
-    def mark_pushed(self, through: str) -> None:
-        _sha(through)
+    def mark_pushed(self, commit: str, is_ancestor: Callable[[str, str], bool]) -> None:
+        _sha(commit)
         with self._locked():
             state = self._writable()
-            index = _pushed_index(state, through)
+            index = _pushed_index(state, commit)
             if index is None:
-                raise ReviewLogError(f"{self.key}: no round through {through}")
+                last = state.last_through
+                if last is None:
+                    raise ReviewLogError(f"{self.key}: no round is logged")
+                if not is_ancestor(last, commit):
+                    raise ReviewLogError(f"{self.key}: {commit} is no round's commit and does not descend from "
+                                         f"{last}, the commit of the last round")
+                index = len(state.rounds)
             if index > state.pushed:
-                self._append({"event": "pushed", "through": through})
+                self._append({"event": "pushed", "through": state.rounds[index - 1].through})
 
     def decide(self, context: str, decision: str, supersedes: str | None = None) -> str:
         for text in (context, decision):

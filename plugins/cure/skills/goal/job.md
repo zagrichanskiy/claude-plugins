@@ -15,7 +15,7 @@ in this mode.
   proposals, the user's words quoted under `Source:` excepted.
 - Read the `CLAUDE.md` files and the `.claude/` of each repository in `repos`. The `CLAUDE.md` files
   are the repository's own and each ancestor directory's up to `$HOME`.
-- Read `handoff.delivery`, `handoff.branch`, `handoff.resource-risk`, `split.limit`, `split.factor` and `worktree.root`
+- Read `handoff.delivery`, `handoff.branch`, `handoff.resource-risk`, `split.limit` and `worktree.root`
   with `cure-job config get <key>` before writing the goal; never read the config file. Do not ask a fork a
   value answers; mark the Settled line that records it `(default)`.
 - Branch: when the handoff omits `branch`, apply `handoff.branch` (default `new`). A job with `after`
@@ -38,7 +38,7 @@ in this mode.
   job. A scope `device: <name>` matches a handoff whose `device` value is `<name>`. A scope `repo:
   <path>` matches a handoff whose `repos` lists `<path>`. Never shorten or drop a `Resource risk:`
   line to save characters.
-- Find each repository's PR by `gh pr list --head <branch> --state open --json number`, else key its log by branch. When the budget gate of `review-policy.md` "Review log" refuses the job, write no goal and return `review budget spent: PR #<n>; open: <ids>`. With several repositories, write no goal only when it refuses every PR.
+- Find each repository's PR by `gh pr list --head <branch> --state open --json number`, else key its log by branch. When the budget gate of `review-policy.md` "Review log" refuses the job, write no goal and return `review budget spent: PR #<n>; open: <id> (<class>), …`. With several repositories, write no goal only when it refuses every PR.
 
 ## Base per repository
 
@@ -61,12 +61,14 @@ Work items, after item 1:
 
 2. (Light and Full) `<implement agent>` reads the conversation, the handoff and its sources and writes
    the statement table and the plan to `<plan path>`. Solo: the session writes the table.
-3. (Light and Full) The first design step, by `<structure judge>`, and the `designer` consult when
-   `rules.md` states it.
+3. (Light and Full) The first design step, by `<structure judge>`, and the `designer` consult with the
+   `architect` pass over it, when `rules.md` states them.
 4. Carry out the plan (Solo: the task).
 5. Search for duplicates and the faults the user pointed out, and compare the result with the plan
-   (Solo: none) and the table.
-6. (Light and Full) The review rounds; in Full also `test-author` and `verifier`.
+   (Solo: none) and the table, and a document with its design (Light and Full;
+   `fresh-reader.md`).
+6. (Light and Full) In Full `test-author`; the first measurement of `size-check.md`; the review rounds;
+   in Full `verifier`.
 
 Done when:
 
@@ -74,10 +76,13 @@ Done when:
 2. The outcome is shown by the command, rendered page or verifier check the plan names (Solo: the
    session).
 3. The repository's tests, linters and skill checks pass: `<commands>`. Holds on the base.
-4. (Light and Full) The first design step is answered and the review rounds end satisfied.
+4. (Light and Full) The first design step is answered. After the last review round no false statement
+   and no behaviour defect is open, and each other open `MUST-FIX` or `SHOULD-CONSIDER` is listed in the
+   final message and in the shown `finish`.
 
 The delivery check, the retrospective, clean-up and `finish` items follow, as in "Anatomy". The plan
-path is `.notes/<slug>-plan.md` beside the ledger, a working file that the clean-up item deletes.
+path is `.notes/<slug>-plan.md` beside the ledger, a working file that the clean-up item deletes. So is
+`.notes/<slug>-design.md`, when `rules.md` states it.
 
 ## Writing the goal
 

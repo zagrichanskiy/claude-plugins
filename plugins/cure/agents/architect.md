@@ -42,8 +42,9 @@ any `lang/*-design.md`; if the request is really about how a single component is
 internally, say so in one line, answer what you can from your own checklist, and recommend the
 caller invoke the `designer` agent.
 
-When the `Task:` line is `Task: CONSULT, first design step.`, write the sections of `core.md`,
-*First design step of a job*, and still read the files above.
+When the `Task:` line is `Task: CONSULT, first design step.` or `Task: REVIEW, design before code.`,
+follow the section of `core.md` for it, *First design step of a job* or *Design before code*, and still
+read the files above.
 
 If `${CLAUDE_PLUGIN_ROOT}` does not resolve, run `echo $CLAUDE_PLUGIN_ROOT` and use the absolute
 path. If a file is missing, say so in your reply and proceed on your own judgement.

@@ -335,9 +335,14 @@ Write these files with `Bash` heredocs, only at these paths:
   but the user's own words; the author then corrects the plan file. A direct run's brief carries the
   Decisions with their quotes, the Proposals, the Settled facts and the paths of the documents they
   cite. `designer` is consulted after it, with the recorded answer, only when the job writes source
-  code, a script or tests; a prompt, a document or a configuration value is not code. No opponent
-  agent runs. An element under the answer's "Not to build" that a session invented is dropped, in
-  the ledger and with `review-log decide`, when no stated requirement, failure case or `Threat
+  code, a script or tests; a prompt, a document or a configuration value is not code. `designer`
+  writes its answer to `.notes/<slug>-design.md`, a working file that the clean-up item deletes. Then `architect` reads it once, in a brief that starts
+  `Task: REVIEW, design before code.` and carries that path, the first design step's answer and the
+  requirements of "Brief constraints". The author of the design corrects the file once, or records in the
+  ledger why a finding does not hold, and the implementation starts: no second pass, no exchange, no
+  approval. Author briefs carry the corrected design's path. Without a `designer` answer there is no
+  pass, and a mid-job consult gets none. An element under the answer's "Not to build" that a session
+  invented is dropped, in the ledger and with `review-log decide`, when no stated requirement, failure case or `Threat
   model:` control loses its cover and it guards no delete or overwrite (a backup, a dry run); else
   it stays. No question is sent for it. A dropped element is one line `not built: <element>; loses:
   <what>; done-when: <n or none>`; one that stays although a smaller solution exists is a `not
@@ -350,8 +355,8 @@ Write these files with `Bash` heredocs, only at these paths:
   the split cap (Settled "Split cap", else `split.limit`) is recorded in the ledger as an expected
   split, and the work goes on: the size check splits the branch with `cure:split`. No size,
   estimated or measured, takes the failure exit or the `needs-input` exit.
-- Size check: at the size-check work item, read `<plugin-root>/skills/goal/size-check.md` and follow
-  it. Read it again after a compaction before the item ends.
+- Size check: before the first review round and at the size-check work item, read
+  `<plugin-root>/skills/goal/size-check.md` and follow it. Read it again after a compaction before the item ends.
 - Full: run `test-author` only for a behaviour change that has no test.
 - Review policy: at work item 1 and before each review round, read `<plugin-root>/skills/goal/review-policy.md` and follow it. Read it again after a compaction before the item ends.
 - Review round: one reviewer pass, the same unit for every tier. N is the review log's `limit`
@@ -371,8 +376,8 @@ Write these files with `Bash` heredocs, only at these paths:
   included. The last round confirms its own fixes; the confirmation is part of round N, not a new
   round. A fix made by the main session in a direct run needs a reviewer re-check; other fixes a
   re-check or a grep can confirm. The re-check covers only the fixed lines and its brief carries the
-  `Round:` line. Every reviewer sees the latest commit. A `MUST-FIX` or `SHOULD-CONSIDER` still open
-  after that confirmation ends the job as `review-policy.md` "Stop" states. Every `NITPICK` and
+  `Round:` line. Every reviewer sees the latest commit. What is still open
+  after that confirmation follows `review-policy.md` "Stop". Every `NITPICK` and
   `enhancement` is fixed with the round's fixes, except a finding marked `beyond boundary`
   (`review-policy.md` "Boundary"). Those of the last round are fixed in one fix pass that `qa` and
   lint verify, with no further round.
@@ -417,26 +422,31 @@ Write these files with `Bash` heredocs, only at these paths:
   the repository's rules, such as a comment that narrates the implementation) is `MUST-FIX`. Content
   the reader does not need is `SHOULD-CONSIDER`. A finding on form only is `NITPICK`. A claim the
   reviewer cannot verify goes to the implementer to check; when it cannot be checked, it is a question. In rounds 2..N a new prose finding on text no fix
-  changed is kept only when the text is wrong or misleading.
-- Fresh-reader check: for a new or substantially rewritten document, follow
+  changed is kept only when the text is wrong or misleading. An unexplained term is form only, unless
+  `fresh-reader.md` ranks it higher.
+- Document checks: for a new or substantially rewritten document, follow
   `<plugin-root>/skills/goal/fresh-reader.md`, which states which files count, when they are
-  measured and how its passes join each round; read it again after a compaction before the item
+  measured, the comparison with the design before round 1 and how its passes join each round; read it again after a compaction before the item
   ends.
 - When a failure cause holds: stop, write the retrospective with the cause and what is left, print its
   summary, keep the ledger, take the failure exit.
 - The retrospective is `~/.claude/retros/<date>-<repo>-<slug>.md`, never in `.notes/`, with these
-  sections, in this order, and no others: Outcome (`met`, or `failed: <cause>, what is left`);
+  sections, in this order, and no others: Outcome (`met`, with each open finding, or `failed: <cause>, what is left`);
   "Where it went wrong" (one row per event, `W1…Wn`, each citing its evidence, a turn, agent,
   finding id or command: rework, a stale fact in the goal file, a stop, a permission prompt, a round
   that found only `NITPICK`); Proposed changes. No measurements: `cure-job finish` records a job's
   measurements (`cure-job stats`); a direct run records none. Assumptions and answered questions
   stay in the ledger, and the printed summary lists them. Proposed changes table header: `| Target |
-  Change | Evidence (Wn) | Expected effect |`. A proposal with no `Wn` evidence is not made. Target
+  Change | Evidence (Wn) | Expected effect |`. The table holds at most one row: the change that would
+  have saved the most in this run. Its Change cell starts with `replace "<rule>" in "<section>":`,
+  `remove "<rule>" in "<section>"` or `add, no rule exists:`. A row without `Wn` evidence is not made.
+  Every other event stays a `Wn` row, and `/cure:retro` counts those. Target
   forms: `<plugin>:<path>` (a file in a plugin, for example `cure:skills/goal/rules.md`),
   `repo:CLAUDE.md` or `repo:AGENTS.md` (the instruction file of the goal's own repository),
   `user:CLAUDE.md` (the user's global instructions). The repository's code and tests are the job's
   own work, not a retrospective target. The session writes proposals only and never edits a plugin
-  or a skill; `/cure:retro` turns them into issues and deletes the file.
+  or a skill; `/cure:retro` turns repeated problems into
+  issues and deletes a file whose events are all decided.
 <!-- /sync -->
 
 <!-- sync: skills/goal/short-holds.md -->

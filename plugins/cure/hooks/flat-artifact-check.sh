@@ -12,38 +12,11 @@ tool=$(printf '%s' "$payload" | jq -r '.tool_name // ""')
 case "$tool" in
   Bash)
     command=$(printf '%s' "$payload" | jq -r '.tool_input.command // ""')
-    printf '%s' "$command" | grep -Eq 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit|gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment)' \
-      || exit 0
-    printf '%s' "$command" | grep -Eq 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit' && commit=1
-    text=$(COMMAND=$command perl -MText::ParseWords -e '
-      my $command = $ENV{COMMAND};
-      my @text;
-      while ($command =~ /<<-?[ \t]*([\x27"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2[ \t]*(?:\n|$)/gs) {
-        push @text, $3;
-      }
-      my @words = shellwords($command);
-      unless (@words) { print $command; exit }
-      my %message = map { $_ => 1 } qw(-m --message -t --title -b --body);
-      my %file = map { $_ => 1 } qw(-F --file --body-file);
-      for my $i (0 .. $#words) {
-        my $word = $words[$i];
-        if ($message{$word} && $i < $#words) { push @text, $words[$i + 1] }
-        elsif ($word =~ /^--(?:message|title|body)=(.*)/s) { push @text, $1 }
-        elsif ($word =~ /^-m(.+)/s) { push @text, $1 }
-        elsif ($file{$word} && $i < $#words) { push @text, "\0" . $words[$i + 1] }
-        elsif ($word =~ /^--(?:file|body-file)=(.+)/s) { push @text, "\0" . $1 }
-      }
-      for (@text) {
-        next unless s/^\0//;
-        my $name = $_;
-        $_ = "";
-        next if $name eq "-" || !-f $name;
-        open my $fh, "<", $name or next;
-        local $/;
-        $_ = <$fh>;
-      }
-      print join "\n", @text;
-    ')
+    git_commit='git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+commit'
+    publish="$git_commit|gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment)"
+    printf '%s' "$command" | grep -Eq "$publish" || exit 0
+    printf '%s' "$command" | grep -Eq "$git_commit" && commit=1
+    text=$(printf '%s' "$command" | PUBLISH=$publish perl "$(dirname "$0")/message-text.pl") || text=$command
     ;;
   mcp__*)
     # The action is the last `__` segment, split into words on `_`, `-` and camelCase. Its first
@@ -69,6 +42,7 @@ esac
 findings=$(printf '%s' "$text" | COMMIT=$commit perl -0777 -ne '
   s/```.*?```//gs;
   s/`[^`\n]*`//g;
+  s{\[([^\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))*\)(?=[ \t]*\n?[ \t]*\()}{$1}g;
   s{https?://\S+}{}g;
   # In a commit message, a work-item number, step number or step range is a reference.
   if ($ENV{COMMIT}) {

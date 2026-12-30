@@ -56,7 +56,7 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 | `adopt` | An open PR with no log (gate exit 4): creates the log spent; `grant` can then raise it |
 | `attach-pr --branch <branch> --pr <n>` | The session creates the PR; a no-op when no log exists |
 | `round --job <id> --base <reviewed-base> --through <commit> --report <agent>=<path> ...` | The round's merged findings are written. `--report` carries each agent's report; `through` is the commit that holds the reviewed change and none of its fixes. A repeat of the last round adds nothing |
-| `pushed --through <commit>` | After the push |
+| `pushed --commit <HEAD> --checkout <worktree>` | After the push |
 | `decide --context <text> --decision <text> [--supersedes <id>]` | A row of a round; it prints its id |
 | `grant --rounds <k> --source <quote>` | A `Review rounds:` line quoted verbatim from the handoff or the goal (Settled, `## Answers` or a Decision); never for a round the job wants itself |
 | `open-findings --file <path>` | The stop |
@@ -89,8 +89,14 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
   A spent budget (exit 3 or 4) means the confirmation pass of `rules.md` "Review round" only. A job on a
   spent budget is refused, whether its work is fixes of logged findings or new work. The refusal is a
-  report with the open findings (`open_findings` of `status --json`), never a question. Only a user's line
-  `Review rounds: <k> more. Scope: PR #<n>. Source: «…»` adds rounds (`grant`). The first granted round is
+  report with each open finding and its class (`open_findings` of `status --json`, or, when it is
+  null, each finding of the last round's reports that the PR's head still holds; "Stop"; for a file
+  without classes, from the finding's text), never a question. Only a line `Review rounds: 2 more. Scope:
+  PR #<n>, finding <id> of round <k>. Source: «…»` adds rounds (`grant`, with the whole line as
+  `--source`). The finding is an open false statement or behaviour defect; one seen after the stop is named
+  in a few words in place of the id. `Source:` quotes the user, a standing rule in their `CLAUDE.md`
+  included. For any other open finding no line is written, no round starts, and the user gets the list. The
+  user's own words that name another number or reason hold. The first granted round is
   a full review when the job's work is new, else a re-check. A `delivery: commit` job keys its log by
   branch.
 - `cure:split` `apply`: part 1 keeps the parent's log (its branch is the parent's). Parts 2..n run
@@ -140,11 +146,6 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
   grades it `low`; it does not affect the verdict). It is not fixed. It goes to the decision log and the finish
   report.
 
-## Size budget
-
-- The `Estimate:` line of Settled is the budget; tests and lock files count (`sizing.md`). A diff over it:
-  drop the changes unrelated to the ticket first, never the tests. `size-check.md` states the rest.
-
 ## Tests
 
 - Tests cover only the code the change writes. A service deployed from a third-party chart or package is
@@ -154,8 +155,18 @@ file of the log is written by hand. The limit, the rounds used and the pushed st
 
 ## Stop
 
-A `MUST-FIX` or `SHOULD-CONSIDER` still open after round `limit` and its confirmation ends the job. Under
-`delivery: pr` the job pushes its new commits first. It takes the failure exit with each open finding as
-`<id>: <rank>: <file:line>: <why it is open>` in the retrospective Outcome, the final message, the
-`finish` report and `review-log open-findings --file <path>`. It starts no further round, never calls the
-change clean and asks no question.
+A finding is open when it is a `MUST-FIX` or `SHOULD-CONSIDER` that remains after round `limit` and its
+confirmation. The confirmation brief asks the agent that keeps it open for its class; a finding without
+one counts as a behaviour defect.
+
+| Class | Meaning | The job |
+|---|---|---|
+| `false statement` | A text says what the code, the configuration, its source or the user's words contradict | fails: under `delivery: pr` it pushes its new commits, then takes the failure exit |
+| `behaviour defect` | A bug, a security hole or data loss | fails, as above |
+| `other` | Every other finding | delivers and ends `done`, unless a done-when item fails |
+
+Every open finding, of any class, is one line `<id>: <rank>: <class>: <file:line>: <why it is open>` in
+the retrospective Outcome, the final message and `review-log open-findings --file <path>`, and in a job
+one `finish --question` of the form `not built: fix of <id> (<class>, <file:line>): <the finding>; loses: <what>;
+done-when: <n or none>`. No further round starts, the change is never called clean and no question is
+asked.

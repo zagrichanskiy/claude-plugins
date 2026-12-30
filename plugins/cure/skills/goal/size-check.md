@@ -2,12 +2,16 @@
 
 `<plugin-root>` below is this file's path without its trailing `/skills/goal/size-check.md`.
 
-Run the check after the last review round and the final commit, before the push. Measure each
-repository's diff (as `sizing.md` states, from the base commit) against its Estimate line in
-Settled ("Estimate: ~N changed lines", with "in <repo>" for several). With no estimate, skip only
-the `split.factor` comparison; the PR diff comparison with the cap and `cure:split` still run. The
-check asks the user nothing. The job does not stop at `split.factor` × the estimate; it finishes its
-work first.
+Compare each repository's PR diff with the cap (`split.limit`: the Settled line "Split cap", else
+`<plugin-root>/bin/cure-job config get split.limit`) twice. The check asks the user nothing.
+
+| When | Measured | Over the cap |
+|---|---|---|
+| After the tests pass, before the job's first review round | `git diff --shortstat $(git merge-base <base-ref> HEAD)`, so uncommitted work counts, plus the untracked lines, excluding the paths of the dirty-tree baseline (`sizing.md`) | The author agent drops each change of this job that no plan step or table row needs, never a test. Measure again and record both counts. Still over: record an expected split and start round 1 on the whole branch. Cut nothing, push nothing. |
+| After the last review round and the final commit, before the push (the size-check work item) | The PR diff below | Call `cure:split` as below. |
+
+A direct run has no table: there the measure is its work items. `delivery: commit` takes both
+measurements. A later job on an open PR measures the whole PR diff the same way.
 
 - After a split, `finish` passes `--pr` for each part's pull request, and the final message names each
   part, its branch and its pull request. The split is reported, never asked.
@@ -15,17 +19,13 @@ work first.
   committed refs only. `<base-ref>` is the local `<base>` when `<base>` is a predecessor's branch or
   Settled says "Base: the PR branch of split part 1"; else `origin/<base>` when it exists; else the
   local `<base>`. After the `--onto` rebase of work item 1's rules it is `origin/<default branch>`. Record the PR diff in the ledger.
-- When any repository's diff passes `split.factor` × its estimate, or its changed files pass M (only a retrospective row and the PR body; it does not decide the split): add a `Wn` row (why the diff
-  grew) and a proposal (the fix to the rule or skill) to the job's retrospective file. State the
-  reason in the PR body too. The retrospective work item completes that file.
-- Call `cure:split` for each repository where the PR diff passes the cap (`split.limit`: the Settled
-  line "Split cap", else `<plugin-root>/bin/cure-job config get split.limit`), one call per
+- Call `cure:split` for each repository where the PR diff passes the cap, one call per
   repository, whatever the job's own diff, when `<plugin-root>/bin/cure-job list --json` shows no
   job whose `after` is this job. Otherwise the `Wn` row names the unmet condition, the retrospective
   is written and the job delivers its single branch.
 - Compute R = PR diff − cap.
 - The call passes the repository, the branch, the base ref, the base commit item 1 recorded, the
-  estimate, the delivery, the cap, R, the part tickets earlier calls of this job created (part number and id) and the plan's steps (each with files and tests).
+  delivery, the cap, R, the part tickets earlier calls of this job created (part number and id) and the plan's steps (each with files and tests).
   `cure:split` cuts the PR diff into as many parts as the cap needs. Record the tip of `<branch>`
   before the call.
 - `pr`: the push and the pull requests are those of `cure:split`. When it stops before it pushes

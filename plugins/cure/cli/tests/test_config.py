@@ -10,7 +10,7 @@ import pytest
 
 from cure_job.claude import SessionStatus
 from cure_job.cli import Cli
-from cure_job.config import DEFAULTS, plugin_version
+from cure_job.config import DEFAULTS, plugin_version, validate
 from cure_job.goal import PLUGIN_ROOT
 from tests.builders import set_age
 from tests.test_cli import Harness
@@ -18,7 +18,6 @@ from tests.test_cli import Harness
 BAD_CONFIGS = {
     "unknown-key": ({"bogus": 1}, "bogus", None),
     "wrong-type": ({"split": {"limit": "800"}}, "split.limit", 1200),
-    "wrong-type-factor": ({"split": {"factor": "1.5"}}, "split.factor", 1.5),
     "out-of-range": ({"prune": {"failed-days": 0}}, "prune.failed-days", 30),
 }
 
@@ -82,7 +81,7 @@ def run_silently(h, *argv):
 def test_done_when_1_config_get_without_a_file_prints_every_key_with_its_default(h):
     assert h.run("config", "get") == 0
     assert json.loads(h.lines[0]) == nest(DEFAULTS)
-    assert len(DEFAULTS) == 19
+    assert len(DEFAULTS) == 18
     assert REMOVED_KEY not in DEFAULTS
     assert not [key for key in DEFAULTS if key in DROPPED_PRUNE_KEYS]
 
@@ -99,9 +98,28 @@ def test_config_get_split_tracker_without_a_file_prints_github(h):
     assert h.lines == ['"github"']
 
 
-def test_config_get_split_factor_without_a_file_prints_1_5(h):
-    assert h.run("config", "get", "split.factor") == 0
-    assert h.lines == ["1.5"]
+def test_config_get_of_an_ignored_key_is_unknown(h, capsys):
+    configure(h, {"split": {"factor": 1.5}})
+    assert h.run("config", "get", "split.factor") == 1
+    assert "unknown key: split.factor" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", [1.5, 3, "x", None, {}])
+def test_an_ignored_key_reports_no_problem_and_no_value(value):
+    for data in ({"split": {"factor": value}}, {"split.factor": value}):
+        config = validate(data, None)
+        assert config.problems == () and config.values == DEFAULTS
+
+
+def test_an_ignored_key_keeps_the_values_beside_it_and_the_cli_out_of_safe_mode(h, tmp_path, capsys):
+    configure(h, {"split": {"limit": 900, "factor": "x"}})
+    assert h.run("config", "check") == 0
+    assert run_silently(h, "config", "get", "split.limit") == 0
+    assert h.lines == ["900"]
+    assert capsys.readouterr().err == ""
+    job_id = h.new(tmp_path)
+    (h.root / "jobs" / job_id / "goal.md").write_text("goal", encoding="utf-8")
+    assert h.run("approve", job_id, "--by", "auto") == 0
 
 
 def test_config_get_handoff_branch_without_a_file_prints_new(h):
@@ -113,7 +131,7 @@ def test_config_get_without_a_key_prints_the_nested_object_with_file_values(h):
     configure(h, {"split": {"limit": 900}})
     assert h.run("config", "get") == 0
     printed = json.loads(h.lines[0])
-    assert printed["split"] == {"limit": 900, "factor": 1.5, "tracker": "github", "jira-command": ""}
+    assert printed["split"] == {"limit": 900, "tracker": "github", "jira-command": ""}
     assert printed["handoff"] == {"delivery": "commit", "branch": "new", "resource-risk": []}
     assert printed["launch-grace-seconds"] == 60
 
@@ -323,12 +341,6 @@ REJECTED = {
     "tracker-unknown": {"split": {"tracker": "gitlab"}},
     "tracker-not-a-string": {"split": {"tracker": 1}},
     "jira-command-not-a-string": {"split": {"jira-command": 1}},
-    "factor-bool": {"split": {"factor": True}},
-    "factor-string": {"split": {"factor": "1.5"}},
-    "factor-below-range": {"split": {"factor": 0.9}},
-    "factor-above-range": {"split": {"factor": 1.95}},
-    "factor-two": {"split": {"factor": 2}},
-    "factor-three": {"split": {"factor": 3}},
     "risk-bad-scope": {"handoff": {"resource-risk": [{**RISK, "scope": "device:"}]}},
     "risk-empty-text": {"handoff": {"resource-risk": [{**RISK, "text": "  "}]}},
     "risk-extra-key": {"handoff": {"resource-risk": [{**RISK, "note": "n"}]}},
@@ -355,8 +367,7 @@ def test_a_rejected_value_is_named_by_check_and_replaced_by_its_default_elsewher
     {"handoff": {"resource-risk": [RISK, {"scope": "repo: /work/a", "text": "t"}]}},
     {"launch-grace-seconds": 30}, {"split": {"limit": 900}},
     {"split": {"tracker": "github"}}, {"split": {"tracker": "jira"}}, {"split": {"tracker": "clickup"}},
-    {"split": {"jira-command": "jira-create <title> <body>"}},
-    {"split": {"factor": 1}}, {"split": {"factor": 1.0}}, {"split": {"factor": 1.5}}, {"split": {"factor": 1.9}}])
+    {"split": {"jira-command": "jira-create <title> <body>"}}])
 def test_an_accepted_value_passes_check(h, data):
     configure(h, data)
     assert h.run("config", "check") == 0

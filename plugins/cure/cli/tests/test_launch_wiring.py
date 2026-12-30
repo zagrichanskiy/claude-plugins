@@ -105,8 +105,38 @@ def test_size_check_splits_when_the_pr_diff_passes_the_cap():
 def test_size_check_item_needs_no_estimate():
     line = next(line for line in read("skills/goal/SKILL.md").splitlines() if line.startswith("K-1."))
     assert "estimate" not in line
-    assert "With no estimate, skip only the `split.factor` comparison" in " ".join(
-        read("skills/goal/size-check.md").split())
+
+
+def test_only_a_false_statement_or_a_behaviour_defect_is_a_review_cause():
+    row = next(line for line in read("skills/goal/delegation.md").splitlines() if line.startswith("| Light, Full |")
+               and "review round <N>" in line)
+    assert "a false statement or a behaviour defect" in row and "SHOULD-CONSIDER" not in row
+
+
+def test_the_job_done_when_on_review_rounds_asks_no_satisfied_round():
+    item = block(read("skills/goal/job.md"), "4. (Light and Full) The first design step is answered")
+    assert "no false statement" in item and "satisfied" not in item
+
+
+def test_the_comparison_with_the_design_is_dispatched_as_verifier_reads_it():
+    task = "`Task: COMPARE document with design.`"
+    assert task in read("skills/goal/fresh-reader.md") and task in read("agents/verifier.md")
+
+
+def test_the_architect_pass_over_the_design_is_dispatched_as_core_reads_it():
+    task = "`Task: REVIEW, design before code.`"
+    for name in ("skills/goal/rules.md", "knowledge/design-advisor/core.md", "agents/architect.md"):
+        assert task in read(name), name
+
+
+@pytest.mark.parametrize("name", ["skills/goal/rules.md", "skills/architecture-doc/retrospective.md"])
+def test_a_retrospective_proposes_at_most_one_row(name):
+    assert "at most one row" in " ".join(read(name).split())
+
+
+def test_the_dispatcher_cites_the_retrospective_format_and_keeps_one_row():
+    text = read("knowledge/dispatcher/messages.md")
+    assert "retrospective bullet" in text and "one row in total" in text
 
 
 def test_the_dispatcher_flows_run_cure_job_by_no_full_path():

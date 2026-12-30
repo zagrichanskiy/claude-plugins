@@ -389,7 +389,7 @@ class JobsProvider:
             tier=tier(goal_text) if goal_text is not None else None, outcome=report.status.value,
             est_lines=ledger.est_lines(handoff_text) if handoff_text is not None else None,
             lines=self._changed_lines(record), orchestrator=ledger.read_usage(orchestrator),
-            subagents=ledger.read_usage(subagents))
+            subagents=ledger.read_usage(subagents, include_sidechain=True))
 
     def _session_uuids(self, record: JobRecord) -> list[str]:
         """The recorded uuid of each session, else the uuid listed under its name."""
