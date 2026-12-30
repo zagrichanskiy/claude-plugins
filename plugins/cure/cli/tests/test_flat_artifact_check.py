@@ -278,7 +278,8 @@ def assert_denied(command, cwd, hook=HOOK):
             f"cat > new <<EOF{CLEAN}git commit -F new", f"cat >> a.md <<EOF{BODY}git commit -m Fix",
             "git commit -F - <<B\nFix the parser\nB\n", "git add a.md && git commit -F - <<B\nUpdate a.md\nB\n")),
         *(f"{lead}\ncat > a.md <<EOF{BODY}git commit -m Fix" for lead in (
-            "# note &&", "# note |", "# note ||", "# note \\", "true |", 'echo "x" # y', "echo $((x<<2))\necho 2")),
+            "# note &&", "# note |", "# note ||", "# note \\", "true |", 'echo "x" # y', "((true); true)",
+            "echo $((x<<2))\necho 2")),
         f"tee a.md > /dev/null <<EOF{BODY}gh pr create --title Fix --body Done",
         f"git commit -F gone.md && cat >> led.md <<EOF{BODY}", "# don't\ngit commit -m 'PR #1 (parser)'",
         f'cat > a.md <<EOF{BODY}git add a.md && git commit -m "$(cat <<\'B\'\nUpdate a.md\nB\n)"',
@@ -318,7 +319,7 @@ def test_a_heredoc_written_to_another_file_passes(command, tmp_path):
         *(f"git commit -m {text}" for text in ("'Closes PR\\\n#1'", '"Closes \\\nPR #1"')),
         f"git commit -m '\ncat > a.md <<EOF{BODY}'", f"# don't\ngit commit -m '\ncat > a.md <<EOF{BODY}' # won't",
         f'git commit -m "\ncat > a.md <<EOF{BODY}"', f'gh pr create --title Fix --body "Run\ntee a.md <<EOF{BODY}done"',
-        f"gh pr create --body Done --title='\ncat > a.md <<EOF{BODY}'",
+        f"gh pr create --body Done --title='\ncat > a.md <<EOF{BODY}'", "gh pr create --title 'PR #1' --body '(x)'",
         f'M="\ncat > a.md <<EOF{BODY}"; git commit -m "$M"',
         *(f"echo {word}; M='\ncat > a.md <<EOF{BODY}'; git commit -m \"$M\"" for word in (
             "'\n# note &&\n'", "$'it\\'s'", "\\$'a'", "\"5\\$\" '\"'")),
@@ -434,20 +435,20 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(opener, tmp_pa
         'echo "see <<EOF"\ngit commit -F msg\necho "\nEOF\n"', 'echo "see <<EOF"\necho "\nEOF\n"\ngit commit -F msg',
         'echo "a\ncat <<EOF\nEOF"\ngit commit -F "my msg"\nEOF',
         *(f"{shell}\ngit commit -F msg\nS\n" for shell in ("bash <<S", "bash <(true | cat <<S)")),
-        *(f"cat > w.sh <<S\ngit commit {file}\nS\nbash w.sh" for file in ("-F msg", "--file='my msg'")),
+        *(f"cat > w.sh <<S\ngit commit {file}\nS\nbash w.sh" for file in ("-F msg", "--file='my msg'", "-F a,b")),
         *(f"bash <<S\n# don't\ngit commit -F {name}\nS" for name in ('"my msg"', "my\\ msg")),
         f"cat > new <<EOF{BODY}bash <<S\ngit commit -F new\nS\n",
     ],
 )
 def test_a_script_heredoc_that_commits_is_denied(command, tmp_path):
-    for name in ("msg", "my msg"):
+    for name in ("msg", "my msg", "a,b"):
         (tmp_path / name).write_text("Closes PR #1\n")
     assert_denied(command, tmp_path)
 
 
 def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
     (tmp_path / "msg").write_text("Closes PR #1\n")
-    for lead in ("", "test -d x && echo ok; ", "# note &&\n", "time ls &\n"):
+    for lead in ("", "test -d x && echo ok; ", "# note &&\n", "time ls &\n", "grep -E 'a|(b|c)' x\n"):
         assert_passes(f"{lead}cat > msg <<EOF{CLEAN}git commit -F msg", tmp_path)
 
 
@@ -465,7 +466,7 @@ def test_an_overwritten_message_file_is_judged_by_its_new_text(tmp_path):
             ("done", ("for i in $L; do", "while read l; do", "ls | while read l; do", "for f in $(ls | head); do",
                       "while ls | grep x; do", 'echo "a\n" | while read l; do', "grep z <<X | while read l; do\na\nX",
                       "ls |& while read l; do", "ls & while read l; do", "! while read l; do",
-                      "time -p for i in $L; do", "coproc while read l; do")),
+                      "time -p for i in $L; do", "time -- while read l; do", "coproc while read l; do")),
             ("fi", ("if ls | grep x; then", "time if false; then")), ("}", ("{ ls | wc;",))) for opening in openings),
         *(f"cat > msg <<EOF{CLEAN}{change}; git commit -F msg"
           for change in ("git checkout msg", "mv disk msg", "cat disk >> msg")),

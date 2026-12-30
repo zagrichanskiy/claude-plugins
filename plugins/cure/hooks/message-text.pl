@@ -6,7 +6,7 @@ my $MARK = qr/\x01(\d+)\x01/;
 my $COMMENT_START = qr/(?<![^\s;&|()])#/;
 my $QUOTED = qr/'[^']*'|\$'(?:[^'\\]++|\\.)*+'|"(?:[^"\\]++|\\.)*+"/s;
 my $ESCAPED = qr/\\.#*/;
-my $EXPRESSION = qr/\(\((?:(?!\(\(|\)\))[^"'])*+\)\)|\[[^\[\]"'\n]*+\]|\$\{[^{}"'\n]*+\}/;
+my $EXPRESSION = qr/\(\((?:(?!\(\(|\)\))[^"'])*+\)\)|(?<!\()\(\([^()"']*\)[^()"']*\)|\[[^\[\]"'\n]*+\]|\$\{[^{}"'\n]*+\}/;
 my $UPSTREAM = qr/\A(?:(?:$QUOTED|$ESCAPED|[^\x01"'\\|\$]++|\$)*+(?<!>)\|)+/;
 my $INTERPRETER = qr/(?:a|ba|c|da|fi|k|tc|z|s)?sh|su|sudo\s(?:[^|]*\s)?-(?:i|s|-login|-shell)|eval|source|\./;
 my $MESSAGE_OPTION = qr/-[a-zA-EG-Z]*?m|-b|--(?:message|title|body)(?![\w-])/;
@@ -15,7 +15,7 @@ my $PLAIN = qr/(?<!\\)\\ |[^\s"'|<>()\$`*?\[{]|\$\w+|\$\{\w+\}/;
 my $PATH = qr{(?![^<>|]*\$[^/<>|]*(?:[<>|]|$))((?:$PLAIN|"(?:$PLAIN| )*"|'(?:$PLAIN| )*')++)};
 my $STORES = qr{\A(?:[^|]*\|(?=[^|]*\b(?:cat|tee|dd|install|cp)\s))*[^|]*(?:(?<!\s2)(?<!>)>>?+(?!&[\d-]|\s*/dev/null)|\btee\s|\bof=|/dev/stdin|\|&?\s*\z)};
 my $INSPECTS = qr/^\s*(?:git(?:\s+-C\s+\S+)?\s+(?:add|status|diff\s+--stat|commit(?=.*\s$MESSAGE_OPTION\s*[^\s"'\$]))|wc|ls|test|\[|chmod)\s[^|<>&()`]*(?:[12]?>\s*\/dev\/null\s*|2>&1\s*)*$/;
-my $OPENS = qr/(?:\A|[|&])\s*(?:(?:!|time|-p|coproc(?:\s+\w+)?)\s+)*(?:(?:if|while|until|for|case|select|function)\b|[({]|[\w-]+\s*\(\))/;
+my $OPENS = qr/(?:\A|[|&])\s*(?:(?:!|time|-p|--|coproc(?:\s+\w+)?)\s+)*(?:(?:if|while|until|for|case|select|function)\b|[({]|[\w-]+\s*\(\))/;
 my $CLOSES = qr/^\s*(?:[})]|(?:done|esac|fi)\b)/;
 
 sub join_lines {
@@ -32,7 +32,7 @@ sub extract_heredocs {
     my $comment = $open eq "" && $line =~ s/\A([^"'\\]*?)($COMMENT_START.*)\z/$1/s ? $2 : "";
     (my $mask = "$open$line") =~ s/$QUOTED|$ESCAPED|$EXPRESSION|$COMMENT_START.*/"\x02" x length $&/ge;
     my $string = $mask =~ s/\A(?:\Q$open\E(?<!\())?+[^"']*?\K(?:\(\(.*|"(?:[^`\$]++|\$(?!\()|\$\([^()]*\)|`[^`]*`)*|'.*)/"\x02" x length $&/ser;
-    $open = $mask =~ /\$?["']|\(\(|[^\s;&|()]\\\K\n/ ? $& : "";
+    $open = $mask =~ /\$?["']|\(\(|[^\s;&|()]\\\K\n/ ? $& =~ s/\(\(/(((/r : "";
     $line =~ s{(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))}{
       my ($operator, $tabs, $end, $bare) = ($&, $1 ? "\t*" : "", $2 // $3 // $4, defined $4);
       my $hidden = substr($string, $-[0] - length $line, 1) eq "\x02";
@@ -71,7 +71,7 @@ sub command_parts {
       certain => !$opened && !$published && $separator !~ /&&|\|\|/,
     } if $text !~ $INSPECTS;
     $commented &&= $separator ne "\n";
-    $opened ||= $text =~ $OPENS || "$quote$text" =~ s/$QUOTED|$ESCAPED|$COMMENT_START.*|["'].*/_/gsr =~ $OPENS;
+    $opened ||= "$quote$text" =~ s/$QUOTED|$ESCAPED|$COMMENT_START.*|["'].*/_/gsr =~ $OPENS;
     while (!$commented && $text =~ /\\[^']#*|(?<escape>\\?)(?<opening>\$?(?<quote>["']))|(?<comment>$COMMENT_START)/g) {
       $commented = $+{comment} && $quote eq "";
       next if !$+{quote} || $+{escape} && $quote ne "'";
@@ -162,7 +162,7 @@ sub message_texts {
   my ($whole, @texts) = @words ? 0 : (1, $command);
   push @scripts, $shown if $whole;
   push @words, "", map { split " ", s/["'(),;]/ /gr } @scripts;
-  push @words, "", map { shellwords($_) } map { /$COMMENT_START.*|(?:$QUOTED|$ESCAPED|[^\s"'\\(),;&|<>`])++/g } map { ($_, split /\n/) } map { s/\\\n//gr } @scripts;
+  push @words, "", map { shellwords($_) } map { /$COMMENT_START.*|(?:$QUOTED|$ESCAPED|[^\s"'\\();&|<>`])++/g } map { ($_, split /\n/) } map { ($_, s/(?<=["']),|,(?=["'])/ /gr) } map { s/\\\n//gr } @scripts;
   for my $n (0 .. $#words) {
     my $next = $words[$n + 1] // "";
     if (!$whole && $words[$n] =~ /^(?:$MESSAGE_OPTION|-t)=?(.*)/s) {
@@ -187,4 +187,4 @@ my ($shown, $heredocs) = extract_heredocs($command);
 my $parts = command_parts($shown, $heredocs, $publish);
 assign_targets($parts, $heredocs, $publish);
 judge_reuse($parts, $heredocs, $publish);
-print join "\n", message_texts($command, $shown, $heredocs, $publish);
+print join "\n", map { s/\A(?=\s*(?:[(`]|https?:))/.\n/r } message_texts($command, $shown, $heredocs, $publish);
