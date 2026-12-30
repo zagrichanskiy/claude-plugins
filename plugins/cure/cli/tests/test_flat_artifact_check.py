@@ -274,16 +274,15 @@ def assert_denied(command, cwd, hook=HOOK):
             "git commit -m 'Fix the parser'", "git add a.md && git commit -m 'Update a.md'",
             "git add a.md && git commit -F clean", "git add a.md && git commit --amend --no-edit",
             "ls *.txt; git commit -m Fix", "git add a.md && git commit -am 'Update a.md'", 'git commit -m "<<B\nB"',
-            'V=2; git commit -m "Update a.md to $V"', "cat <<B | git commit -F -\nUpdate a.md\nB\n")),
+            'V=2; git commit -m "Update a.md to $V"', "cat <<B | git commit -F -\nUpdate a.md\nB\n",
+            f"cat > new <<EOF{CLEAN}git commit -F new", f"cat >> a.md <<EOF{BODY}git commit -m Fix",
+            "git commit -F - <<B\nFix the parser\nB\n", "git add a.md && git commit -F - <<B\nUpdate a.md\nB\n")),
         *(f"{lead}\ncat > a.md <<EOF{BODY}git commit -m Fix" for lead in (
             "# note &&", "# note |", "# note ||", "# note \\", "true |", 'echo "x" # y', "echo $((x<<2))\necho 2")),
-        f"cat > a.md <<EOF{BODY}git commit -F - <<B\nFix the parser\nB\n",
-        f"cat > a.md <<EOF{BODY}cat > new <<EOF{CLEAN}git commit -F new",
-        f"cat > a.md <<EOF{BODY}cat >> a.md <<EOF{BODY}git commit -m Fix",
         f"tee a.md > /dev/null <<EOF{BODY}gh pr create --title Fix --body Done",
-        f"git commit -F gone.md && cat >> led.md <<EOF{BODY}",
+        f"git commit -F gone.md && cat >> led.md <<EOF{BODY}", "# don't\ngit commit -m 'PR #1 (parser)'",
         f'cat > a.md <<EOF{BODY}git add a.md && git commit -m "$(cat <<\'B\'\nUpdate a.md\nB\n)"',
-        f"cat > a.md <<EOF{BODY}git add a.md && git commit -F - <<B\nUpdate a.md\nB\n",
+        'git commit -m "Read <<EOF\nFix the parser"', 'git commit -m "Read <<EOF\nRun it -F gone\nEOF\nFix"',
         *(f"cat > {path} <<EOF{BODY}git commit -m Fix" for path in ("~/.notes/a.md", "$HOME/a.md", '"$D/a.md"')),
         f'tee -a "${{D}}"/a.md >/dev/null <<EOF{BODY}git commit -m Fix',
         f"cat > a.md <<EOF{BODY}for i in 1 2; do gh issue create --title T$i --body-file $i; done",
@@ -364,9 +363,8 @@ def test_a_comment_does_not_join_the_line_after_it(line, ending, tmp_path):
         *(form.format(use) for use in ("$(cat new)", "$(<new)", "`cat new`", "\\\\$(cat new)") for form in (
             'gh pr create --title Fix --body "$(cat <<M\nNotes\n{}\nM\n)"', "git commit -F - <<M\n{}\nM\n",
             "cat <<M | git commit -F -\n{}\nM\n")),
-        "cat > p.sh <<'S'\ngit commit -F ne$i\nS\nbash p.sh",
+        "cat > p.sh <<'S'\ngit commit -F ne$i\nS\nbash p.sh", 'git commit -m "$(cat <<M | sed -f new\nFix\nM\n)"',
         "cat > p.sh <<'S'\nmv n* msg\nS\nbash p.sh; git commit -F msg", "bash <<S\ngit commit -F ne$i\nS",
-        'git commit -m "$(cat <<M | sed -f new\nFix\nM\n)"',
     ],
 )
 def test_a_heredoc_file_that_the_command_uses_again_is_denied(use, tmp_path):
@@ -375,11 +373,9 @@ def test_a_heredoc_file_that_the_command_uses_again_is_denied(use, tmp_path):
 
 @pytest.mark.parametrize(
     "use",
-    [
-        "git add new 2>/dev/null", "git add n*", "git diff --stat new", "git -C . status new", "wc -l new 2>&1",
-        "ls new >/dev/null 2>&1", "test -f new", "[ -f new ]", "chmod +x new", "git commit new -m ok",
-        "git commit -m 'Fix it' -- new",
-    ],
+    ["git add new 2>/dev/null", "git add n*", "git diff --stat new", "git -C . status new", "wc -l new 2>&1",
+     "ls new >/dev/null 2>&1", "test -f new", "[ -f new ]", "chmod +x new", "git commit new -m ok",
+     "git commit -m 'Fix it' -- new"],
 )
 def test_a_heredoc_file_that_the_command_only_stages_or_inspects_passes(use, tmp_path):
     assert_passes(f"cat > new <<EOF{BODY}{use} && git commit -m Fix", tmp_path)
@@ -435,6 +431,8 @@ def test_a_heredoc_that_only_mentions_a_publishing_command_passes(opener, tmp_pa
             *(f"# note {end}\ncat > w.sh" for end in ("&&", "|", "||", "\\")), "true |\ncat > w.sh",
             'echo \\" |\ncat > w.sh', "echo \\\\\nbash")),
         f"cat <<S |\n{COMMIT}\nS\nbash", f"{{\ncat <<S\n{COMMIT}\nS\n}} | sh",
+        'echo "see <<EOF"\ngit commit -F msg\necho "\nEOF\n"', 'echo "see <<EOF"\necho "\nEOF\n"\ngit commit -F msg',
+        'echo "a\ncat <<EOF\nEOF"\ngit commit -F "my msg"\nEOF',
         *(f"{shell}\ngit commit -F msg\nS\n" for shell in ("bash <<S", "bash <(true | cat <<S)")),
         *(f"cat > w.sh <<S\ngit commit {file}\nS\nbash w.sh" for file in ("-F msg", "--file='my msg'")),
         *(f"bash <<S\n# don't\ngit commit -F {name}\nS" for name in ('"my msg"', "my\\ msg")),

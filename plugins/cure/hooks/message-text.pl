@@ -157,14 +157,15 @@ sub message_texts {
   my ($command, $shown, $heredocs, $publish) = @_;
   my @scripts = map { $_->{text} } grep { $_->{script} } @$heredocs;
   return if join("\n", $shown, @scripts) !~ /$publish/;
-  my @words = shellwords($shown) or return $command;
+  my @words = shellwords($shown);
   my $moves = @scripts || $shown =~ /(?:^|[\s;&|(])(?:cd|pushd|popd|checkout|restore|stash|reset)\b/;
-  my @texts;
+  my ($whole, @texts) = @words ? 0 : (1, $command);
+  push @scripts, $shown if $whole;
   push @words, "", map { split " ", s/["'(),;]/ /gr } @scripts;
-  push @words, "", map { shellwords($_) } map { s/\\\n//gr =~ /$COMMENT_START.*|(?:$QUOTED|$ESCAPED|[^\s"'\\(),;&|<>`])++/g } @scripts;
+  push @words, "", map { shellwords($_) } map { /$COMMENT_START.*|(?:$QUOTED|$ESCAPED|[^\s"'\\(),;&|<>`])++/g } map { ($_, split /\n/) } map { s/\\\n//gr } @scripts;
   for my $n (0 .. $#words) {
     my $next = $words[$n + 1] // "";
-    if ($words[$n] =~ /^(?:$MESSAGE_OPTION|-t)=?(.*)/s) {
+    if (!$whole && $words[$n] =~ /^(?:$MESSAGE_OPTION|-t)=?(.*)/s) {
       my $value = length $1 ? $1 : $next;
       $value =~ s{$MARK}{ $heredocs->[$1]{checked} = 0; $heredocs->[$1]{text} }ge;
       push @texts, $value;
